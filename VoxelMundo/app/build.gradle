@@ -11,8 +11,8 @@ android {
         applicationId 'com.swgames.voxelmundo'
         minSdk 24
         targetSdk 34
-        versionCode 34
-        versionName '3.4'
+        versionCode 35
+        versionName '3.5'
     }
 
     // Chave fixa: cada APK novo instala por cima do antigo, sem perder os mundos.

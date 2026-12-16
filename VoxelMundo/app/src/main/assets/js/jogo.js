@@ -2166,6 +2166,13 @@ class World {
         else if (k < (bio === BIOME.BADLANDS ? 0.03 : 0.016)) set(x, y1, z, B_('deadbush'));
       }
     }
+    // cogumelos só na sombra (como no jogo original): no sol aberto eles não nascem; embaixo das copas às vezes aparece um
+    { const BM = B_('brown_mushroom'), RM = B_('red_mushroom'), MY = B_('mycelium'), PZ = BID.podzol, SH = new Set([BIOME.FOREST, BIOME.SWAMP, BIOME.BIRCH, 15, 21]);
+      for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) { const h = H[z * 16 + x], y1 = h + 1; if (y1 + 1 >= WH) continue; const id = get(x, y1, z), below = get(x, h, z);
+        if (id !== BM && id !== RM && id !== 0) continue; if (below === MY || (PZ !== undefined && below === PZ)) continue;
+        let shade = false; for (let yy = y1 + 1; yy <= Math.min(WH - 1, y1 + 24); yy++) if (get(x, yy, z) !== 0) { shade = true; break; }
+        if (id !== 0) { if (!shade) set(x, y1, z, 0); continue; }
+        if (shade && GROUND.has(below) && SH.has(BI[z * 16 + x]) && hash3(bx + x, 31, bz + z, seed) < 0.012) set(x, y1, z, hash3(bx + x, 32, bz + z, seed) < 0.7 ? BM : RM); } }
     // icebergs no Oceano Congelado
     for (let z = 2; z < 14; z++) for (let x = 2; x < 14; x++) { if (BI[z * 16 + x] !== 20 || hash3(bx + x, 13, bz + z, seed) > 0.004) continue; const P = B_('packed_ice'), R = 2 + r() * 2.5, top = SEA + 2 + (r() * 9 | 0);
       for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) { const dd = Math.hypot(dx, dz) + r() * 0.6; if (dd > R) continue; const ht = Math.round(top - (top - SEA) * (dd / R) * (dd / R) * 1.3); for (let y = H[Math.max(0, Math.min(15, z + dz)) * 16 + Math.max(0, Math.min(15, x + dx))] + 1; y <= Math.max(SEA, ht); y++) set(x + dx, y, z + dz, P);  } }
@@ -5377,7 +5384,7 @@ const G = {
       if (y < 0 || y >= WH) return; const cur = w.getBlock(x, y, z); if (cur && !BL[cur].liquid && !BL[cur].replace) return;
       const nb = BL[it.block];
       if (nb.shape === 'panel') { if (t.n[1] !== 0 || BL[t.id].replace) { if (it.block === BID.vine && t.n[1] === -1 && BL[t.id].key.includes('leaves')) { } else return; } else if (!SOLID[t.id] || BL[t.id].shape) return; }
-      if (nb.cross) { const below = w.getBlock(x, y - 1, z); const nearW = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => LIQT[w.getBlock(x + dx, y - 1, z + dz)] === 1); const ok = it.block === BID.sugarcane ? (below === BID.sugarcane || ([BID.grass, BID.dirt, BID.sand, BID.red_sand].includes(below) && nearW)) : [BID.grass, BID.dirt, BID.farmland, BID.snow_grass].includes(below) || ((it.block === BID.deadbush) && below === BID.sand) || ((it.block === BID.brown_mushroom || it.block === BID.red_mushroom) && SOLID[below]); if (!ok) return; }
+      if (nb.cross) { const below = w.getBlock(x, y - 1, z); const nearW = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => LIQT[w.getBlock(x + dx, y - 1, z + dz)] === 1); const ok = it.block === BID.sugarcane ? (below === BID.sugarcane || ([BID.grass, BID.dirt, BID.sand, BID.red_sand].includes(below) && nearW)) : [BID.grass, BID.dirt, BID.farmland, BID.snow_grass].includes(below) || ((it.block === BID.deadbush) && below === BID.sand) || ((it.block === BID.brown_mushroom || it.block === BID.red_mushroom) && SOLID[below]); if (!ok) return; if ((it.block === BID.brown_mushroom || it.block === BID.red_mushroom) && !mushShadeOk(w, x, y, z)) { UI.toast(S.lang === 'en' ? 'Mushrooms only grow in the shade' : 'Cogumelo só cresce na sombra'); return; } }
       if (nb.torch && !SOLID[w.getBlock(x, y - 1, z)] && !SOLID[w.getBlock(t.x, t.y, t.z)]) return;
       if (nb.solid) { const bb = { min: { x, y, z }, max: { x: x + 1, y: y + 1, z: z + 1 } }; const ov = e => { const a = e.aabb(); return a.min.x < bb.max.x && a.max.x > bb.min.x && a.min.y < bb.max.y && a.max.y > bb.min.y && a.min.z < bb.max.z && a.max.z > bb.min.z; }; if (p.mode !== 'spectator' && ov(p)) return; for (const e of this.entities) if (e instanceof Mob && !e.dying && ov(e)) return; if (window.NET && NET.bodyIn && NET.bodyIn(x, y, z)) return; }
       if (nb.shape === 'door' && (y + 1 >= WH || w.getBlock(x, y + 1, z))) return;
@@ -9995,4 +10002,18 @@ html,body,*{overscroll-behavior:none}
     fetch('modelos/lista.json').then(r => r.json()).then(L => Promise.all(L.map(t => fetch('modelos/' + t + '.json').then(r => r.json()).then(J => new Promise(ok => { const im = new Image(); im.onload = () => { prepare(t, J, im); ok(); }; im.onerror = () => ok(); im.src = J.texture; })).catch(() => { }))))
       .then(() => { window._modelsFromFile = true; }).catch(() => { });
   }
+})();
+
+// ===== cogumelos: só na sombra (luz do céu bloqueada e sem tocha forte perto), ou em micélio/podzol =====
+function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === BID.mycelium || (BID.podzol !== undefined && b === BID.podzol)) return true; if (w.dim !== 'overworld') return true; const L = w.lightParts(x + 0.5, y + 0.5, z + 0.5); if (L[1] >= 13 / 15) return false;
+  // sombra: tem algo em cima (folhas, blocos, água); vidro e plantinhas não fazem sombra
+  for (let yy = y + 1; yy < WH; yy++) { const id = w.getBlock(x, yy, z); if (!id) continue; const b = BL[id]; if (b.cross || /glass/.test(b.key)) continue; return true; } return false; }
+(function () {
+  const bc = G.blockChanged; G.blockChanged = function (x, y, z, o, n) { const r = bc.apply(this, arguments); const w = this.world;
+    if (!w || w.dim !== 'overworld' || n !== 0 || (window.NET && NET.role === 'client')) return r;
+    // tirou um bloco de cima: o cogumelo embaixo que ficou no sol cai e vira item
+    for (let yy = y - 1; yy > y - 40 && yy > 0; yy--) { const id = w.getBlock(x, yy, z); if (!id) continue;
+      if ((id === BID.brown_mushroom || id === BID.red_mushroom) && !mushShadeOk(w, x, yy, z)) { w.setBlock(x, yy, z, 0); if (typeof dropItem === 'function') dropItem(x + 0.5, yy + 0.3, z + 0.5, IID[BL[id].key], 1); }
+      if (SOLID[id] || BL[id].cross === undefined) break; }
+    return r; };
 })();
