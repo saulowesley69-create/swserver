@@ -28,7 +28,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
 
       - name: Compilar APK
         run: |
@@ -43,6 +43,22 @@ jobs:
       - name: Renomear APK
         run: cp app/build/outputs/apk/debug/app-debug.apk VoxelMundo.apk
 
+      # pacote para a Google Play (.aab), assinado com a chave de envio guardada nos segredos
+      - name: Compilar AAB para a Google Play
+        env:
+          KS_B64: ${{ secrets.VM_KEYSTORE_B64 }}
+          VM_STORE_PASS: ${{ secrets.VM_STORE_PASS }}
+          VM_KEY_ALIAS: ${{ secrets.VM_KEY_ALIAS }}
+          VM_KEY_PASS: ${{ secrets.VM_KEY_PASS }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "sem chave de envio: pulando o AAB"; exit 0; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export VM_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          set -o pipefail
+          gradle bundleRelease --no-daemon 2>&1 | tee aab.log || { grep -E "^e: |error:|What went wrong" -A2 aab.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+          cp app/build/outputs/bundle/release/app-release.aab VoxelMundo.aab
+          rm -f "$RUNNER_TEMP/upload.jks"
+
       - uses: actions/upload-artifact@v4
         with:
           name: VoxelMundo-apk
@@ -54,7 +70,10 @@ jobs:
           tag_name: voxelmundo-v${{ github.run_number }}
           name: VoxelMundo (APK ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
-          files: VoxelMundo/VoxelMundo.apk
+          files: |
+            VoxelMundo/VoxelMundo.apk
+            VoxelMundo/VoxelMundo.aab
+          fail_on_unmatched_files: false
           body: |
             Baixe o **VoxelMundo.apk** abaixo e instale no Android.
             (Se pedir, permita "instalar apps de fontes desconhecidas".)

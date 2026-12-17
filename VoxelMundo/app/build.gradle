@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace 'com.swgames.voxelmundo'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.swgames.voxelmundo'
         minSdk 24
-        targetSdk 34
-        versionCode 35
-        versionName '3.5'
+        targetSdk 36
+        versionCode 36
+        versionName '3.6'
     }
 
     // Chave fixa: cada APK novo instala por cima do antigo, sem perder os mundos.
@@ -23,13 +23,22 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // chave de envio da Google Play: vem dos segredos do GitHub (nunca fica no repositório)
+        if (System.getenv('VM_KEYSTORE')) {
+            release {
+                storeFile file(System.getenv('VM_KEYSTORE'))
+                storePassword System.getenv('VM_STORE_PASS')
+                keyAlias System.getenv('VM_KEY_ALIAS')
+                keyPassword System.getenv('VM_KEY_PASS')
+            }
+        }
     }
 
     buildTypes {
         debug { signingConfig signingConfigs.debug }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig System.getenv('VM_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
         }
     }
 
