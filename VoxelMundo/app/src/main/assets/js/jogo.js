@@ -4731,20 +4731,17 @@ const fxU = { value: 0 }, timeU = { value: 0 }, tintU = { value: new THREE.Vecto
 const waveU = { value: Array.from({ length: 64 }, () => new THREE.Vector4()) };
 // sombras do sol (mapa de sombra) e reflexo da água
 const shMapU = { value: null }, shMU = { value: new THREE.Matrix4() }, shOnU = { value: 0 }, shDarkU = { value: 0.55 }, shTexU = { value: 1 / 1024 };
-const sunDirU = { value: new THREE.Vector3(0, 1, 0) }, sunVisU = { value: 0 }, skyColU = { value: new THREE.Color(0.6, 0.75, 1) }, reflU = { value: 0 };
+const sunDirU = { value: new THREE.Vector3(0, 1, 0) }, sunVisU = { value: 0 }, skyColU = { value: new THREE.Color(0.6, 0.75, 1) }, reflU = { value: 0 }, wAnimU = { value: 0 };
 function terrainMat(opts, isWater) {
   const m = new THREE.MeshBasicMaterial(Object.assign({ map: G.atlasTex, vertexColors: true }, opts));
-  m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.uniforms.uFx = fxU; sh.uniforms.uTime = timeU; sh.uniforms.uTint = tintU; sh.uniforms.uSat = satU; sh.uniforms.uWave = waveU; sh.uniforms.uWater = { value: isWater ? 1 : 0 }; sh.uniforms.uShMap = shMapU; sh.uniforms.uShM = shMU; sh.uniforms.uShOn = shOnU; sh.uniforms.uShDark = shDarkU; sh.uniforms.uShTex = shTexU; sh.uniforms.uSunDir = sunDirU; sh.uniforms.uSunVis = sunVisU; sh.uniforms.uSkyCol = skyColU; sh.uniforms.uRefl = reflU;
+  m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.uniforms.uFx = fxU; sh.uniforms.uTime = timeU; sh.uniforms.uTint = tintU; sh.uniforms.uSat = satU; sh.uniforms.uWave = waveU; sh.uniforms.uWater = { value: isWater ? 1 : 0 }; sh.uniforms.uShMap = shMapU; sh.uniforms.uShM = shMU; sh.uniforms.uShOn = shOnU; sh.uniforms.uShDark = shDarkU; sh.uniforms.uShTex = shTexU; sh.uniforms.uSunDir = sunDirU; sh.uniforms.uSunVis = sunVisU; sh.uniforms.uSkyCol = skyColU; sh.uniforms.uRefl = reflU; sh.uniforms.uWAnim = wAnimU;
     const GL2 = !!(G.renderer && G.renderer.capabilities && G.renderer.capabilities.isWebGL2);
     sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[64];\nuniform mat4 uShM;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
   vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vShC = uShM * vec4(vWp, 1.0); vSky = aLight.x;
   if (uFx > 0.5) {
     float ph = uTime * 1.7 + vWp.x * 0.55 + vWp.z * 0.43;
-    if (uWater > 0.5) {
-      float fy = fract(vWp.y);
-      if (fy > 0.5 && fy < 0.98) transformed.y += (sin(uTime * 1.9 + vWp.x * 1.1) + cos(uTime * 1.4 + vWp.z * 0.9)) * 0.025 - 0.05;
-    } else {
+    if (uWater < 0.5) {
       float tx = floor(uv.x * 16.0), ty = floor((1.0 - uv.y) * 16.0), ti = clamp(ty * 16.0 + tx, 0.0, 255.0);
       vec4 wv = uWave[int(ti / 4.0)]; float c = ti - floor(ti / 4.0) * 4.0;
       float f = c < 0.5 ? wv.x : (c < 1.5 ? wv.y : (c < 2.5 ? wv.z : wv.w));
@@ -4753,33 +4750,67 @@ function terrainMat(opts, isWater) {
       else if (f > 1.5) { float top = step(0.5, fract(uv.y * 16.0)); transformed.x += sin(ph) * 0.09 * top * gust; transformed.z += cos(ph * 0.9) * 0.07 * top * gust; }
     }
   }`);
-    sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\nuniform sampler2D uShMap;\nuniform float uShOn;\nuniform float uShDark;\nuniform float uShTex;\nuniform vec3 uSunDir;\nuniform float uSunVis;\nuniform vec3 uSkyCol;\nuniform float uRefl;\n' + (GL2 ? '#define VM_DERIV 1\n' : '') + `float vmUnpack(vec4 v) { return dot(v, vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0)); }
+    sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\nuniform sampler2D uShMap;\nuniform float uShOn;\nuniform float uShDark;\nuniform float uShTex;\nuniform vec3 uSunDir;\nuniform float uSunVis;\nuniform vec3 uSkyCol;\nuniform float uRefl;\nuniform float uWAnim;\n' + (GL2 ? '#define VM_DERIV 1\n' : '') + `float vmUnpack(vec4 v) { return dot(v, vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0)); }
 float vmShadow() {
   vec3 sc = vShC.xyz / vShC.w * 0.5 + 0.5;
   if (sc.x <= 0.01 || sc.x >= 0.99 || sc.y <= 0.01 || sc.y >= 0.99 || sc.z >= 1.0) return 0.0;
   float ndl = 1.0;
   #ifdef VM_DERIV
-  vec3 nn = normalize(cross(dFdx(vWp), dFdy(vWp))); ndl = dot(nn, uSunDir); if (ndl <= 0.02) return 1.0;
+  vec3 nn = normalize(cross(dFdx(vWp), dFdy(vWp))); ndl = dot(nn, uSunDir);
   #endif
-  float b = 0.0005 + 0.0015 * (1.0 - clamp(ndl, 0.0, 1.0)), s = 0.0;
-  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(-0.5, -0.5) * uShTex)), sc.z - b);
-  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(0.5, -0.5) * uShTex)), sc.z - b);
-  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(-0.5, 0.5) * uShTex)), sc.z - b);
-  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(0.5, 0.5) * uShTex)), sc.z - b);
-  return s * 0.25;
+  float b = 0.0006 + 0.0018 * (1.0 - clamp(ndl, 0.0, 1.0)), s = 0.0, z = sc.z - b;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    vec2 o = vec2(float(i), float(j)) * 1.25 * uShTex; float w = (i == 0 && j == 0) ? 0.2 : ((i == 0 || j == 0) ? 0.125 : 0.075);
+    s += w * smoothstep(z - 0.0004, z + 0.0004, z + (z - vmUnpack(texture2D(uShMap, sc.xy + o))) * 1.0) ; }
+  float edge = smoothstep(0.0, 0.08, min(min(sc.x, sc.y), min(1.0 - sc.x, 1.0 - sc.y)));
+  return clamp(s, 0.0, 1.0) * edge;
 }
+float vmNdl() {
+  #ifdef VM_DERIV
+  return dot(normalize(cross(dFdx(vWp), dFdy(vWp))), uSunDir);
+  #else
+  return 0.6;
+  #endif
+}
+float vmHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vmNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(vmHash(i), vmHash(i + vec2(1.0, 0.0)), f.x), mix(vmHash(i + vec2(0.0, 1.0)), vmHash(i + vec2(1.0, 1.0)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <fog_fragment>', `if (uFx > 0.5) {
     vec3 cc = gl_FragColor.rgb; float lum = dot(cc, vec3(0.299, 0.587, 0.114));
     cc = mix(vec3(lum), cc, uSat); cc = (cc - 0.5) * 1.05 + 0.5; cc *= uTint;
-    if (uShOn > 0.5 && uWater < 0.5) { float shd = vmShadow() * smoothstep(0.35, 0.8, vSky); vec3 shc = mix(vec3(1.0), vec3(0.52, 0.58, 0.74), 1.0 - uShDark); cc *= mix(vec3(1.0), shc, shd); }
+    if (uShOn > 0.5 && uWater < 0.5) {
+      float sky = smoothstep(0.35, 0.8, vSky), ndl = vmNdl();
+      float shd = max(vmShadow(), 1.0 - smoothstep(0.0, 0.25, ndl)) * sky;
+      float sunAmt = 1.0 - uShDark;
+      vec3 shc = mix(vec3(1.0), vec3(0.56, 0.62, 0.78), sunAmt);
+      vec3 lit = mix(vec3(1.0), vec3(1.10, 1.04, 0.94), sunAmt * sky * clamp(ndl * 1.4, 0.0, 1.0));
+      cc *= mix(lit, shc, shd);
+    }
+    vec3 wN = vec3(0.0, 1.0, 0.0);
+    if (uWater > 0.5 && uWAnim > 0.5) {
+      // superfície animada em pixel art: ondas que andam, cristas claras e vales escuros
+      vec2 q = floor(vWp.xz * 16.0) / 16.0;
+      float t = uTime;
+      vec2 a1 = q * 0.9 + vec2(t * 0.5, t * 0.28), a2 = q * 1.9 - vec2(t * 0.38, -t * 0.55), a3 = q * 4.1 + vec2(-t * 0.85, t * 0.65);
+      float n1 = vmNoise(a1), n2 = vmNoise(a2), n3 = vmNoise(a3);
+      float h = n1 * 0.5 + n2 * 0.33 + n3 * 0.17;
+      float hx = vmNoise(a1 + vec2(0.06, 0.0)) - n1 + (vmNoise(a2 + vec2(0.12, 0.0)) - n2) * 0.6, hz = vmNoise(a1 + vec2(0.0, 0.06)) - n1 + (vmNoise(a2 + vec2(0.0, 0.12)) - n2) * 0.6;
+      wN = normalize(vec3(-hx * 7.0, 1.0, -hz * 7.0));
+      // a cor vem mais da onda do que da textura parada
+      float tl = dot(cc, vec3(0.333));
+      vec3 deep = vec3(0.10, 0.27, 0.55) * (tl * 1.6 + 0.2), shallow = vec3(0.24, 0.52, 0.82) * (tl * 1.6 + 0.2);
+      cc = mix(cc, mix(deep, shallow, smoothstep(0.3, 0.75, h)), 0.7);
+      float crest = smoothstep(0.66, 0.74, h) - smoothstep(0.8, 0.9, h) * 0.5;
+      cc = mix(cc, vec3(0.82, 0.93, 1.0) * (tl * 1.4 + 0.3), clamp(crest, 0.0, 1.0) * 0.5);
+    }
     if (uWater > 0.5 && uRefl > 0.5) {
-      vec3 V = normalize(cameraPosition - vWp); vec3 N = normalize(vec3(sin(uTime * 1.3 + vWp.x * 2.1) * 0.05 + sin(uTime * 0.7 + vWp.z * 3.3) * 0.03, 1.0, cos(uTime * 1.1 + vWp.z * 1.9) * 0.05));
+      vec3 V = normalize(cameraPosition - vWp); vec3 N = uWAnim > 0.5 ? wN : normalize(vec3(sin(uTime * 1.3 + vWp.x * 2.1) * 0.05 + sin(uTime * 0.7 + vWp.z * 3.3) * 0.03, 1.0, cos(uTime * 1.1 + vWp.z * 1.9) * 0.05));
       float fres = pow(1.0 - max(dot(V, N), 0.0), 3.0);
       cc = mix(cc * 0.85, uSkyCol * 0.95, clamp(fres * 0.55, 0.0, 0.5));
       vec3 R = reflect(-V, N); float spec = pow(max(dot(R, uSunDir), 0.0), 140.0) * uSunVis;
       cc += vec3(1.0, 0.92, 0.75) * spec * 1.6; gl_FragColor.a = clamp(gl_FragColor.a + fres * 0.18 + spec, 0.0, 1.0);
     }
-    if (uWater > 0.5) { float sh2 = sin(uTime * 2.2 + vWp.x * 1.7 + vWp.z * 1.3) * sin(uTime * 1.6 - vWp.z * 2.1 + vWp.x * 0.7); cc += vec3(0.09, 0.11, 0.13) * smoothstep(0.55, 1.0, sh2) * (0.3 + lum); gl_FragColor.a = min(1.0, gl_FragColor.a + 0.06); }
+    if (uWater > 0.5 && uWAnim < 0.5) { float sh2 = sin(uTime * 2.2 + vWp.x * 1.7 + vWp.z * 1.3) * sin(uTime * 1.6 - vWp.z * 2.1 + vWp.x * 0.7); cc += vec3(0.09, 0.11, 0.13) * smoothstep(0.55, 1.0, sh2) * (0.3 + lum); gl_FragColor.a = min(1.0, gl_FragColor.a + 0.06); }
     gl_FragColor.rgb = clamp(cc, 0.0, 1.0);
   }
   #include <fog_fragment>`); };
@@ -10331,7 +10362,17 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
   const r = G.renderer; if (!r) return;
   const SHR = IS_TOUCH ? 1024 : 2048, RAD = IS_TOUCH ? 36 : 52;
   const shRT = new THREE.WebGLRenderTarget(SHR, SHR, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
-  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: G.atlasTex, alphaTest: 0.5, side: THREE.DoubleSide });
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  const chunkDepth = new THREE.ShaderMaterial({ uniforms: { map: { value: G.atlasTex }, uWave: waveU }, side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `#include <packing>
+uniform sampler2D map; uniform vec4 uWave[64]; varying vec2 vUv;
+void main(){ if (texture2D(map, vUv).a < 0.5) discard;
+  float tx = floor(vUv.x * 16.0), ty = floor((1.0 - vUv.y) * 16.0), ti = clamp(ty * 16.0 + tx, 0.0, 255.0);
+  vec4 wv = uWave[int(ti / 4.0)]; float c = ti - floor(ti / 4.0) * 4.0; float f = c < 0.5 ? wv.x : (c < 1.5 ? wv.y : (c < 2.5 ? wv.z : wv.w));
+  if (f > 1.5) discard;
+  gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }` });
+  const swapped = [];
   const shCam = new THREE.OrthographicCamera(-RAD, RAD, RAD, -RAD, 1, 400);
   shMapU.value = shRT.texture; shTexU.value = 1 / SHR;
   const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), tmpM = new THREE.Matrix4();
@@ -10347,12 +10388,13 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
     c.set(0, 0, 0).addScaledVector(right, a).addScaledVector(upv, b).addScaledVector(dir, d);
     shCam.position.copy(c).addScaledVector(dir, 200); shCam.up.copy(upv); shCam.lookAt(c); shCam.updateMatrixWorld(); shCam.updateProjectionMatrix();
     // a água, o céu, as partículas e afins não fazem sombra
-    hidden.length = 0;
-    G.scene.traverse(o => { if (!o.visible) return; if (o === G.sky || o === G.clouds || o.isPoints || o.isSprite || o.isLine || (o.isMesh && (o.material === G.matWater || (o.material && (o.material.transparent && o.material !== G.matGlass) && o.material.opacity < 1)))) { hidden.push(o); o.visible = false; } });
-    const oldBg = G.scene.background, oldFog = G.scene.fog; G.scene.background = null; G.scene.fog = null; G.scene.overrideMaterial = depthMat;
-    r.getClearColor(oldCC); const oldCA = r.getClearAlpha(); r.setRenderTarget(shRT); r.setClearColor(0xffffff, 1); r.clear(); r.render(G.scene, shCam);
-    r.setRenderTarget(null); r.setClearColor(oldCC, oldCA); G.scene.overrideMaterial = null; G.scene.background = oldBg; G.scene.fog = oldFog;
-    for (const o of hidden) o.visible = true;
+    hidden.length = 0; swapped.length = 0;
+    G.scene.traverse(o => { if (!o.visible) return; if (o === G.sky || o === G.clouds || o.isPoints || o.isSprite || o.isLine || (o.isMesh && (o.material === G.matWater || Array.isArray(o.material) && false || (o.material && !Array.isArray(o.material) && o.material.transparent && o.material !== G.matGlass && o.material.opacity < 1)))) { hidden.push(o); o.visible = false; return; }
+      if (o.isMesh && o.material) { swapped.push(o, o.material); o.material = (o.material === G.matSolid || o.material === G.matGlass || (o.material.map === G.atlasTex)) ? chunkDepth : depthMat; } });
+    const oldBg = G.scene.background, oldFog = G.scene.fog; G.scene.background = null; G.scene.fog = null;
+    r.getClearColor(oldCC); const oldCA = r.getClearAlpha();
+    try { r.setRenderTarget(shRT); r.setClearColor(0xffffff, 1); r.clear(); r.render(G.scene, shCam); }
+    finally { r.setRenderTarget(null); r.setClearColor(oldCC, oldCA); for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1]; swapped.length = 0; G.scene.background = oldBg; G.scene.fog = oldFog; for (const o of hidden) o.visible = true; hidden.length = 0; }
     shMU.value.multiplyMatrices(shCam.projectionMatrix, shCam.matrixWorldInverse);
     sunDirU.value.copy(dir); return true;
   }
@@ -10386,7 +10428,7 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
     // força do sol: some no pôr do sol, na chuva, à noite e fora da superfície
     const t = this.time / 24000 * Math.PI * 2, sd = { x: Math.cos(t), y: Math.sin(t) };
     let sunVis = dim === 'overworld' ? Math.max(0, Math.min(1, (sd.y - 0.04) / 0.18)) : 0; if (this.raining) sunVis *= 0.25;
-    reflU.value = high && !under ? 1 : 0; sunVisU.value = sunVis;
+    reflU.value = high && !under ? 1 : 0; wAnimU.value = ultra ? 1 : 0; sunVisU.value = sunVis;
     if (this.scene.background && this.scene.background.isColor) skyColU.value.copy(this.scene.background);
     let shOK = false;
     if (high && sunVis > 0.02 && !under) { try { shOK = shadowPass(sd); } catch (e) { shOK = false; } }
