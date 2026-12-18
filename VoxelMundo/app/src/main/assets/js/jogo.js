@@ -10623,3 +10623,103 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     lighthouse: [['raw_fish', 2, 6, 0.7], ['coal', 3, 8, 0.6], ['torch', 4, 12, 0.6], ['copper_ingot', 2, 6, 0.55], ['string', 2, 5, 0.5], ['bread', 2, 4, 0.5], ['iron_ingot', 1, 4, 0.4], ['emerald', 1, 3, 0.3], ['diamond', 1, 1, 0.08]]
   });
 })();
+
+// ================= TELESCÓPIO DE VERDADE: olha o céu com zoom (lua, planetas, estrelas cadentes) e às vezes um cometa =================
+(function () {
+  const en = () => S.lang === 'en';
+  const T = G.tele = { on: false, t: 0, ly: 0, lp: 0, shoot: [], comet: null, nextShoot: 0, cd: 0 };
+  // ---- planetas: pontinhos no céu a olho nu, bolinhas desenhadas no telescópio ----
+  function planetTex(kind) {
+    const N = kind === 'ring' ? 48 : 32, c = pixCanvas(N), g = c.getContext('2d'), cx = N / 2, cy = N / 2;
+    const R = kind === 'ring' ? 11 : 13, base = { red: [214, 104, 64], ring: [222, 196, 130], blue: [92, 150, 230] }[kind];
+    if (kind === 'ring') { g.fillStyle = 'rgba(205,180,120,0.9)'; for (let x = -22; x <= 22; x++) for (let y = -6; y <= 6; y++) { const e = (x * x) / 484 + (y * y) / 36; if (e <= 1 && e > 0.55 && !(y < 0 && x * x + y * y < R * R)) g.fillRect(cx + x, cy + y, 1, 1); } }
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const q = x * x + y * y; if (q > R * R) continue; const sh = 1 - 0.45 * Math.max(0, (x + y) / (R * 1.4));
+      let k = 1; if (kind === 'red') k = (Math.sin(x * 0.9 + y * 1.7) > 0.6 ? 0.82 : 1); if (kind === 'ring') k = (((y + 20) >> 2) & 1) ? 0.86 : 1; if (kind === 'blue') k = Math.abs(Math.sin(y * 0.5)) > 0.85 ? 1.15 : 1;
+      g.fillStyle = `rgb(${Math.min(255, base[0] * sh * k) | 0},${Math.min(255, base[1] * sh * k) | 0},${Math.min(255, base[2] * sh * k) | 0})`; g.fillRect(cx + x, cy + y, 1, 1); }
+    if (kind === 'ring') { g.fillStyle = 'rgba(205,180,120,0.95)'; for (let x = -22; x <= 22; x++) for (let y = 0; y <= 6; y++) { const e = (x * x) / 484 + (y * y) / 36; if (e <= 1 && e > 0.55) g.fillRect(cx + x, cy + y, 1, 1); } }
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t;
+  }
+  const planets = [];
+  function addPlanets() {
+    if (!G.stars || G.stars.userData.planets) return; G.stars.userData.planets = 1;
+    for (const [kind, ang, z, sc] of [['red', Math.PI - 0.55, 0.12, 4.5], ['ring', Math.PI + 0.35, -0.18, 7.5], ['blue', Math.PI + 1.05, 0.22, 4]]) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: planetTex(kind), transparent: true, fog: false, depthWrite: false })); const v = new THREE.Vector3(Math.cos(ang), Math.sin(ang), z).normalize().multiplyScalar(480);
+      sp.position.copy(v); sp.scale.set(sc * (kind === 'ring' ? 1.5 : 1), sc * (kind === 'ring' ? 0.75 : 1), 1); G.stars.add(sp); planets.push(sp); }
+  }
+  // ---- tela do telescópio ----
+  const ov = document.createElement('div'); ov.id = 'teleov';
+  ov.innerHTML = '<div class="tl-ring"></div><div class="tl-cross"></div><div class="tl-hint"></div><button class="tl-exit">Sair</button><div class="tl-msg"></div>';
+  const st = document.createElement('style');
+  st.textContent = '#teleov{position:fixed;inset:0;z-index:65;display:none;pointer-events:none}#teleov .tl-ring{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 38vmin,rgba(0,0,0,.55) 39.5vmin,#000 41vmin)}#teleov .tl-cross{position:absolute;left:50%;top:50%;width:34vmin;height:34vmin;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.12);border-radius:50%}#teleov .tl-hint{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;color:#ddd;font-size:19px;text-shadow:2px 2px #000}body.vmtele #toast{visibility:hidden}#teleov .tl-msg{position:absolute;left:0;right:0;top:calc(18px + env(safe-area-inset-top));text-align:center;color:#fff;font-size:21px;text-shadow:2px 2px #000;transition:opacity .4s;opacity:0;padding:0 120px}#teleov .tl-exit{position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(16px + env(safe-area-inset-top));pointer-events:auto;font:inherit;font-size:20px;color:#fff;background:#6b6b6b;border:2px solid #000;box-shadow:inset 0 -3px 0 #444,inset 0 2px 0 #9a9a9a;padding:6px 18px;cursor:pointer}';
+  document.head.appendChild(st); document.body.appendChild(ov);
+  ov.querySelector('.tl-exit').addEventListener('click', e => { e.stopPropagation(); exit(); });
+  function enter() {
+    if (T.on) return; addPlanets(); T.on = true; T.t = 0; const p = G.player; T.ly = p.yaw; T.lp = p.pitch; T.cam = G.camMode; G.camMode = 0; G.breaking = null;
+    ov.querySelector('.tl-hint').textContent = touchOn() ? (en() ? 'Drag to look around' : 'Arraste para olhar em volta') : (en() ? 'Move the mouse to look around - click or Esc to leave' : 'Mexa o mouse para olhar - clique ou Esc para sair');
+    ov.querySelector('.tl-exit').textContent = en() ? 'Leave' : 'Sair'; ov.style.display = 'block'; document.body.classList.add('vmtele'); Snd.play('click', 0.5);
+    if (window.grantAdv) grantAdv('telescope');
+    const day = G.stars && G.stars.material.opacity < 0.3; UI.toast(day ? (en() ? 'Come back at night to see the stars, the planets and the Moon!' : 'Volte à noite para ver as estrelas, os planetas e a Lua!') : (en() ? 'Keep watching... sometimes a comet passes by!' : 'Fique olhando... às vezes passa um cometa!'));
+  }
+  function exit() { if (!T.on) return; T.on = false; ov.style.display = 'none'; document.body.classList.remove('vmtele'); if (T.cam !== undefined) G.camMode = T.cam; const cam = G.camera; if (cam && G.curFov) { cam.fov = G.curFov; cam.updateProjectionMatrix(); } for (const s of T.shoot) G.sky.remove(s.m); T.shoot.length = 0; }
+  window.VM_TELESCOPE = { enter, exit };
+  const msgEl = ov.querySelector('.tl-msg'); let msgT = 0; const ut = UI.toast; UI.toast = function (m) { const r = ut.apply(this, arguments); if (T.on) { msgEl.textContent = m; msgEl.style.opacity = 1; clearTimeout(msgT); msgT = setTimeout(() => msgEl.style.opacity = 0, 3500); } return r; };
+  document.addEventListener('keydown', e => { if (T.on && (e.code === 'Escape' || e.code === S.keys.inventory || e.code === 'KeyE')) { exit(); } }, true);
+  // ---- clicar no telescópio (tubo de cobre ou base de ferro dentro de um Observatório) ----
+  function isTelescope(t) {
+    if (!t || !G.world || G.world.dim !== 'overworld') return false; if (t.id !== BID.copper_block && t.id !== BID.iron_block) return false;
+    return G.world.structsNear(t.x, t.z, 9, 'observatory').some(s => Math.abs(s.x - t.x) <= 6 && Math.abs(s.z - t.z) <= 6 && t.y >= s.y + 13 && t.y <= s.y + 21);
+  }
+  const use0 = G.use; G.use = function () { if (!T.on && !this.player.sneaking && isTelescope(this.target)) { enter(); return; } return use0.apply(this, arguments); };
+  // parado olhando: sem andar, sem quebrar bloco; qualquer clique sai
+  const it0 = G.interact; G.interact = function (dt) {
+    if (!T.on) return it0.apply(this, arguments);
+    T.t += dt; this.hl.visible = false; this.crack.visible = false; this.breaking = null;
+    if (T.t > 0.4 && (this.lPressed || this.rPressed) && !touchOn()) exit();
+    if (UI.open || this.player.dead || this.state !== 'play') exit();
+    this.lPressed = this.rPressed = false;
+  };
+  const pu0 = Player.prototype.update; Player.prototype.update = function (dt, inp) { if (T.on && this === G.player && inp) inp = Object.assign({}, inp, { f: 0, s: 0, jump: false, sneak: false, sprint: false }); return pu0.call(this, dt, inp); };
+  // ---- estrelas cadentes e cometa ----
+  const gl = (() => { const c = pixCanvas(16), g = c.getContext('2d'); const gr = g.createRadialGradient(8, 8, 0, 8, 8, 8); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(190,230,255,0.8)'); gr.addColorStop(1, 'rgba(120,180,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); return new THREE.CanvasTexture(c); })();
+  const lookDir = () => G.lookDir().clone();
+  function spawnStreak(comet) {
+    const d = lookDir(), up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(d, up).normalize(), up2 = new THREE.Vector3().crossVectors(side, d).normalize();
+    const spread = comet ? 0.05 : 0.09, R = 440, a = (Math.random() - 0.5) * 2 * spread, b = (Math.random() * 0.8 + 0.2) * spread * (Math.random() < 0.5 ? 1 : -1);
+    const p0 = d.clone().addScaledVector(side, a - (comet ? 0.07 : 0.08)).addScaledVector(up2, b).normalize().multiplyScalar(R);
+    const vel = side.clone().multiplyScalar(comet ? 0.032 : 0.22).addScaledVector(up2, (comet ? -0.008 : -0.06) * (Math.random() + 0.3)).multiplyScalar(R);
+    const grp = new THREE.Group(), n = comet ? 26 : 10;
+    for (let i = 0; i < n; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: gl, transparent: true, fog: false, depthWrite: false, blending: THREE.AdditiveBlending, color: comet ? (i < 3 ? 0xffffff : 0x9fd8ff) : 0xffffff })); const k = 1 - i / n; m.scale.setScalar((comet ? 5.5 : 1.6) * (0.35 + 0.65 * k)); m.material.opacity = k; m.userData.i = i; grp.add(m); }
+    G.sky.add(grp); return { m: grp, p: p0, v: vel, t: 0, life: comet ? 9 : 0.9, comet };
+  }
+  function cometReward() {
+    const p = G.player; const R = [['diamond', 2], ['emerald', 4], ['golden_apple', 1], ['void_pearl', 1], ['glowstone_dust', 8]]; const pick = R[Math.floor(Math.random() * R.length)], id = IID[pick[0]]; if (id === undefined) return;
+    const left = p.give({ id, c: pick[1] }); if (left > 0) dropItem(p.pos.x, p.pos.y + 1, p.pos.z, id, left);
+    if (window.grantAdv) grantAdv('comet'); Snd.play('levelup', 0.6);
+    UI.toast(en() ? 'You spotted a comet! A piece of stardust fell into your pocket.' : 'Você avistou um cometa! Um pedacinho de poeira estelar caiu no seu bolso.');
+  }
+  // ---- todo quadro: zoom, mira mais lenta, planetas e rastros ----
+  const r0 = G.render; let last = performance.now();
+  G.render = function () {
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+    for (const pl of planets) pl.material.opacity = G.stars ? G.stars.material.opacity : 1;
+    if (!T.on) { if (T.shoot.length) { for (const s of T.shoot) G.sky.remove(s.m); T.shoot.length = 0; } return r0.apply(this, arguments); }
+    const p = this.player, cam = this.camera;
+    p.yaw = T.ly + (p.yaw - T.ly) * 0.16; p.pitch = clamp(T.lp + (p.pitch - T.lp) * 0.16, -1.55, 1.55); T.ly = p.yaw; T.lp = p.pitch;
+    cam.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
+    const night = G.stars && G.stars.material.opacity > 0.5 && !G.raining && this.world && this.world.dim === 'overworld';
+    if (night && now > T.nextShoot) { T.nextShoot = now + 1500 + Math.random() * 3500; T.shoot.push(spawnStreak(false)); }
+    T.cd -= dt; if (night && T.t > 6 && T.cd <= 0 && !T.shoot.some(s => s.comet) && Math.random() < dt / 22) { T.cd = 240; T.shoot.push(spawnStreak(true)); setTimeout(() => { if (T.on) cometReward(); }, 2500); }
+    for (const s of T.shoot) { s.t += dt; s.p.addScaledVector(s.v, dt); const tail = s.v.clone().normalize(); const fade = Math.min(1, s.t / 0.3, (s.life - s.t) / (s.comet ? 2 : 0.3));
+      for (const m of s.m.children) { m.position.copy(s.p).addScaledVector(tail, -m.userData.i * (s.comet ? 1.6 : 2.2)); m.material.opacity = Math.max(0, fade) * (1 - m.userData.i / s.m.children.length); } }
+    for (let i = T.shoot.length - 1; i >= 0; i--) if (T.shoot[i].t >= T.shoot[i].life) { G.sky.remove(T.shoot[i].m); T.shoot.splice(i, 1); }
+    const f0 = cam.fov, cp0 = cam.position.clone(); cam.fov = 9; cam.updateProjectionMatrix(); cam.position.addScaledVector(this.lookDir(), 9); cam.updateMatrixWorld();
+    const hv = this.handScene ? this.handScene.visible : null; if (this.handScene) this.handScene.visible = false; const cv = this.clouds ? this.clouds.visible : null; if (this.clouds) this.clouds.visible = false;
+    try { return r0.apply(this, arguments); } finally { cam.fov = f0; cam.updateProjectionMatrix(); cam.position.copy(cp0); if (this.handScene && hv !== null) this.handScene.visible = hv; if (this.clouds && cv !== null) this.clouds.visible = cv; }
+  };
+  // ---- conquistas novas ----
+  if (window.ADVANCEMENTS) {
+    const mk = (key, pt, enN, ptD, enD, icon) => { const a = [key, pt, ptD, icon, 'Aventura', () => false]; Object.defineProperty(a, 1, { get: () => en() ? enN : pt }); Object.defineProperty(a, 2, { get: () => en() ? enD : ptD }); return a; };
+    ADVANCEMENTS.push(mk('telescope', 'Olhando as Estrelas', 'Stargazer', 'Use o telescópio do Observatório Estelar', 'Use the telescope in a Star Observatory', 'copper_block'));
+    ADVANCEMENTS.push(mk('comet', 'Caçador de Cometas', 'Comet Hunter', 'Aviste um cometa pelo telescópio', 'Spot a comet through the telescope', 'glowstone_dust'));
+  }
+})();
