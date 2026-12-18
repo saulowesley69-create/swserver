@@ -62,7 +62,7 @@ const DEFAULT_SETTINGS = {
   touchStyle: 'joystick', touchAim: 'tap', touchSize: 100, lang: ((navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en'),
   fov: 75, renderDist: IS_TOUCH ? 3 : 5, sens: 100, volume: 80, music: 40, brightness: 50,
   clouds: true, bobbing: true, showFps: false, autoJump: IS_TOUCH, touch: 'auto', invertY: false,
-  particles: true, fancyLeaves: true, guiScale: 100, resolution: IS_TOUCH ? 75 : 100, difficulty: 2
+  particles: true, fancyLeaves: true, shaders: 'on', guiScale: 100, resolution: IS_TOUCH ? 75 : 100, difficulty: 2
 };
 let S = Object.assign({}, DEFAULT_SETTINGS);
 try { const s = JSON.parse(localStorage.getItem('vm_settings') || '{}'); Object.assign(S, s); } catch (e) { }
@@ -4726,9 +4726,36 @@ const UI = {
 
 // ================= JOGO =================
 const dayU = { value: 1 }, minU = { value: 0.08 };
-function terrainMat(opts) {
+// ---- shaders (efeitos visuais): folhas e plantas balançando, água com ondas e brilho, cores mais vivas e luz que muda com a hora ----
+const fxU = { value: 0 }, timeU = { value: 0 }, tintU = { value: new THREE.Vector3(1, 1, 1) }, satU = { value: 1.15 };
+const waveU = { value: Array.from({ length: 64 }, () => new THREE.Vector4()) };
+function terrainMat(opts, isWater) {
   const m = new THREE.MeshBasicMaterial(Object.assign({ map: G.atlasTex, vertexColors: true }, opts));
-  m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);'); };
+  m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.uniforms.uFx = fxU; sh.uniforms.uTime = timeU; sh.uniforms.uTint = tintU; sh.uniforms.uSat = satU; sh.uniforms.uWave = waveU; sh.uniforms.uWater = { value: isWater ? 1 : 0 };
+    sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[64];\nvarying vec3 vWp;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  if (uFx > 0.5) {
+    float ph = uTime * 1.7 + vWp.x * 0.55 + vWp.z * 0.43;
+    if (uWater > 0.5) {
+      float fy = fract(vWp.y);
+      if (fy > 0.5 && fy < 0.98) transformed.y += (sin(uTime * 1.9 + vWp.x * 1.1) + cos(uTime * 1.4 + vWp.z * 0.9)) * 0.025 - 0.05;
+    } else {
+      float tx = floor(uv.x * 16.0), ty = floor((1.0 - uv.y) * 16.0), ti = clamp(ty * 16.0 + tx, 0.0, 255.0);
+      vec4 wv = uWave[int(ti / 4.0)]; float c = ti - floor(ti / 4.0) * 4.0;
+      float f = c < 0.5 ? wv.x : (c < 1.5 ? wv.y : (c < 2.5 ? wv.z : wv.w));
+      float gust = 0.75 + 0.25 * sin(uTime * 0.35 + vWp.x * 0.05);
+      if (f > 0.5 && f < 1.5) { transformed.x += sin(ph) * 0.03 * gust; transformed.z += cos(ph * 0.83) * 0.03 * gust; transformed.y += sin(ph * 1.3) * 0.012; }
+      else if (f > 1.5) { float top = step(0.5, fract(uv.y * 16.0)); transformed.x += sin(ph) * 0.09 * top * gust; transformed.z += cos(ph * 0.9) * 0.07 * top * gust; }
+    }
+  }`);
+    sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `if (uFx > 0.5) {
+    vec3 cc = gl_FragColor.rgb; float lum = dot(cc, vec3(0.299, 0.587, 0.114));
+    cc = mix(vec3(lum), cc, uSat); cc = (cc - 0.5) * 1.05 + 0.5; cc *= uTint;
+    if (uWater > 0.5) { float sh2 = sin(uTime * 2.2 + vWp.x * 1.7 + vWp.z * 1.3) * sin(uTime * 1.6 - vWp.z * 2.1 + vWp.x * 0.7); cc += vec3(0.09, 0.11, 0.13) * smoothstep(0.55, 1.0, sh2) * (0.3 + lum); gl_FragColor.a = min(1.0, gl_FragColor.a + 0.06); }
+    gl_FragColor.rgb = clamp(cc, 0.0, 1.0);
+  }
+  #include <fog_fragment>`); };
   return m;
 }
 const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], H4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -4745,7 +4772,7 @@ const G = {
     const sc = this.scene = new THREE.Scene(); sc.fog = new THREE.Fog(0x9cc4ff, 30, 80); sc.background = new THREE.Color(0x9cc4ff);
     const cam = this.camera = new THREE.PerspectiveCamera(S.fov, innerWidth / innerHeight, 0.05, 1200); cam.rotation.order = 'YXZ'; sc.add(cam);
     const at = this.atlasTex = new THREE.CanvasTexture(atlasCanvas); at.magFilter = THREE.NearestFilter; at.minFilter = THREE.NearestFilter; at.generateMipmaps = false;
-    this.matSolid = terrainMat({ alphaTest: 0.5 }); this.matWater = terrainMat({ transparent: true, opacity: 0.78, depthWrite: false }); this.matGlass = terrainMat({ transparent: true, opacity: 1, depthWrite: true });
+    this.matSolid = terrainMat({ alphaTest: 0.5 }); this.matWater = terrainMat({ transparent: true, opacity: 0.78, depthWrite: false }, true); this.matGlass = terrainMat({ transparent: true, opacity: 1, depthWrite: true });
     this.amb = new THREE.AmbientLight(0xffffff, 0.6); this.sunL = new THREE.DirectionalLight(0xffffff, 0.5); sc.add(this.amb, this.sunL, this.sunL.target);
     // céu
     this.sky = new THREE.Group(); sc.add(this.sky);
@@ -6614,7 +6641,7 @@ Player.prototype.update = function (dt, inp) {
     if (page === 'video') {
       slider('renderDist', 'Distância de visão', 2, 12, 1, v => v + ' chunks'); slider('brightness', 'Brilho', 0, 100, 1, v => v === 0 ? 'Sombrio' : v === 100 ? 'Brilhante!' : v + '%');
       slider('resolution', 'Resolução 3D', 40, 100, 5, v => v + '%'); slider('guiScale', 'Escala da interface', 60, 160, 10, v => v + '%');
-      tog('uiMode', 'Interface', { auto: 'Automática', classic: 'Clássica', pocket: 'Celular' }); tog('clouds', 'Nuvens'); tog('fancyLeaves', 'Folhas detalhadas'); tog('particles', 'Partículas'); tog('showFps', 'Mostrar FPS');
+      tog('uiMode', 'Interface', { auto: 'Automática', classic: 'Clássica', pocket: 'Celular' }); tog('clouds', 'Nuvens'); tog('fancyLeaves', 'Folhas detalhadas'); tog('shaders', 'Shaders', { off: 'Desligado', on: 'Ligado', ultra: 'Ultra' }); tog('particles', 'Partículas'); tog('showFps', 'Mostrar FPS');
     } else if (page === 'sound') { slider('volume', 'Volume geral', 0, 100, 1, v => v ? v + '%' : 'Desligado', true); slider('music', 'Música', 0, 100, 1, v => v ? v + '%' : 'Desligada', true); }
     else if (page === 'controls') {
       slider('sens', 'Sensibilidade do mouse', 10, 300, 5, v => v + '%', true); tog('invertY', 'Inverter mouse'); tog('autoJump', 'Pulo automático');
@@ -10226,4 +10253,43 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
   }
   const iv = setInterval(() => { if (!S.langAsk) return clearInterval(iv); if (G.state === 'title' && !document.getElementById('s-title')?.classList.contains('hidden')) { clearInterval(iv); show(); } }, 500);
   window.VM_LANG_PICK = show;
+})();
+
+// ===== SHADERS: liga os efeitos e muda a luz conforme a hora do dia =====
+(function () {
+  // quais texturas balançam: 1 = folhas (balanço leve no bloco todo), 2 = plantas (só a ponta mexe)
+  const flags = new Array(256).fill(0);
+  for (const k in T) { const i = T[k]; if (i === undefined || i > 255) continue;
+    if (/leaves|^vine$/.test(k)) flags[i] = 1;
+    else if (/^(dandelion|poppy|tallgrass|deadbush|cornflower|allium|orange_tulip|oxeye_daisy|wheat_\d|carrots_\d|potatoes_\d|crimson_roots|warped_roots|coral_plant|coral_flower|sunflower_low|sunflower_head|.*sapling)$/.test(k)) flags[i] = 2; }
+  for (let i = 0; i < 64; i++) waveU.value[i].set(flags[i * 4], flags[i * 4 + 1], flags[i * 4 + 2], flags[i * 4 + 3]);
+  const vig = document.createElement('div'); vig.id = 'vmVignette';
+  vig.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%);opacity:0;transition:opacity .4s';
+  const cv = document.getElementById('cv'); if (cv && cv.parentNode) cv.after(vig);
+  const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const DAY = [1.03, 1.0, 0.96], SUNSET = [1.14, 0.93, 0.8], NIGHT = [0.86, 0.92, 1.1];
+  const orange = new THREE.Color(1.0, 0.52, 0.28), saveFog = new THREE.Color(), saveBg = new THREE.Color();
+  const t0 = performance.now();
+  const render = G.render;
+  G.render = function () {
+    const mode = S.shaders || 'on', on = mode !== 'off' && (this.state === 'play' || this.state === 'paused' || this.state === 'dead');
+    fxU.value = on ? 1 : 0; timeU.value = (performance.now() - t0) / 1000; satU.value = mode === 'ultra' ? 1.28 : 1.15;
+    vig.style.opacity = on ? (mode === 'ultra' ? '1' : '0.55') : '0';
+    let sunsetK = 0;
+    if (on) {
+      const dim = this.dim || 'overworld';
+      if (dim === 'nether') tintU.value.set(1.08, 0.95, 0.86);
+      else if (dim === 'end') tintU.value.set(0.97, 0.94, 1.1);
+      else { const h = this.sunH(); sunsetK = 1 - Math.min(1, Math.abs(h) / 0.28);
+        const c = h > 0 ? lerp3(DAY, SUNSET, sunsetK) : lerp3(NIGHT, SUNSET, sunsetK * 0.7); tintU.value.set(c[0], c[1], c[2]);
+        if (this.player && this.player.headInWater && this.player.headInWater()) sunsetK = 0; }
+    } else tintU.value.set(1, 1, 1);
+    // céu e neblina alaranjados no nascer e no pôr do sol
+    const sc = this.scene, fog = sc && sc.fog, bg = sc && sc.background && sc.background.isColor ? sc.background : null;
+    const k = on && !this.raining ? sunsetK * (mode === 'ultra' ? 0.55 : 0.38) : 0;
+    if (k > 0.01 && fog) { saveFog.copy(fog.color); fog.color.lerp(orange, k); if (bg) { saveBg.copy(bg); bg.lerp(orange, k); } }
+    const r = render.apply(this, arguments);
+    if (k > 0.01 && fog) { fog.color.copy(saveFog); if (bg) bg.copy(saveBg); }
+    return r;
+  };
 })();
