@@ -62,7 +62,7 @@ const DEFAULT_SETTINGS = {
   touchStyle: 'joystick', touchAim: 'tap', touchSize: 100, lang: ((navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en'),
   fov: 75, renderDist: IS_TOUCH ? 3 : 5, sens: 100, volume: 80, music: 40, brightness: 50,
   clouds: true, bobbing: true, showFps: false, autoJump: IS_TOUCH, touch: 'auto', invertY: false,
-  particles: true, fancyLeaves: true, shaders: 'on', guiScale: 100, resolution: IS_TOUCH ? 75 : 100, difficulty: 2
+  particles: true, fancyLeaves: true, shaders: IS_TOUCH ? 'on' : 'high', guiScale: 100, resolution: IS_TOUCH ? 75 : 100, difficulty: 2
 };
 let S = Object.assign({}, DEFAULT_SETTINGS);
 try { const s = JSON.parse(localStorage.getItem('vm_settings') || '{}'); Object.assign(S, s); } catch (e) { }
@@ -4729,12 +4729,16 @@ const dayU = { value: 1 }, minU = { value: 0.08 };
 // ---- shaders (efeitos visuais): folhas e plantas balançando, água com ondas e brilho, cores mais vivas e luz que muda com a hora ----
 const fxU = { value: 0 }, timeU = { value: 0 }, tintU = { value: new THREE.Vector3(1, 1, 1) }, satU = { value: 1.15 };
 const waveU = { value: Array.from({ length: 64 }, () => new THREE.Vector4()) };
+// sombras do sol (mapa de sombra) e reflexo da água
+const shMapU = { value: null }, shMU = { value: new THREE.Matrix4() }, shOnU = { value: 0 }, shDarkU = { value: 0.55 }, shTexU = { value: 1 / 1024 };
+const sunDirU = { value: new THREE.Vector3(0, 1, 0) }, sunVisU = { value: 0 }, skyColU = { value: new THREE.Color(0.6, 0.75, 1) }, reflU = { value: 0 };
 function terrainMat(opts, isWater) {
   const m = new THREE.MeshBasicMaterial(Object.assign({ map: G.atlasTex, vertexColors: true }, opts));
-  m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.uniforms.uFx = fxU; sh.uniforms.uTime = timeU; sh.uniforms.uTint = tintU; sh.uniforms.uSat = satU; sh.uniforms.uWave = waveU; sh.uniforms.uWater = { value: isWater ? 1 : 0 };
-    sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[64];\nvarying vec3 vWp;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
+  m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.uniforms.uFx = fxU; sh.uniforms.uTime = timeU; sh.uniforms.uTint = tintU; sh.uniforms.uSat = satU; sh.uniforms.uWave = waveU; sh.uniforms.uWater = { value: isWater ? 1 : 0 }; sh.uniforms.uShMap = shMapU; sh.uniforms.uShM = shMU; sh.uniforms.uShOn = shOnU; sh.uniforms.uShDark = shDarkU; sh.uniforms.uShTex = shTexU; sh.uniforms.uSunDir = sunDirU; sh.uniforms.uSunVis = sunVisU; sh.uniforms.uSkyCol = skyColU; sh.uniforms.uRefl = reflU;
+    const GL2 = !!(G.renderer && G.renderer.capabilities && G.renderer.capabilities.isWebGL2);
+    sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[64];\nuniform mat4 uShM;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vShC = uShM * vec4(vWp, 1.0); vSky = aLight.x;
   if (uFx > 0.5) {
     float ph = uTime * 1.7 + vWp.x * 0.55 + vWp.z * 0.43;
     if (uWater > 0.5) {
@@ -4749,9 +4753,32 @@ function terrainMat(opts, isWater) {
       else if (f > 1.5) { float top = step(0.5, fract(uv.y * 16.0)); transformed.x += sin(ph) * 0.09 * top * gust; transformed.z += cos(ph * 0.9) * 0.07 * top * gust; }
     }
   }`);
-    sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\n' + sh.fragmentShader.replace('#include <fog_fragment>', `if (uFx > 0.5) {
+    sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\nuniform sampler2D uShMap;\nuniform float uShOn;\nuniform float uShDark;\nuniform float uShTex;\nuniform vec3 uSunDir;\nuniform float uSunVis;\nuniform vec3 uSkyCol;\nuniform float uRefl;\n' + (GL2 ? '#define VM_DERIV 1\n' : '') + `float vmUnpack(vec4 v) { return dot(v, vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0)); }
+float vmShadow() {
+  vec3 sc = vShC.xyz / vShC.w * 0.5 + 0.5;
+  if (sc.x <= 0.01 || sc.x >= 0.99 || sc.y <= 0.01 || sc.y >= 0.99 || sc.z >= 1.0) return 0.0;
+  float ndl = 1.0;
+  #ifdef VM_DERIV
+  vec3 nn = normalize(cross(dFdx(vWp), dFdy(vWp))); ndl = dot(nn, uSunDir); if (ndl <= 0.02) return 1.0;
+  #endif
+  float b = 0.0005 + 0.0015 * (1.0 - clamp(ndl, 0.0, 1.0)), s = 0.0;
+  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(-0.5, -0.5) * uShTex)), sc.z - b);
+  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(0.5, -0.5) * uShTex)), sc.z - b);
+  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(-0.5, 0.5) * uShTex)), sc.z - b);
+  s += step(vmUnpack(texture2D(uShMap, sc.xy + vec2(0.5, 0.5) * uShTex)), sc.z - b);
+  return s * 0.25;
+}
+` + sh.fragmentShader.replace('#include <fog_fragment>', `if (uFx > 0.5) {
     vec3 cc = gl_FragColor.rgb; float lum = dot(cc, vec3(0.299, 0.587, 0.114));
     cc = mix(vec3(lum), cc, uSat); cc = (cc - 0.5) * 1.05 + 0.5; cc *= uTint;
+    if (uShOn > 0.5 && uWater < 0.5) { float shd = vmShadow() * smoothstep(0.35, 0.8, vSky); vec3 shc = mix(vec3(1.0), vec3(0.52, 0.58, 0.74), 1.0 - uShDark); cc *= mix(vec3(1.0), shc, shd); }
+    if (uWater > 0.5 && uRefl > 0.5) {
+      vec3 V = normalize(cameraPosition - vWp); vec3 N = normalize(vec3(sin(uTime * 1.3 + vWp.x * 2.1) * 0.05 + sin(uTime * 0.7 + vWp.z * 3.3) * 0.03, 1.0, cos(uTime * 1.1 + vWp.z * 1.9) * 0.05));
+      float fres = pow(1.0 - max(dot(V, N), 0.0), 3.0);
+      cc = mix(cc * 0.85, uSkyCol * 0.95, clamp(fres * 0.55, 0.0, 0.5));
+      vec3 R = reflect(-V, N); float spec = pow(max(dot(R, uSunDir), 0.0), 140.0) * uSunVis;
+      cc += vec3(1.0, 0.92, 0.75) * spec * 1.6; gl_FragColor.a = clamp(gl_FragColor.a + fres * 0.18 + spec, 0.0, 1.0);
+    }
     if (uWater > 0.5) { float sh2 = sin(uTime * 2.2 + vWp.x * 1.7 + vWp.z * 1.3) * sin(uTime * 1.6 - vWp.z * 2.1 + vWp.x * 0.7); cc += vec3(0.09, 0.11, 0.13) * smoothstep(0.55, 1.0, sh2) * (0.3 + lum); gl_FragColor.a = min(1.0, gl_FragColor.a + 0.06); }
     gl_FragColor.rgb = clamp(cc, 0.0, 1.0);
   }
@@ -5656,6 +5683,7 @@ G.baseSpawnTick = G.spawnTick; // versão original (usada pelo multijogador para
 // ================= IDIOMAS (Português / English) =================
 const I18N = (function () {
   const D = {
+    'Leve': 'Light', 'Alto': 'High', 'Dificuldade dos mundos novos': 'Difficulty for new worlds',
     // telas e menus
     'Um Jogador': 'Singleplayer', 'Opções...': 'Options...', 'Opções': 'Options', 'Controles': 'Controls', 'Sobre o Jogo': 'About the Game', 'Sobre o VoxelMundo': 'About VoxelMundo',
     'EXPLORE · CONSTRUA · SOBREVIVA': 'EXPLORE · BUILD · SURVIVE', 'Jogo original de blocos': 'Original block game', 'Selecionar Mundo': 'Select World',
@@ -6641,7 +6669,7 @@ Player.prototype.update = function (dt, inp) {
     if (page === 'video') {
       slider('renderDist', 'Distância de visão', 2, 12, 1, v => v + ' chunks'); slider('brightness', 'Brilho', 0, 100, 1, v => v === 0 ? 'Sombrio' : v === 100 ? 'Brilhante!' : v + '%');
       slider('resolution', 'Resolução 3D', 40, 100, 5, v => v + '%'); slider('guiScale', 'Escala da interface', 60, 160, 10, v => v + '%');
-      tog('uiMode', 'Interface', { auto: 'Automática', classic: 'Clássica', pocket: 'Celular' }); tog('clouds', 'Nuvens'); tog('fancyLeaves', 'Folhas detalhadas'); tog('shaders', 'Shaders', { off: 'Desligado', on: 'Ligado', ultra: 'Ultra' }); tog('particles', 'Partículas'); tog('showFps', 'Mostrar FPS');
+      tog('uiMode', 'Interface', { auto: 'Automática', classic: 'Clássica', pocket: 'Celular' }); tog('clouds', 'Nuvens'); tog('fancyLeaves', 'Folhas detalhadas'); tog('shaders', 'Shaders', { off: 'Desligado', on: 'Leve', high: 'Alto', ultra: 'Ultra' }); tog('particles', 'Partículas'); tog('showFps', 'Mostrar FPS');
     } else if (page === 'sound') { slider('volume', 'Volume geral', 0, 100, 1, v => v ? v + '%' : 'Desligado', true); slider('music', 'Música', 0, 100, 1, v => v ? v + '%' : 'Desligada', true); }
     else if (page === 'controls') {
       slider('sens', 'Sensibilidade do mouse', 10, 300, 5, v => v + '%', true); tog('invertY', 'Inverter mouse'); tog('autoJump', 'Pulo automático');
@@ -10295,5 +10323,89 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
     const r = render.apply(this, arguments);
     if (k > 0.01 && fog) { fog.color.copy(saveFog); if (bg) bg.copy(saveBg); } fogSaved = bgSaved = false;
     return r;
+  };
+})();
+
+// ===== SHADERS ALTO/ULTRA: sombras do sol de verdade, reflexo na água, bloom e raios de sol =====
+(function () {
+  const r = G.renderer; if (!r) return;
+  const SHR = IS_TOUCH ? 1024 : 2048, RAD = IS_TOUCH ? 36 : 52;
+  const shRT = new THREE.WebGLRenderTarget(SHR, SHR, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: G.atlasTex, alphaTest: 0.5, side: THREE.DoubleSide });
+  const shCam = new THREE.OrthographicCamera(-RAD, RAD, RAD, -RAD, 1, 400);
+  shMapU.value = shRT.texture; shTexU.value = 1 / SHR;
+  const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), tmpM = new THREE.Matrix4();
+  const dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3(), upv = new THREE.Vector3(), c = new THREE.Vector3();
+  const hidden = [], oldCC = new THREE.Color();
+  function shadowPass(sd) {
+    const p = G.player; if (!p) return false;
+    dir.set(sd.x, sd.y, 0.32).normalize();
+    // trava a câmera da sombra na grade de pixels (as sombras não "tremem" quando você anda)
+    right.crossVectors(up, dir).normalize(); upv.crossVectors(dir, right).normalize();
+    const tx = 2 * RAD / SHR, px = p.pos.x, py = p.pos.y, pz = p.pos.z;
+    const a = Math.round((px * right.x + py * right.y + pz * right.z) / tx) * tx, b = Math.round((px * upv.x + py * upv.y + pz * upv.z) / tx) * tx, d = px * dir.x + py * dir.y + pz * dir.z;
+    c.set(0, 0, 0).addScaledVector(right, a).addScaledVector(upv, b).addScaledVector(dir, d);
+    shCam.position.copy(c).addScaledVector(dir, 200); shCam.up.copy(upv); shCam.lookAt(c); shCam.updateMatrixWorld(); shCam.updateProjectionMatrix();
+    // a água, o céu, as partículas e afins não fazem sombra
+    hidden.length = 0;
+    G.scene.traverse(o => { if (!o.visible) return; if (o === G.sky || o === G.clouds || o.isPoints || o.isSprite || o.isLine || (o.isMesh && (o.material === G.matWater || (o.material && (o.material.transparent && o.material !== G.matGlass) && o.material.opacity < 1)))) { hidden.push(o); o.visible = false; } });
+    const oldBg = G.scene.background, oldFog = G.scene.fog; G.scene.background = null; G.scene.fog = null; G.scene.overrideMaterial = depthMat;
+    r.getClearColor(oldCC); const oldCA = r.getClearAlpha(); r.setRenderTarget(shRT); r.setClearColor(0xffffff, 1); r.clear(); r.render(G.scene, shCam);
+    r.setRenderTarget(null); r.setClearColor(oldCC, oldCA); G.scene.overrideMaterial = null; G.scene.background = oldBg; G.scene.fog = oldFog;
+    for (const o of hidden) o.visible = true;
+    shMU.value.multiplyMatrices(shCam.projectionMatrix, shCam.matrixWorldInverse);
+    sunDirU.value.copy(dir); return true;
+  }
+
+  // ---- pós-processamento (Ultra): bloom + raios de sol ----
+  const mkRT = (w, h) => new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  let rtScene = null, rtA = null, rtB = null, rtR = null, W = 0, H = 0;
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quadScene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quadScene.add(quad);
+  const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const matBright = new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = dot(c, vec3(0.299,0.587,0.114)); gl_FragColor = vec4(c * smoothstep(0.86, 1.0, l), 1.0); }' });
+  const matBlur = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227; c += (texture2D(t, vUv + d * 1.38).rgb + texture2D(t, vUv - d * 1.38).rgb) * 0.316; c += (texture2D(t, vUv + d * 3.23).rgb + texture2D(t, vUv - d * 3.23).rgb) * 0.07; gl_FragColor = vec4(c, 1.0); }' });
+  const matRays = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.5) }, str: { value: 0 } }, vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform vec2 sun; uniform float str; varying vec2 vUv; void main(){ vec2 dl = (vUv - sun) * (1.0 / 28.0) * 0.9; vec2 uv = vUv; float w = 1.0; vec3 acc = vec3(0.0); for (int i = 0; i < 28; i++) { uv -= dl; acc += texture2D(t, uv).rgb * w; w *= 0.95; } gl_FragColor = vec4(acc * (str / 28.0) * 2.2, 1.0); }' });
+  const matComp = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, bl: { value: null }, ry: { value: null }, sunC: { value: new THREE.Color(1, 0.9, 0.7) } }, vertexShader: VS, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform sampler2D bl; uniform sampler2D ry; uniform vec3 sunC; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; vec3 b = texture2D(bl, vUv).rgb; vec3 r = texture2D(ry, vUv).rgb; c += b * 0.4 + r * sunC; c = c / (1.0 + max(c - 1.0, 0.0) * 0.6); gl_FragColor = vec4(c, 1.0); }' });
+  const pass = (mat, target) => { quad.material = mat; r.setRenderTarget(target); r.clear(); r.render(quadScene, quadCam); };
+  const size = new THREE.Vector2();
+  function ensureRT() { r.getDrawingBufferSize(size); if (rtScene && size.x === W && size.y === H) return; W = size.x; H = size.y;
+    [rtScene, rtA, rtB, rtR].forEach(t => t && t.dispose());
+    rtScene = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    const qw = Math.max(1, W >> 2), qh = Math.max(1, H >> 2); rtA = mkRT(qw, qh); rtB = mkRT(qw, qh); rtR = mkRT(qw, qh); }
+  const sunW = new THREE.Vector3();
+
+  const base = G.render;
+  G.render = function () {
+    const mode = S.shaders || 'on', inGame = this.state === 'play' || this.state === 'paused' || this.state === 'dead';
+    const high = inGame && (mode === 'high' || mode === 'ultra'), ultra = inGame && mode === 'ultra';
+    const dim = this.dim || 'overworld', p = this.player, under = p && p.headInWater;
+    // força do sol: some no pôr do sol, na chuva, à noite e fora da superfície
+    const t = this.time / 24000 * Math.PI * 2, sd = { x: Math.cos(t), y: Math.sin(t) };
+    let sunVis = dim === 'overworld' ? Math.max(0, Math.min(1, (sd.y - 0.04) / 0.18)) : 0; if (this.raining) sunVis *= 0.25;
+    reflU.value = high && !under ? 1 : 0; sunVisU.value = sunVis;
+    if (this.scene.background && this.scene.background.isColor) skyColU.value.copy(this.scene.background);
+    let shOK = false;
+    if (high && sunVis > 0.02 && !under) { try { shOK = shadowPass(sd); } catch (e) { shOK = false; } }
+    shOnU.value = shOK ? 1 : 0; shDarkU.value = 1 - sunVis;
+    if (!high) sunDirU.value.set(sd.x, sd.y, 0.32).normalize();
+    if (!ultra) return base.apply(this, arguments);
+    // Ultra: desenha numa textura e depois soma o bloom e os raios de sol
+    try {
+      ensureRT(); r.setRenderTarget(rtScene); const res = base.apply(this, arguments);
+      matBright.uniforms.t.value = rtScene.texture; pass(matBright, rtA);
+      matBlur.uniforms.t.value = rtA.texture; matBlur.uniforms.d.value.set(1 / rtA.width, 0); pass(matBlur, rtB);
+      matBlur.uniforms.t.value = rtB.texture; matBlur.uniforms.d.value.set(0, 1 / rtA.height); pass(matBlur, rtA);
+      // raios: posição do sol na tela
+      let str = 0; if (sunVis > 0 && this.sun && !under) { this.sun.getWorldPosition(sunW); sunW.project(this.camera);
+        if (sunW.z < 1) { const sx = sunW.x * 0.5 + 0.5, sy = sunW.y * 0.5 + 0.5; matRays.uniforms.sun.value.set(sx, sy); const off = Math.max(Math.abs(sunW.x), Math.abs(sunW.y)); str = sunVis * Math.max(0, 1 - Math.max(0, off - 1) * 0.8) * 0.55; } }
+      matRays.uniforms.t.value = rtA.texture; matRays.uniforms.str.value = str; pass(matRays, rtR);
+      const h = Math.max(0, sd.y); matComp.uniforms.sunC.value.setRGB(1, 0.78 + h * 0.2, 0.55 + h * 0.4);
+      matComp.uniforms.t.value = rtScene.texture; matComp.uniforms.bl.value = rtA.texture; matComp.uniforms.ry.value = rtR.texture; pass(matComp, null);
+      return res;
+    } catch (e) { r.setRenderTarget(null); S.shaders = 'high'; console.warn('ultra:', e); return base.apply(this, arguments); }
   };
 })();
