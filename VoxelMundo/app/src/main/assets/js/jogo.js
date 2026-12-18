@@ -4830,7 +4830,7 @@ const G = {
     if (data && data.player) {
       const d = data.player; p.pos.set(d.pos[0], d.pos[1], d.pos[2]); p.yaw = d.yaw; p.pitch = d.pitch; p.health = d.health; p.food = d.food; p.sat = d.sat; p.xp = d.xp; p.level = d.level; p.inv = d.inv; p.armor = d.armor; p.off = d.off || [null]; p.sel = d.sel || 0; p.mode = d.mode || p.mode; p.spawn = d.spawn; p.flying = !!d.flying; p.score = d.score || 0;
       if (p.health <= 0) { p.respawn(); }
-      this.time = data.time || 1000; this.day = data.day || 0; if (data.difficulty !== undefined) this.difficulty = data.difficulty;
+      this.time = data.time || 1000; this.day = data.day || 0; if (data.difficulty !== undefined && meta.difficulty === undefined) this.difficulty = data.difficulty; if (this.hardcore) this.difficulty = 3;
       if (d.air !== undefined) p.air = d.air; p.effects = d.effects && typeof d.effects === 'object' ? d.effects : {}; p.adv = d.adv && typeof d.adv === 'object' ? d.adv : {}; p.attrs = d.attrs && typeof d.attrs === 'object' ? d.attrs : {}; p.absorb = d.absorb || 0; UI.dirtyEff = true; this.raining = !!data.raining; if (data.raining) this.rainF = 1; if (data.weatherT !== undefined && data.weatherT !== null) this.weatherT = data.weatherT;
       this.pendingEnts = Array.isArray(data.ents) ? data.ents.slice(0, 200) : []; this.vchest = Array.isArray(data.vchest) ? data.vchest : null;
     } else { const sp = this.findSpawn(); p.pos.set(sp.x, sp.y, sp.z); p.spawn = sp; this.time = 1000; this.day = 0; this.pendingEnts = []; this.vchest = null; p.effects = {}; p.absorb = 0; p.attrs = {}; UI.dirtyEff = UI.dirtyBars = true; }
@@ -5756,7 +5756,7 @@ const I18N = (function () {
   on('#wBack', () => UI.show('s-title'));
   const cyc = (sel, vals, names, init) => { const b = $(sel); b.dataset.i = init; const lab = () => b.textContent = (b.dataset.i18nLabel || b.dataset.label) + ': ' + names[b.dataset.i]; lab(); b.addEventListener('click', () => { b.dataset.i = (+b.dataset.i + 1) % vals.length; lab(); Snd.play('click'); }); return () => vals[b.dataset.i]; };
   const gMode = cyc('#cMode', ['survival', 'creative', 'hardcore', 'spectator'], ['Sobrevivência', 'Criativo', 'Hardcore', 'Espectador'], 0);
-  const gDiff = cyc('#cDiff', [0, 1, 2, 3], ['Pacífico', 'Fácil', 'Normal', 'Difícil'], 2);
+  const gDiff = cyc('#cDiff', [0, 1, 2, 3], ['Pacífico', 'Fácil', 'Normal', 'Difícil'], S.difficulty !== undefined ? S.difficulty : 2);
   const gCheat = cyc('#cCheat', [true, false], ['Sim', 'Não'], 0);
   const gKeep = cyc('#cKeep', [false, true], ['Não', 'Sim'], 0);
   $('#cMode').addEventListener('click', () => { const m = gMode(); $('#modeDesc').textContent = { survival: 'Procure recursos, crie ferramentas, ganhe níveis, vida e fome.', creative: 'Recursos ilimitados, voo livre e quebra instantânea.', hardcore: 'Igual à sobrevivência, mas no difícil e com apenas uma vida!', spectator: 'Voe através de tudo e apenas observe.' }[m]; });
@@ -6602,8 +6602,8 @@ Player.prototype.update = function (dt, inp) {
       const row = document.createElement('div'); row.className = 'diffrow'; add(row);
       const inWorld = G.state === 'paused' || G.state === 'play', hc = inWorld && G.hardcore, locked = !!(inWorld && G.endState && G.endState.diffLocked);
       const DN = ['Pacífico', 'Fácil', 'Normal', 'Difícil'], cur = () => inWorld ? G.difficulty : (S.difficulty !== undefined ? S.difficulty : 2);
-      const db = document.createElement('button'); db.className = 'btn'; const dl = () => db.textContent = 'Dificuldade: ' + (hc ? 'Hardcore' : DN[cur()]); dl();
-      db.addEventListener('click', () => { if (hc || locked) return Snd.play('click'); const v = (cur() + 1) % 4; if (inWorld) { G.difficulty = v; if (G.meta) G.meta.difficulty = v; } else S.difficulty = v; saveSettings(); dl(); Snd.play('click'); });
+      const db = document.createElement('button'); db.className = 'btn'; const dl = () => db.textContent = (inWorld ? 'Dificuldade: ' : (S.lang === 'en' ? 'Difficulty for new worlds: ' : 'Dificuldade dos mundos novos: ')) + (hc ? 'Hardcore' : DN[cur()]); dl();
+      db.addEventListener('click', () => { if (hc || locked) return Snd.play('click'); const v = (cur() + 1) % 4; if (inWorld) { G.difficulty = v; if (G.meta) { G.meta.difficulty = v; try { G.saveWorld(); } catch (e) { } } } else S.difficulty = v; saveSettings(); dl(); Snd.play('click'); });
       const lk = document.createElement('button'); lk.className = 'btn lock' + (locked || hc ? ' on' : ''); lk.title = 'Travar a dificuldade';
       lk.addEventListener('click', () => { if (!inWorld || hc || !G.endState) return; if (!G.endState.diffLocked && !(lk._ask > performance.now())) { lk._ask = performance.now() + 3000; UI.toast('Clique de novo no cadeado para travar a dificuldade (não dá para desfazer)'); return Snd.play('click'); } G.endState.diffLocked = true; lk.classList.add('on'); db.disabled = true; Snd.play('click'); });
       if (locked || hc) db.disabled = true; row.append(db, lk);
@@ -9375,7 +9375,9 @@ body.chopen #touchui,body.chopen #chatlog,body.chopen #itemname,body.chopen #hot
     for (const w of ws) { const d = document.createElement('div'); d.className = 'world' + (this.selWorld === w.id ? ' on' : ''); d.dataset.noi18n = '1';
       const icd = document.createElement('div'); icd.className = 'wico'; if (w.icon) icd.style.backgroundImage = 'url(' + w.icon + ')';
       const tx = document.createElement('div'); tx.className = 'wtx'; const dt = new Date(w.last).toLocaleString(en() ? 'en-US' : 'pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-      tx.innerHTML = `<div class="wname">${esc(w.name)}</div><div class="winfo"><span class="wmode" style="background:${MODEC[w.mode] || '#555'}">${MN[w.mode] || esc(w.mode)}</span>${dt}</div>`;
+      const wd = w.mode === 'hardcore' ? 3 : (w.difficulty !== undefined ? w.difficulty : 2), DC = ['#3a8f4a', '#3f7fbf', '#8a7a2a', '#b03a2e'], DNm = [L('Pacífico', 'Peaceful'), L('Fácil', 'Easy'), 'Normal', L('Difícil', 'Hard')];
+      const dtag = (w.mode === 'survival' || w.mode === 'hardcore') ? `<span class="wmode" style="background:${DC[wd]}">${DNm[wd]}</span>` : '';
+      tx.innerHTML = `<div class="wname">${esc(w.name)}</div><div class="winfo"><span class="wmode" style="background:${MODEC[w.mode] || '#555'}">${MN[w.mode] || esc(w.mode)}</span>${dtag}${dt}</div>`;
       const act = document.createElement('div'); act.className = 'wact';
       act.append(wbtn(ic('play', PLAY), L('Jogar', 'Play'), () => G.loadWorld(w.id)), wbtn(ic('pen', PENCIL), L('Editar', 'Edit'), () => openEdit(w.id)), wbtn(ic('trash', TRASH), L('Excluir', 'Delete'), () => askDelete(w.id), true));
       d.append(icd, tx, act);
@@ -9413,6 +9415,9 @@ body.chopen #touchui,body.chopen #chatlog,body.chopen #itemname,body.chopen #hot
     const g = document.createElement('div'); g.style.cssText = 'display:grid;gap:8px;width:' + (wide ? 'min(380px,48vw)' : 'min(420px,86vw)');
     const b = (txt, fn, red) => { const x = document.createElement('button'); x.className = 'btn' + (red ? ' red' : ''); x.textContent = txt; x.style.width = '100%'; x.onclick = () => { Snd.play('click'); fn(); }; g.appendChild(x); return x; };
     b(L('Jogar', 'Play'), () => { p.style.display = 'none'; G.loadWorld(m.id); });
+    { const DNm = [L('Pacífico', 'Peaceful'), L('Fácil', 'Easy'), 'Normal', L('Difícil', 'Hard')], hc = m.mode === 'hardcore';
+      const dlab = () => L('Dificuldade: ', 'Difficulty: ') + (hc ? 'Hardcore' : DNm[m.difficulty !== undefined ? m.difficulty : 2]);
+      const db = b(dlab(), async () => { if (hc) return UI.toast(L('Mundo Hardcore é sempre Difícil.', 'Hardcore worlds are always Hard.')); m.difficulty = ((m.difficulty !== undefined ? m.difficulty : 2) + 1) % 4; await saveMeta(m); db.textContent = dlab(); if (window.I18N) I18N.apply(); UI.renderWorlds(); }); if (hc) db.disabled = true; }
     if (FS) { b(L('Exportar este mundo (.zip)', 'Export this world (.zip)'), () => exportOne(m)); b(L('Duplicar', 'Duplicate'), async () => { const n = await duplicate(m); if (n) openEdit(n.id); }); }
     b(L('Escolher imagem...', 'Choose image...'), () => pickImage(m, () => openEdit(m.id)));
     if (m.iconLock) b(L('Voltar para a foto automática', 'Back to automatic picture'), async () => { m.iconLock = false; await saveMeta(m); UI.toast(L('A foto muda na próxima vez que você jogar', 'The picture updates next time you play')); openEdit(m.id); });
@@ -10154,7 +10159,7 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
     modal(L('Presente do dia!', 'Daily gift!'), L('Volte todo dia: o presente do 7º dia é o melhor.', 'Come back every day: the 7th day gift is the best.'), listTxt(list), bts, streak);
   }
   let lastWorld = null, waitT = 0;
-  setInterval(() => { if (G.state !== 'play' || !G.meta) { if (G.state === 'title') lastWorld = null; return; } if (lastWorld === G.meta.id) return; if (++waitT < 4) return; waitT = 0; lastWorld = G.meta.id; dailyCheck(); }, 1000);
+  setInterval(() => { if (G.state === 'title' && box.style.display !== 'none') close(); if (G.state !== 'play' || !G.meta) { if (G.state === 'title') lastWorld = null; return; } if (lastWorld === G.meta.id) return; if (++waitT < 4) return; waitT = 0; lastWorld = G.meta.id; dailyCheck(); }, 1000);
 
   // ---- baú da sorte (anúncio, a cada 10 minutos) ----
   const LUCK_CD = 10 * 60 * 1000;
