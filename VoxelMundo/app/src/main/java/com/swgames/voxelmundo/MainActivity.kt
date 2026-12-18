@@ -24,6 +24,7 @@ import androidx.webkit.WebViewAssetLoader
 class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var mundos: Mundos
+    private var anuncios: Anuncios? = null
     private var saved0: Bundle? = null
 
     override fun onCreate(saved: Bundle?) {
@@ -82,6 +83,11 @@ class MainActivity : Activity() {
         }
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(mundos, "VMFS") // os mundos viram pastas de verdade
+        // anúncios do AdMob: o jogo decide quando mostrar (ao ir para o menu e a cada 10 minutos de jogo)
+        val ads = Anuncios(this, BuildConfig.ADMOB_INTERSTITIAL) { ok -> runOnUiThread {
+            esconderBarras(); if (::web.isInitialized) web.evaluateJavascript("window.VMAdDone&&VMAdDone(" + ok + ")", null) } }
+        anuncios = ads
+        web.addJavascriptInterface(ads, "VMAds")
         setContentView(web)
         // teclado: o jogo não muda de tamanho nem de lugar; só avisa a altura do teclado para a barra do chat subir
         ViewCompat.setOnApplyWindowInsetsListener(web) { _, ins ->
@@ -94,6 +100,7 @@ class MainActivity : Activity() {
         if (saved == null || web.restoreState(saved) == null)
             web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         esconderBarras()
+        ads.iniciar()
     }
 
     // some com a barra de navegação e a de status; arrastar da borda mostra por um instante

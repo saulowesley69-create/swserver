@@ -10017,3 +10017,34 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
       if (SOLID[id] || BL[id].cross === undefined) break; }
     return r; };
 })();
+
+// ===== ANÚNCIOS (só no app Android, com o AdMob) =====
+// 1) ao sair do mundo para o menu; 2) a cada 10 minutos de jogo (meio dia do jogo), num momento calmo,
+// com aviso de 3 segundos e o jogo pausado. No multijogador só aparece no menu (não dá para pausar o mundo dos outros).
+(function () {
+  const A = window.VMAds; if (!A) return;
+  const PLAY_GAP = 600, MIN_GAP = 120; let playT = 0, lastAd = -1e9, showing = false, warn = 0, lastHp = 0, hurtAt = -1e9;
+  const now = () => performance.now() / 1000, en = () => S.lang === 'en';
+  const ready = () => { try { return !!A.isReady(); } catch (e) { return false; } };
+  function show(after) { if (showing || now() - lastAd < MIN_GAP || !ready()) return false; showing = true; lastAd = now();
+    window.VMAdDone = ok => { showing = false; playT = 0; if (after) after(ok); }; try { A.show(); } catch (e) { showing = false; return false; } return true; }
+  window.VM_ADS = { show, ready };
+  // ao voltar para o menu
+  const tt = G.toTitle; G.toTitle = function () { const wasPlaying = this.state === 'play' || this.state === 'paused' || this.state === 'dead'; const r = tt.apply(this, arguments); if (wasPlaying) setTimeout(() => show(), 700); return r; };
+  // aviso na tela
+  const box = document.createElement('div'); box.setAttribute('data-noi18n', ''); box.style.cssText = 'position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;padding:10px 22px;font-size:22px;text-shadow:2px 2px #000;display:none;z-index:50;pointer-events:none';
+  (document.getElementById('hud') || document.body).appendChild(box);
+  const calm = () => { const p = G.player, w = G.world; if (!p || !w || p.dead) return false; if (UI.open) return false; const ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName)) return false;
+    if (now() - hurtAt < 6) return false; if (!p.onGround && !p.flying) return false;
+    for (const e of G.entities) { if (e.dead || e.dying || !e.T) continue; if ((e.T.hostile === true || e.T.hostile === 'night' || e.T.boss) && e.pos.distanceTo(p.pos) < 12) return false; } return true; };
+  let prev = now();
+  (function loop() { requestAnimationFrame(loop); const t = now(), dt = Math.min(0.5, t - prev); prev = t;
+    const p = G.player; if (p) { if (p.hp < lastHp) hurtAt = t; lastHp = p.hp; }
+    const multi = window.NET && (NET.role === 'host' || NET.role === 'client');
+    if (G.state !== 'play' || multi || showing) { if (warn > 0 && G.state !== 'play') { warn = 0; box.style.display = 'none'; } return; }
+    playT += dt;
+    if (warn > 0) { warn -= dt; box.textContent = (en() ? 'Ad in ' : 'Anúncio em ') + Math.max(1, Math.ceil(warn));
+      if (warn <= 0) { box.style.display = 'none'; if (ready()) { G.pause(); show(); } else playT = PLAY_GAP - 60; } return; }
+    if (playT >= PLAY_GAP && ready() && now() - lastAd >= MIN_GAP && calm()) { warn = 3; box.style.display = 'block'; }
+  })();
+})();
