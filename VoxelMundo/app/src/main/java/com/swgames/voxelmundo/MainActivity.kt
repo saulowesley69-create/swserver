@@ -84,8 +84,10 @@ class MainActivity : Activity() {
         web.webChromeClient = WebChromeClient()
         web.addJavascriptInterface(mundos, "VMFS") // os mundos viram pastas de verdade
         // anúncios do AdMob: o jogo decide quando mostrar (ao ir para o menu e a cada 10 minutos de jogo)
-        val ads = Anuncios(this, BuildConfig.ADMOB_INTERSTITIAL) { ok -> runOnUiThread {
-            esconderBarras(); if (::web.isInitialized) web.evaluateJavascript("window.VMAdDone&&VMAdDone(" + ok + ")", null) } }
+        val ads = Anuncios(this, BuildConfig.ADMOB_INTERSTITIAL, BuildConfig.ADMOB_REWARDED, { ok -> runOnUiThread {
+            esconderBarras(); if (::web.isInitialized) web.evaluateJavascript("window.VMAdDone&&VMAdDone(" + ok + ")", null) } },
+            { ganhou -> runOnUiThread {
+            esconderBarras(); if (::web.isInitialized) web.evaluateJavascript("window.VMRewardDone&&VMRewardDone(" + ganhou + ")", null) } })
         anuncios = ads
         web.addJavascriptInterface(ads, "VMAds")
         setContentView(web)

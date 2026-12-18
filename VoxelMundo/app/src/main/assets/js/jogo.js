@@ -66,6 +66,13 @@ const DEFAULT_SETTINGS = {
 };
 let S = Object.assign({}, DEFAULT_SETTINGS);
 try { const s = JSON.parse(localStorage.getItem('vm_settings') || '{}'); Object.assign(S, s); } catch (e) { }
+// idioma: S.lang é 'pt' ou 'en' (o código antigo só conhece esses dois); S.loc é o idioma de verdade (pt, en, es, fr, de, it)
+function setLang(code) { S.loc = code; S.lang = code === 'pt' ? 'pt' : 'en'; }
+if (!S.loc) { let saved = {}; try { saved = JSON.parse(localStorage.getItem('vm_settings') || '{}'); } catch (e) { }
+  const dev = window.VM_DEVICE_LANG ? VM_DEVICE_LANG() : 'pt';
+  // quem já escolheu antes mantém; se o aparelho fala um idioma novo (es, fr, de, it), pergunta uma vez
+  if (saved.lang === 'pt' || saved.lang === 'en') { S.loc = saved.lang; if (dev !== 'pt' && dev !== 'en') S.langAsk = true; }
+  else { setLang(dev); S.langAsk = true; } }
 S.keys = Object.assign({}, DEFAULT_KEYS, S.keys || {});
 function saveSettings() { try { localStorage.setItem('vm_settings', JSON.stringify(S)); } catch (e) { } }
 function touchOn() { return S.touch === 'on' || (S.touch === 'auto' && IS_TOUCH); }
@@ -4692,7 +4699,7 @@ const UI = {
       const lab = () => { const v = S[k]; b.textContent = n + ': ' + (k === 'touch' ? ({ auto: 'Automático', on: 'Ligado', off: 'Desligado' }[v]) : (v ? 'Sim' : 'Não')); };
       lab(); b.addEventListener('click', () => { if (k === 'touch') S.touch = { auto: 'on', on: 'off', off: 'auto' }[S.touch]; else S[k] = !S[k]; lab(); saveSettings(); G.applySettings(k); Snd.play('click'); }); box.appendChild(b);
     }
-    const rs = document.createElement('button'); rs.className = 'btn half'; rs.textContent = 'Restaurar padrões'; rs.addEventListener('click', () => { S = Object.assign({}, DEFAULT_SETTINGS); saveSettings(); this.buildOptions(); for (const k in S) G.applySettings(k); }); box.appendChild(rs);
+    const rs = document.createElement('button'); rs.className = 'btn half'; rs.textContent = 'Restaurar padrões'; rs.addEventListener('click', () => { S = Object.assign({}, DEFAULT_SETTINGS, { lang: S.lang, loc: S.loc }); saveSettings(); this.buildOptions(); for (const k in S) G.applySettings(k); }); box.appendChild(rs);
   },
   keyName(c) { if (!c) return '—'; const M = { Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift Dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl Dir.', AltLeft: 'Alt', AltRight: 'Alt Dir.', Slash: '/', Tab: 'Tab', Enter: 'Enter', Backquote: '`', Minus: '-', Equal: '=', Comma: ',', Period: '.', CapsLock: 'Caps Lock', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }; return M[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num '); },
   buildControls() {
@@ -5483,7 +5490,7 @@ const G = {
     // procura um lugar escuro com chão firme (cavernas de dia, superfície à noite)
     const darkSpot = (dmin, dmax) => { for (let t = 0; t < 6; t++) { const [x, z] = tryPos(dmin, dmax); if (!w.chunks.has(ckey(x >> 4, z >> 4))) continue; let y = Math.floor(p.pos.y + (Math.random() - 0.5) * 36); y = clamp(y, 3, WH - 3); for (let k = 0; k < 14; k++, y--) { if (y < 3) break; if (SOLID[w.getBlock(x, y - 1, z)] && !LIQT[w.getBlock(x, y - 1, z)] && !BL[w.getBlock(x, y - 1, z)].key.includes('leaves') && !w.getBlock(x, y, z) && !w.getBlock(x, y + 1, z)) { if (w.lightAt(x + 0.5, y + 0.5, z + 0.5) < 0.32) return [x, y, z]; break; } } } return null; };
     if (bats < 4 && Math.random() < 0.25) { const sp = darkSpot(10, 28); if (sp && sp[1] < w.topAt(sp[0], sp[2]) - 4) this.entities.push(new Bat(sp[0] + 0.5, sp[1] + 1, sp[2] + 0.5)); }
-    if (this.difficulty > 0 && hos < (this.isNight() ? 12 : 8)) {
+    if (this.difficulty > 0 && hos < Math.round((this.isNight() ? 12 : 8) * [0, 0.6, 1, 1.4][this.difficulty])) {
       const sp = darkSpot(16, 40); if (sp && !(w.biomeAt(sp[0], sp[2], w.heightAt(sp[0], sp[2])) === 14 && sp[1] >= w.heightAt(sp[0], sp[2]) - 3) && (this.isNight() || sp[1] < w.heightAt(sp[0], sp[2]) - 3)) { const [x, y, z] = sp, deep = y < w.topAt(x, z) - 4; let tp = ['zombie', 'zombie', 'skeleton', 'spider', 'boomer'][Math.floor(Math.random() * 5)]; if (deep && y < 40 && Math.random() < 0.18) tp = 'slime'; if (!deep && this.isNight() && Math.random() < 0.07 && !w.getBlock(x, y + 2, z)) tp = 'wanderer'; if (!deep && w.biomeAt(x, z, w.heightAt(x, z)) === BIOME.SWAMP && Math.random() < 0.4) tp = 'slime'; this.entities.push(makeMob(tp, x + 0.5, y, z + 0.5)); }
     }
   },
@@ -5707,20 +5714,24 @@ const I18N = (function () {
   for (const k in ENCH) if (EN_ENCH[k]) D[ENCH[k].name] = EN_ENCH[k];
   Object.assign(D, EXTRA);
   let RX = null; try { const keys = Object.keys(D).filter(k => D[k] !== k).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); RX = new RegExp('(?<![A-Za-zÀ-ÿ])(' + keys.join('|') + ')(?![A-Za-zÀ-ÿ])', 'g'); } catch (e) { RX = null; }
-  const orig = new WeakMap(), lang = () => S.lang === 'en' ? 'en' : 'pt';
-  const tr = s => (lang() === 'en' && RX && s) ? s.replace(RX, m => D[m] || m) : s;
-  const doText = n => { const p = n.parentNode; if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || (p.closest && p.closest('[data-noi18n],#advgrid,#advtoast,.credits'))) return; if (lang() === 'en') { if (orig.has(n) && orig.get(n).t === n.data) return; const o = n.data, t = tr(o); if (t !== o) { n.data = t; orig.set(n, { o, t }); } } else if (orig.has(n)) { const r = orig.get(n); if (n.data === r.t) n.data = r.o; orig.delete(n); } };
+  const orig = new WeakMap(), lang = () => S.lang === 'en' ? 'en' : 'pt', loc = () => S.lang === 'en' ? (S.loc || 'en') : 'pt';
+  // pt -> en pelo dicionário D; depois en -> outro idioma (es, fr, de, it) pelo idiomas.js
+  const tr = s => { if (lang() !== 'en' || !s) return s; let t = RX ? s.replace(RX, m => D[m] || m) : s; const X = loc() !== 'en' && window.VM_LOC && VM_LOC(loc()); return X ? X(t) : t; };
+  const doText = n => { const p = n.parentNode; if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE') return;
+    // textos que o código já escreve em inglês (data-noi18n, conquistas, créditos): só passam do inglês para o idioma escolhido
+    if (p.closest && p.closest('[data-noi18n],#advgrid,#advtoast,.credits')) { if (p.closest('[data-noloc]')) return; const X = lang() === 'en' && loc() !== 'en' && window.VM_LOC && VM_LOC(loc()); const r0 = orig.has(n) && orig.get(n).t === n.data ? orig.get(n) : null; if (r0 && r0.l === loc()) return; const o = r0 ? r0.o : n.data, t = X ? X(o) : o; if (t !== n.data) n.data = t; if (t !== o) orig.set(n, { o, t, l: loc() }); else orig.delete(n); return; }
+    if (lang() === 'en') { const r0 = orig.has(n) && orig.get(n).t === n.data ? orig.get(n) : null; if (r0 && r0.l === loc()) return; const o = r0 ? r0.o : n.data, t = tr(o); if (t !== n.data) n.data = t; if (t !== o) orig.set(n, { o, t, l: loc() }); else orig.delete(n); } else if (orig.has(n)) { const r = orig.get(n); if (n.data === r.t) n.data = r.o; orig.delete(n); } };
   const doEl = el => { for (const a of ['placeholder', 'title']) { if (!el.getAttribute || !el.hasAttribute(a)) continue; const k = 'i18n' + a; if (el.dataset[k] === undefined) el.dataset[k] = el.getAttribute(a); el.setAttribute(a, lang() === 'en' ? tr(el.dataset[k]) : el.dataset[k]); } if (el.dataset && el.dataset.label) { if (el.dataset.i18nLabel === undefined) el.dataset.i18nLabel = el.dataset.label; el.dataset.label = lang() === 'en' ? tr(el.dataset.i18nLabel) : el.dataset.i18nLabel; } };
   const walk = root => { if (root.nodeType === 3) return doText(root); if (root.nodeType !== 1) return; doEl(root); const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); let n; while ((n = tw.nextNode())) n.nodeType === 3 ? doText(n) : doEl(n); };
   const mo = new MutationObserver(ms => { if (lang() !== 'en') return; for (const m of ms) { if (m.type === 'characterData') doText(m.target); else for (const n of m.addedNodes) walk(n); } });
   mo.observe(document.body, { childList: true, subtree: true, characterData: true });
-  const apply = () => { document.documentElement.lang = lang() === 'en' ? 'en' : 'pt-BR'; walk(document.body); document.querySelectorAll('[data-label]').forEach(b => { if (b.dataset.i !== undefined) b.click && 0; }); };
-  return { tr, apply, D, lang };
+  const apply = () => { document.documentElement.lang = lang() === 'en' ? loc() : 'pt-BR'; walk(document.body); document.querySelectorAll('[data-label]').forEach(b => { if (b.dataset.i !== undefined) b.click && 0; }); };
+  return { tr, apply, D, lang, loc };
 })();
 // botão de idioma nas Opções
 (function () {
   const ob = UI.buildOptions.bind(UI);
-  UI.buildOptions = function () { ob(); const box = $('#optlist'), b = document.createElement('button'); b.className = 'btn'; b.style.width = 'min(820px,92vw)'; b.innerHTML = (window.PIX ? pimg('globe') : '') + (S.lang === 'en' ? 'Language: English' : 'Idioma: Português'); b.addEventListener('click', () => { S.lang = S.lang === 'en' ? 'pt' : 'en'; saveSettings(); Snd.play('click'); UI.buildOptions(); UI.buildControls(); I18N.apply(); }); box.prepend(b); };
+  UI.buildOptions = function () { ob(); const box = $('#optlist'), b = document.createElement('button'); b.className = 'btn'; b.style.width = 'min(820px,92vw)'; if (UI.optPage && UI.optPage !== 'main') return; const LN = (window.VM_LANG_LIST || []).find(l => l.code === (S.loc || S.lang || 'pt')); b.setAttribute('data-noi18n', ''); b.setAttribute('data-noloc', ''); b.innerHTML = (window.PIX ? pimg('globe') : '') + 'Idioma / Language: ' + (LN ? LN.name : 'Português'); b.addEventListener('click', () => { Snd.play('click'); UI.optPage = 'lang'; UI.buildOptions(); I18N.apply(); }); box.prepend(b); };
   UI.buildOptions(); I18N.apply();
   const fc = UI.fillCreative.bind(UI); UI.fillCreative = function (grid) { const q = this.search; if (S.lang === 'en' && q) { const keep = this.search; this.search = ''; fc(grid); this.search = keep; const ql = q.toLowerCase(); grid.querySelectorAll('.slot').forEach(el => { const ref = this.slots[+el.dataset.si]; const it = ref && IT[ref.id]; if (it && !(it.en || it.name).toLowerCase().includes(ql) && !it.name.toLowerCase().includes(ql)) el.style.display = 'none'; }); return; } fc(grid); };
 })();
@@ -6609,7 +6620,9 @@ Player.prototype.update = function (dt, inp) {
       slider('sens', 'Sensibilidade do mouse', 10, 300, 5, v => v + '%', true); tog('invertY', 'Inverter mouse'); tog('autoJump', 'Pulo automático');
       tog('touch', 'Controles de toque', { auto: 'Automático', on: 'Ligado', off: 'Desligado' }); btn('Teclas e botões...', () => { UI.ctrlBack = 's-options'; UI.show('s-controls'); });
     } else if (page === 'lang') {
-      for (const [k, n] of [['pt', 'Português (Brasil)'], ['en', 'English']]) btn((S.lang === k ? '▶ ' : '') + n + (S.lang === k ? ' ◀' : ''), () => { S.lang = k; saveSettings(); this.buildOptions(); this.buildControls(); I18N.apply(); }, true);
+      const cur = S.loc || S.lang || 'pt', dev = window.VM_DEVICE_LANG ? VM_DEVICE_LANG() : 'pt', LL = window.VM_LANG_LIST || [{ code: 'pt', name: 'Português (Brasil)' }, { code: 'en', name: 'English' }];
+      const pick = k => { setLang(k); saveSettings(); this.buildOptions(); this.buildControls(); I18N.apply(); };
+      for (const l of LL) { const b = btn((cur === l.code ? '▶ ' : '') + l.name + (l.code === dev ? '  ·  ' + (S.lang === 'en' ? 'Device language' : 'Idioma do aparelho') : '') + (cur === l.code ? ' ◀' : ''), () => pick(l.code), true); if (b && b.setAttribute) { b.setAttribute('data-noi18n', ''); b.setAttribute('data-noloc', ''); } }
     } else if (page === 'access') { if (S.tips === undefined) S.tips = true; tog('uiMode', 'Interface', { auto: 'Automática', classic: 'Clássica', pocket: 'Celular' }); tog('tips', 'Dicas para iniciantes'); btn('Mostrar as dicas de novo', () => { S.tipsDone = {}; S.tips = true; saveSettings(); UI.toast(S.lang === 'en' ? 'Tips will show again.' : 'As dicas vão aparecer de novo.'); this.buildOptions(); I18N.apply(); }); tog('bobbing', 'Balanço da visão'); slider('guiScale', 'Escala da interface', 60, 160, 10, v => v + '%'); slider('brightness', 'Brilho', 0, 100, 1, v => v === 0 ? 'Sombrio' : v === 100 ? 'Brilhante!' : v + '%', true); }
     else if (page === 'skin') {
       S.skin = S.skin || {}; if (G.player && this.previewBox) { const pv = this.previewBox(); box.appendChild(pv); }
@@ -6618,7 +6631,7 @@ Player.prototype.update = function (dt, inp) {
     } else if (page === 'credits') {
       const d = document.createElement('div'); d.className = 'credits'; d.innerHTML = S.lang === 'en' ? '<b>VoxelMundo</b><br>Made by <b>Silas</b>, with help from Claude.<br><br>Blocks, textures, mobs, sounds and world: all original, handmade in code.<br>3D graphics: three.js · Fonts: VT323 and Press Start 2P (free OFL license).<br><br>Inspired by block games — thanks for playing!' : '<b>VoxelMundo</b><br>Criado por <b>Silas</b>, com a ajuda do Claude.<br><br>Blocos, texturas, mobs, sons e mundo: tudo original, feito à mão em código.<br>Gráficos 3D: three.js · Fontes: VT323 e Press Start 2P (licença livre OFL).<br><br>Inspirado nos jogos de blocos — obrigado por jogar!'; box.appendChild(d);
     }
-    if (!['main', 'skin', 'lang', 'credits'].includes(page)) { gap(); btn('Restaurar padrões', () => { const keep = { lang: S.lang, skin: S.skin }; S = Object.assign({}, DEFAULT_SETTINGS, keep); saveSettings(); for (const k in S) G.applySettings(k); this.buildOptions(); I18N.apply(); }, true); }
+    if (!['main', 'skin', 'lang', 'credits'].includes(page)) { gap(); btn('Restaurar padrões', () => { const keep = { lang: S.lang, loc: S.loc, skin: S.skin }; S = Object.assign({}, DEFAULT_SETTINGS, keep); saveSettings(); for (const k in S) G.applySettings(k); this.buildOptions(); I18N.apply(); }, true); }
   };
   // "Concluído" numa subtela volta para a tela principal das Opções
   const done = document.getElementById('optDone');
@@ -10028,7 +10041,7 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
   const ready = () => { try { return !!A.isReady(); } catch (e) { return false; } };
   function show(after) { if (showing || now() - lastAd < MIN_GAP || !ready()) return false; showing = true; lastAd = now();
     window.VMAdDone = ok => { showing = false; playT = 0; if (after) after(ok); }; try { A.show(); } catch (e) { showing = false; return false; } return true; }
-  window.VM_ADS = { show, ready };
+  window.VM_ADS = { show, ready, reset: () => { lastAd = now(); playT = 0; } };
   // ao voltar para o menu
   const tt = G.toTitle; G.toTitle = function () { const wasPlaying = this.state === 'play' || this.state === 'paused' || this.state === 'dead'; const r = tt.apply(this, arguments); if (wasPlaying) setTimeout(() => show(), 700); return r; };
   // aviso na tela
@@ -10047,4 +10060,165 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
       if (warn <= 0) { box.style.display = 'none'; if (ready()) { G.pause(); show(); } else playT = PLAY_GAP - 60; } return; }
     if (playT >= PLAY_GAP && ready() && now() - lastAd >= MIN_GAP && calm()) { warn = 3; box.style.display = 'block'; }
   })();
+})();
+
+// ===== DIFICULDADE DE VERDADE =====
+// Pacífico: some todo monstro (sem exceção) e a vida/fome voltam sozinhas.
+// Fácil: monstros mais fracos e em menor número. Difícil: tiros e explosões 50% mais fortes, mais monstros e com mais vida.
+(function () {
+  const MULT = [0.5, 0.5, 1, 1.5];
+  const P = Player.prototype, dmg = P.damage;
+  P.damage = function (amt, src, kb, attacker) {
+    // golpe corpo a corpo já muda com a dificuldade (dmg: [fácil, normal, difícil]); aqui ajusta flecha, explosão e bola de fogo
+    const fromMob = src === 'arrow' || src === 'explosion' || src === 'fireball';
+    if (fromMob && this === G.player && !(G.world && (G.world.wtype === 'arena' || G.world.wtype === 'kitpvp'))) { const d = G.difficulty | 0; if (d >= 1) amt *= MULT[d]; }
+    return dmg.call(this, amt, src, kb, attacker);
+  };
+  const isHostile = e => e instanceof Mob && !e.dead && e.T && (e.T.hostile === true || e.T.hostile === 'night') && !e.T.raider && !e.T.boss && !e.tamed;
+  const peaceSweep = () => { if (!G.entities || (window.NET && NET.role === 'client')) return 0; let n = 0; for (const e of G.entities) if (isHostile(e)) { e.remove ? e.remove() : (e.dead = true); n++; } return n; };
+  // no difícil os monstros têm 25% mais vida
+  let last = -1, t = 0, prev = performance.now();
+  (function loop() { requestAnimationFrame(loop); const now = performance.now(); t += now - prev; prev = now; if (t < 1000) return; t = 0;
+    if (G.state !== 'play' && G.state !== 'paused') { last = -1; return; }
+    const d = G.difficulty | 0;
+    if (d === 0) peaceSweep();
+    if (d === 3 && G.entities) for (const e of G.entities) if (isHostile(e) && !e._hardHp) { e._hardHp = 1; if (e.hp) { e.hp = Math.round(e.hp * 1.25); if (e.maxHp) e.maxHp = Math.round(e.maxHp * 1.25); } }
+    if (last !== -1 && d !== last && UI.toast) { const en = S.lang === 'en'; UI.toast([en ? 'Peaceful: no monsters, health comes back on its own' : 'Pacífico: sem monstros, a vida volta sozinha', en ? 'Easy: weaker and fewer monsters' : 'Fácil: monstros mais fracos e em menor número', en ? 'Normal difficulty' : 'Dificuldade normal', en ? 'Hard: stronger, tougher and more monsters!' : 'Difícil: monstros mais fortes, resistentes e em maior número!'][d]); }
+    last = d;
+  })();
+})();
+
+// ===== RECOMPENSAS: presente diário, baú da sorte e renascer com os itens (anúncio com recompensa) =====
+(function () {
+  const A = window.VMAds, L = (pt, e) => S.lang === 'en' ? e : pt;
+  const rewardOk = () => { try { return !!(A && A.rewardReady && A.rewardReady()); } catch (e) { return false; } };
+  const solo = () => !(window.NET && NET.role === 'client');
+  const survival = () => G.player && (G.player.mode === 'survival') && G.world && !['arena', 'kitpvp'].includes(G.world.wtype);
+  // mostra o anúncio com recompensa; cb(true) só se a pessoa assistiu até o fim
+  let busy = false;
+  function watch(cb) {
+    if (busy || !rewardOk()) { UI.toast(L('Nenhum anúncio disponível agora. Tente daqui a pouco.', 'No ad available right now. Try again soon.')); return; }
+    busy = true;
+    window.VMRewardDone = ok => { busy = false; if (window.VM_ADS && VM_ADS.reset) VM_ADS.reset(); if (ok) cb(); else UI.toast(L('O anúncio não foi até o fim, então não deu o prêmio.', 'The ad did not finish, so no reward.')); };
+    try { A.showReward(); } catch (e) { busy = false; }
+  }
+  const give = (list) => { const p = G.player; for (const [k, c, extra] of list) { const id = IID[k]; if (id === undefined) continue; let n = c; while (n > 0) { const take = Math.min(n, maxStack(id)); const st = Object.assign({ id, c: take }, extra || {}); const left = p.give(st); if (left > 0) dropItem(p.pos.x, p.pos.y + 1, p.pos.z, id, left, st); n -= take; } } UI.dirtyHotbar = true; Snd.play('levelup'); };
+  const nameOf = k => { const it = IT[IID[k]]; return it ? (S.lang === 'en' ? (it.en || it.name) : it.name) : k; };
+  const listTxt = list => list.map(([k, c]) => c + '× ' + nameOf(k)).join(', ');
+
+  // ---- estilo e janela ----
+  const st = document.createElement('style');
+  st.textContent = `#rwbox{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:60}
+#rwbox .card{background:#1d1d1d;border:4px solid #000;box-shadow:inset 0 0 0 3px #555;padding:18px 22px;width:min(560px,92vw);text-align:center;color:#fff;font-size:22px}
+#rwbox h3{margin:0 0 6px;font-size:30px;color:#ffe066;text-shadow:3px 3px #000}
+#rwbox .days{display:flex;gap:6px;justify-content:center;margin:12px 0}
+#rwbox .day{flex:1;max-width:66px;padding:6px 0;border:3px solid #000;background:#333;font-size:18px;color:#aaa}
+#rwbox .day.done{background:#2e5b2e;color:#cfc}#rwbox .day.now{background:#c8a020;color:#000;transform:scale(1.1);animation:rwpulse 1s infinite alternate}
+@keyframes rwpulse{to{box-shadow:0 0 14px #ffe066}}
+#rwbox .loot{margin:10px 0 14px;color:#ffe;min-height:28px}
+#rwbox .btn{width:100%;margin:6px 0}#rwbox .btn.gold{background:#7a5c00;border-color:#000;color:#ffe066}
+#adRevive{background:#7a5c00;color:#ffe066}`;
+  document.head.appendChild(st);
+  const box = document.createElement('div'); box.id = 'rwbox'; box.innerHTML = '<div class="card"><h3></h3><div class="sub"></div><div class="days"></div><div class="loot"></div><div class="bts"></div></div>'; document.body.appendChild(box);
+  const close = () => { box.style.display = 'none'; };
+  function modal(title, sub, loot, buttons, days) {
+    box.querySelector('h3').textContent = title; box.querySelector('.sub').textContent = sub; box.querySelector('.loot').textContent = loot;
+    const d = box.querySelector('.days'); d.innerHTML = ''; d.style.display = days ? 'flex' : 'none';
+    if (days) for (let i = 1; i <= 7; i++) { const e = document.createElement('div'); e.className = 'day' + (i < days ? ' done' : i === days ? ' now' : ''); e.textContent = L('Dia ', 'Day ') + i; d.appendChild(e); }
+    const b = box.querySelector('.bts'); b.innerHTML = '';
+    for (const [txt, fn, gold] of buttons) { const e = document.createElement('button'); e.className = 'btn' + (gold ? ' gold' : ''); e.textContent = txt; e.addEventListener('click', () => { Snd.play('click'); fn(); }); b.appendChild(e); }
+    box.style.display = 'flex'; if (G.releasePointer) G.releasePointer(); if (window.I18N) I18N.apply();
+  }
+
+  // ---- presente diário (7 dias seguidos, o 7º é o melhor) ----
+  const DAILY = [
+    [['bread', 8], ['torch', 16]],
+    [['apple', 6], ['iron_ingot', 6]],
+    [['cooked_porkchop', 8], ['arrow', 16], ['gold_ingot', 4]],
+    [['iron_ingot', 12], ['emerald', 4]],
+    [['steak', 10], ['golden_apple', 1], ['bone_meal', 12]],
+    [['diamond', 2], ['emerald', 8], ['obsidian', 6]],
+    [['diamond', 5], ['golden_apple', 3], ['enchanted_book', 1, 'BOOK']]
+  ];
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const yesterday = () => { const d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const fix = list => list.map(([k, c, x]) => x === 'BOOK' ? [k, c, { e: rollEnchants(IID.book, 25, Math.random) }] : [k, c]);
+  function dailyCheck() {
+    if (!survival() || !solo() || G.state !== 'play') return;
+    const D = S.daily || {}; if (D.last === today()) return;
+    const streak = D.last === yesterday() ? (D.streak % 7) + 1 : 1, list = DAILY[streak - 1];
+    G.pause(); Snd.play('levelup');
+    const claim = mult => { const L2 = fix(list).map(([k, c, x]) => [k, c * mult, x]); give(L2); S.daily = { last: today(), streak }; saveSettings(); close(); UI.toast(L('Você ganhou: ', 'You got: ') + listTxt(L2)); G.resume(); };
+    const bts = [[L('Pegar presente', 'Claim gift'), () => claim(1)]];
+    if (rewardOk()) bts.unshift([L('Assistir anúncio e pegar em DOBRO', 'Watch an ad and get DOUBLE'), () => watch(() => claim(2)), true]);
+    modal(L('Presente do dia!', 'Daily gift!'), L('Volte todo dia: o presente do 7º dia é o melhor.', 'Come back every day: the 7th day gift is the best.'), listTxt(list), bts, streak);
+  }
+  let lastWorld = null, waitT = 0;
+  setInterval(() => { if (G.state !== 'play' || !G.meta) { if (G.state === 'title') lastWorld = null; return; } if (lastWorld === G.meta.id) return; if (++waitT < 4) return; waitT = 0; lastWorld = G.meta.id; dailyCheck(); }, 1000);
+
+  // ---- baú da sorte (anúncio, a cada 10 minutos) ----
+  const LUCK_CD = 10 * 60 * 1000;
+  function luckyLoot() {
+    const r = Math.random, L2 = [['diamond', 1 + (r() * 3 | 0)], ['emerald', 3 + (r() * 6 | 0)], ['iron_ingot', 5 + (r() * 8 | 0)]];
+    if (r() < 0.6) L2.push(['golden_apple', 1 + (r() * 2 | 0)]);
+    if (r() < 0.5) L2.push(['enchanted_book', 1, { e: rollEnchants(IID.book, 20 + r() * 15, r) }]);
+    if (r() < 0.06) L2.push(['enchanted_golden_apple', 1]);
+    if (r() < 0.04) L2.push(['totem', 1]);
+    return L2;
+  }
+  const pause = document.getElementById('s-pause'), lb = document.createElement('button');
+  lb.className = 'btn'; lb.id = 'pLucky'; lb.style.cssText = 'background:#7a5c00;color:#ffe066';
+  const resume = document.getElementById('pResume'); if (pause && resume) resume.after(lb);
+  const upd = () => { if (!lb.isConnected) return; const ok = A && survival() && solo(); lb.style.display = ok ? '' : 'none'; if (!ok) return; const left = (S.luckT || 0) + LUCK_CD - Date.now(); lb.disabled = left > 0 || !rewardOk(); lb.textContent = left > 0 ? L('Baú da Sorte em ', 'Lucky Chest in ') + Math.ceil(left / 60000) + ' min' : rewardOk() ? L('Baú da Sorte (assistir anúncio)', 'Lucky Chest (watch an ad)') : L('Baú da Sorte (carregando anúncio...)', 'Lucky Chest (loading ad...)'); };
+  setInterval(upd, 1000); upd();
+  lb.addEventListener('click', () => { if (lb.disabled) return; watch(() => { const L2 = luckyLoot(); give(L2); S.luckT = Date.now(); saveSettings(); upd(); modal(L('Baú da Sorte!', 'Lucky Chest!'), L('Olha o que veio:', 'Look what you got:'), listTxt(L2), [[L('Legal!', 'Nice!'), close]]); }); });
+
+  // ---- renascer com os itens ----
+  const P = Player.prototype, die = P.die;
+  P.die = function (src) {
+    if (this !== G.player || G.hardcore || G.keepInv === true || !solo() || this.mode !== 'survival') { G._revive = null; return die.call(this, src); }
+    const snap = { inv: JSON.parse(JSON.stringify(this.inv)), armor: JSON.parse(JSON.stringify(this.armor)), off: this.off ? JSON.parse(JSON.stringify(this.off)) : null, level: this.level, xp: this.xp };
+    const n0 = G.entities.length; const r = die.call(this, src);
+    G._revive = { snap, drops: G.entities.slice(n0).filter(e => e instanceof ItemDrop), t: Date.now() }; return r;
+  };
+  const dead = document.getElementById('s-death'), rb = document.createElement('button');
+  rb.className = 'btn'; rb.id = 'adRevive'; rb.style.display = 'none';
+  const resp = document.getElementById('respawnBtn'); if (dead && resp) resp.before(rb);
+  setInterval(() => { const v = G._revive; const ok = A && G.state === 'dead' && v && !v.used && Date.now() - v.t < 4 * 60000; rb.style.display = ok ? '' : 'none'; if (ok) { rb.disabled = !rewardOk(); rb.textContent = rewardOk() ? L('Anúncio: renascer com seus itens', 'Ad: respawn with your items') : L('Carregando anúncio...', 'Loading ad...'); } }, 500);
+  rb.addEventListener('click', () => { const v = G._revive; if (!v || v.used || rb.disabled) return; watch(() => {
+    if (!G._revive || G._revive !== v || G.state !== 'dead') return; v.used = true; const p = G.player;
+    for (const e of v.drops) if (!e.dead && e.remove) e.remove();
+    p.inv = v.snap.inv; p.armor = v.snap.armor; if (v.snap.off) p.off = v.snap.off; p.level = v.snap.level; p.xp = v.snap.xp;
+    UI.dirtyHotbar = true; UI.dirtyBars = true; G._revive = null; resp.click(); UI.toast(L('Você renasceu com todos os seus itens!', 'You respawned with all your items!'));
+  }); });
+})();
+
+// ===== ESCOLHA DE IDIOMA NA PRIMEIRA VEZ (já vem marcado o idioma do aparelho) =====
+(function () {
+  const LL = window.VM_LANG_LIST; if (!LL) return;
+  const st = document.createElement('style');
+  st.textContent = `#langpick{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.7);z-index:70}
+#langpick .card{background:#1d1d1d;border:4px solid #000;box-shadow:inset 0 0 0 3px #555;padding:18px 22px;width:min(560px,92vw);text-align:center;color:#fff}
+#langpick h3{margin:0 0 4px;font-size:28px;color:#ffe066;text-shadow:3px 3px #000}#langpick .sub{font-size:18px;color:#bbb;margin-bottom:10px}
+#langpick .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}#langpick .btn{width:100%;margin:0;display:flex;align-items:center;gap:10px;justify-content:flex-start;padding-left:12px}
+#langpick .tag{display:inline-block;min-width:34px;padding:2px 4px;background:#000;color:#ffe066;font-size:16px;text-align:center}
+#langpick .btn.dev{outline:3px solid #ffe066}#langpick .hint{font-size:16px;color:#ffe066;margin-top:2px}`;
+  document.head.appendChild(st);
+  const box = document.createElement('div'); box.id = 'langpick'; box.setAttribute('data-noi18n', ''); box.setAttribute('data-noloc', ''); document.body.appendChild(box);
+  const T = { pt: ['Escolha seu idioma', 'Detectado no seu aparelho', 'Dá para trocar quando quiser em Opções.'], en: ['Choose your language', 'Detected from your device', 'You can change it anytime in Options.'] };
+  const tx = code => { if (T[code]) return T[code]; const X = window.VM_LOC && VM_LOC(code); return X ? T.en.map(X) : T.en; };
+  function show() {
+    const dev = VM_DEVICE_LANG(), t = tx(dev);
+    box.innerHTML = `<div class="card"><h3>${t[0]}</h3><div class="sub">${t[2]}</div><div class="grid"></div></div>`;
+    const g = box.querySelector('.grid');
+    for (const l of [LL.find(x => x.code === dev), ...LL.filter(x => x.code !== dev)].filter(Boolean)) {
+      const b = document.createElement('button'); b.className = 'btn' + (l.code === dev ? ' dev' : '');
+      b.innerHTML = `<span class="tag">${l.tag}</span><span>${l.name}${l.code === dev ? `<div class="hint">${t[1]}</div>` : ''}</span>`;
+      b.addEventListener('click', () => { Snd.play('click'); setLang(l.code); delete S.langAsk; saveSettings(); box.style.display = 'none'; if (UI.buildOptions) UI.buildOptions(); if (UI.buildControls) UI.buildControls(); I18N.apply(); });
+      g.appendChild(b);
+    }
+    box.style.display = 'flex';
+  }
+  const iv = setInterval(() => { if (!S.langAsk) return clearInterval(iv); if (G.state === 'title' && !document.getElementById('s-title')?.classList.contains('hidden')) { clearInterval(iv); show(); } }, 500);
+  window.VM_LANG_PICK = show;
 })();

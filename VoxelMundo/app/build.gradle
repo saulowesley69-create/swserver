@@ -6,6 +6,7 @@ plugins {
 // IDs do AdMob (conta SWLL STUDIOS, app VoxelMundo).
 def ADMOB_APP_ID = 'ca-app-pub-1986205285949718~3235546039'
 def ADMOB_INTERSTITIAL = 'ca-app-pub-1986205285949718/7074718699'
+def ADMOB_REWARDED = 'ca-app-pub-1986205285949718/7398986473'
 
 android {
     namespace 'com.swgames.voxelmundo'
@@ -17,8 +18,9 @@ android {
         targetSdk 36
         manifestPlaceholders = [admobAppId: ADMOB_APP_ID]
         buildConfigField 'String', 'ADMOB_INTERSTITIAL', "\"${ADMOB_INTERSTITIAL}\""
-        versionCode 39
-        versionName '3.9'
+        buildConfigField 'String', 'ADMOB_REWARDED', "\"${ADMOB_REWARDED}\""
+        versionCode 40
+        versionName '4.0'
     }
 
     // Chave fixa: cada APK novo instala por cima do antigo, sem perder os mundos.
