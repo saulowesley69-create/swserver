@@ -28,3 +28,5 @@ window.VM_DEVICE_LANG = function () {
     return (cache[code] = RX ? (s => s.replace(RX, m => D[m] || m)) : null);
   };
 })();
+
+(function(){ const A={es:{"Star Observatory":"Observatorio Estelar","Ancient Tree":"Árbol Ancestral","Floating Island":"Isla Flotante","Old Lighthouse":"Faro Abandonado"},fr:{"Star Observatory":"Observatoire Stellaire","Ancient Tree":"Arbre Ancestral","Floating Island":"Île Flottante","Old Lighthouse":"Vieux Phare"},de:{"Star Observatory":"Sternwarte","Ancient Tree":"Uralter Baum","Floating Island":"Schwebende Insel","Old Lighthouse":"Alter Leuchtturm"},it:{"Star Observatory":"Osservatorio Stellare","Ancient Tree":"Albero Ancestrale","Floating Island":"Isola Fluttuante","Old Lighthouse":"Vecchio Faro"}}; for (const k in A) if (window.VM_LANGS && VM_LANGS[k]) Object.assign(VM_LANGS[k], A[k]); })();

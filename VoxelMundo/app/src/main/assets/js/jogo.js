@@ -5625,7 +5625,7 @@ const G = {
         if (a[1] === 'kit') { this.pvpKit(); ok('Kit de PvP entregue'); break; }
         if (a[1] === 'stop' || a[1] === 'parar') { let n = 0; for (const e of this.entities) if (e instanceof Fighter) { e.remove(); n++; } ok(n + ' lutadores removidos'); break; }
         const n = clamp(parseInt(a[1]) || 1, 1, 8), tr = a[2] !== undefined ? clamp(parseInt(a[2]) || 0, 0, 3) : undefined; if (p.mode !== 'survival') err('Dica: os bots só atacam no modo Sobrevivência (/gamemode survival)'); this.startPvP(n, tr); break; }
-      case 'locate': case 'localizar': { const tp = { vila: 'village', village: 'village', masmorra: 'dungeon', dungeon: 'dungeon', navio: 'ship', ship: 'ship', shipwreck: 'ship', mansao: 'mansion', 'mansão': 'mansion', mansion: 'mansion', mina: 'mineshaft', mineshaft: 'mineshaft', fortaleza: 'fortress', fortress: 'fortress', bastiao: 'bastion', 'bastião': 'bastion', bastion: 'bastion', pyramid: 'pyramid', desert_pyramid: 'pyramid', jungle_temple: 'jungle_temple', temple: 'jungle_temple', igloo: 'igloo' }[(a[1] || '').toLowerCase()]; if (!tp) return err((S.lang === 'en' ? 'Usage: ' : 'Uso: ') + '/locate <village|dungeon|shipwreck|mansion|mineshaft|fortress|bastion|pyramid|jungle_temple|igloo>'); if (NSTRUCT[tp]) { if (this.dim !== 'nether') return err(S.lang === 'en' ? 'Only works in the Abyss.' : 'Só funciona no Abismo.'); let best = null, bd = 1e18; for (const q of this.world.netherStructsNear(p.pos.x, p.pos.z, 1400, tp)) { const dd = (q.x - p.pos.x) ** 2 + (q.z - p.pos.z) ** 2; if (dd < bd) { bd = dd; best = q; } } if (!best) return err('Nada encontrado por perto.'); ok(`${NSTRUCT[tp].name} mais próxima: X ${best.x}, Y ${best.y}, Z ${best.z} — a ${Math.round(Math.sqrt(bd))} blocos`); break; } if (this.dim !== 'overworld') return err('Só funciona na Superfície.'); const s = this.world.locate(tp, p.pos.x, p.pos.z); if (s && tp === 'mineshaft') { ok(`Mina Abandonada mais próxima: X ${s.x}, Y ${s.y}, Z ${s.z} — a ${Math.round(Math.hypot(s.x - p.pos.x, s.z - p.pos.z))} blocos`); break; } if (!s) return err('Nada encontrado por perto.'); ok(`${STRUCT[tp].name} mais próxima: X ${s.x}, Z ${s.z}` + (tp === 'dungeon' ? ` (sala na altura ${s.y}, entrada pelo poço de pedra na superfície)` : '') + ` — a ${Math.round(Math.hypot(s.x - p.pos.x, s.z - p.pos.z))} blocos`); break; }
+      case 'locate': case 'localizar': { const tp = { vila: 'village', village: 'village', masmorra: 'dungeon', dungeon: 'dungeon', navio: 'ship', ship: 'ship', shipwreck: 'ship', mansao: 'mansion', 'mansão': 'mansion', mansion: 'mansion', mina: 'mineshaft', mineshaft: 'mineshaft', fortaleza: 'fortress', fortress: 'fortress', bastiao: 'bastion', 'bastião': 'bastion', bastion: 'bastion', pyramid: 'pyramid', desert_pyramid: 'pyramid', jungle_temple: 'jungle_temple', temple: 'jungle_temple', igloo: 'igloo', observatory: 'observatory', observatorio: 'observatory', 'observatório': 'observatory', ancient_tree: 'ancient_tree', arvore: 'ancient_tree', 'árvore': 'ancient_tree', sky_island: 'sky_island', ilha: 'sky_island', lighthouse: 'lighthouse', farol: 'lighthouse' }[(a[1] || '').toLowerCase()]; if (!tp) return err((S.lang === 'en' ? 'Usage: ' : 'Uso: ') + '/locate <village|dungeon|shipwreck|mansion|mineshaft|fortress|bastion|pyramid|jungle_temple|igloo|observatory|ancient_tree|sky_island|lighthouse>'); if (NSTRUCT[tp]) { if (this.dim !== 'nether') return err(S.lang === 'en' ? 'Only works in the Abyss.' : 'Só funciona no Abismo.'); let best = null, bd = 1e18; for (const q of this.world.netherStructsNear(p.pos.x, p.pos.z, 1400, tp)) { const dd = (q.x - p.pos.x) ** 2 + (q.z - p.pos.z) ** 2; if (dd < bd) { bd = dd; best = q; } } if (!best) return err('Nada encontrado por perto.'); ok(`${NSTRUCT[tp].name} mais próxima: X ${best.x}, Y ${best.y}, Z ${best.z} — a ${Math.round(Math.sqrt(bd))} blocos`); break; } if (this.dim !== 'overworld') return err('Só funciona na Superfície.'); const s = this.world.locate(tp, p.pos.x, p.pos.z); if (s && tp === 'mineshaft') { ok(`Mina Abandonada mais próxima: X ${s.x}, Y ${s.y}, Z ${s.z} — a ${Math.round(Math.hypot(s.x - p.pos.x, s.z - p.pos.z))} blocos`); break; } if (!s) return err('Nada encontrado por perto.'); ok(`${STRUCT[tp].name} mais próxima: X ${s.x}, Z ${s.z}` + (tp === 'dungeon' ? ` (sala na altura ${s.y}, entrada pelo poço de pedra na superfície)` : '') + ` — a ${Math.round(Math.hypot(s.x - p.pos.x, s.z - p.pos.z))} blocos`); break; }
       case 'fly': if (p.mode !== 'survival') { p.flying = !p.flying; ok('Voo: ' + (p.flying ? 'ligado' : 'desligado')); } else err('Só no criativo'); break;
       default: err('Comando desconhecido. Digite /help');
     }
@@ -5715,7 +5715,7 @@ G.baseSpawnTick = G.spawnTick; // versão original (usada pelo multijogador para
 // ================= IDIOMAS (Português / English) =================
 const I18N = (function () {
   const D = {
-    'Leve': 'Light', 'Alto': 'High', 'Dificuldade dos mundos novos': 'Difficulty for new worlds',
+    'Leve': 'Light', 'Alto': 'High', 'Observatório Estelar': 'Star Observatory', 'Árvore Ancestral': 'Ancient Tree', 'Ilha Flutuante': 'Floating Island', 'Farol Abandonado': 'Old Lighthouse', 'Dificuldade dos mundos novos': 'Difficulty for new worlds',
     // telas e menus
     'Um Jogador': 'Singleplayer', 'Opções...': 'Options...', 'Opções': 'Options', 'Controles': 'Controls', 'Sobre o Jogo': 'About the Game', 'Sobre o VoxelMundo': 'About VoxelMundo',
     'EXPLORE · CONSTRUA · SOBREVIVA': 'EXPLORE · BUILD · SURVIVE', 'Jogo original de blocos': 'Original block game', 'Selecionar Mundo': 'Select World',
@@ -8781,7 +8781,7 @@ body.touch #actbtn.show{display:block}`;
     ['difficulty', '<peaceful|easy|normal|hard>', 'Muda a dificuldade', 'Change difficulty', [['peaceful', 'easy', 'normal', 'hard']]],
     ['spawnpoint', '', 'Renasce onde você está', 'Set respawn here', []],
     ['fly', '', 'Liga ou desliga o voo', 'Toggle flying', []],
-    ['locate', '<village|dungeon|shipwreck|mansion|mineshaft|fortress|bastion|pyramid|jungle_temple|igloo>', 'Mostra a estrutura mais perto', 'Find the nearest structure', [['village', 'dungeon', 'shipwreck', 'mansion', 'mineshaft', 'fortress', 'bastion', 'pyramid', 'jungle_temple', 'igloo']]],
+    ['locate', '<village|dungeon|shipwreck|mansion|mineshaft|fortress|bastion|pyramid|jungle_temple|igloo|observatory|ancient_tree|sky_island|lighthouse>', 'Mostra a estrutura mais perto', 'Find the nearest structure', [['village', 'dungeon', 'shipwreck', 'mansion', 'mineshaft', 'fortress', 'bastion', 'pyramid', 'jungle_temple', 'igloo', 'observatory', 'ancient_tree', 'sky_island', 'lighthouse']]],
     ['dimension', '<overworld|nether|end>', 'Vai para outra dimensão', 'Go to another dimension', [['overworld', 'nether', 'end']]],
     ['attribute', '@s <attribute> base set <value>', 'Muda um atributo (tamanho, velocidade...)', 'Change an attribute (scale, speed...)', [['@s'], () => Object.keys(typeof ATTR_DEF !== 'undefined' ? ATTR_DEF : {}), ['base'], ['set', 'get', 'reset']]],
     ['lightning', '', 'Solta um raio na sua frente', 'Strike lightning ahead', []],
@@ -10453,4 +10453,170 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
       return res;
     } catch (e) { r.setRenderTarget(null); S.shaders = 'high'; console.warn('ultra:', e); return base.apply(this, arguments); }
   };
+})();
+
+// ================= ESTRUTURAS ÚNICAS DO VOXELMUNDO: Observatório Estelar, Árvore Ancestral, Ilha Flutuante e Farol Abandonado =================
+(function () {
+  const NEW = {
+    observatory: { cell: 384, chance: 0.85, name: 'Observatório Estelar', en: 'Star Observatory', biomes: [BIOME.PLAINS, BIOME.SAVANNA], R: 7, flat: 6 },
+    ancient_tree: { cell: 448, chance: 0.8, name: 'Árvore Ancestral', en: 'Ancient Tree', biomes: [BIOME.FOREST, BIOME.BIRCH], R: 6, flat: 6 },
+    sky_island: { cell: 512, chance: 0.75, name: 'Ilha Flutuante', en: 'Floating Island', biomes: [BIOME.PLAINS, BIOME.FOREST, BIOME.SAVANNA, BIOME.BIRCH], R: 6, flat: 12 },
+    lighthouse: { cell: 416, chance: 0.85, name: 'Farol Abandonado', en: 'Old Lighthouse', biomes: [BIOME.BEACH], R: 4, flat: 5, sea: true }
+  };
+  for (const k in NEW) STRUCT[k] = NEW[k];
+  window.UNIQUE_STRUCTS = NEW;
+  const sAt = World.prototype.structAt;
+  World.prototype.structAt = function (type, cx, cz) {
+    if (!NEW[type]) return sAt.call(this, type, cx, cz);
+    if (this.wtype && this.wtype !== 'normal') return null;
+    const sc = this.sc || (this.sc = new Map()), k = type + cx + ',' + cz; if (sc.has(k)) return sc.get(k);
+    const C = NEW[type], r = mulberry32((hashStr(type) ^ Math.imul(cx, 73471) ^ Math.imul(cz, 51637) ^ this.seed) >>> 0); let res = null;
+    if (this.dim === 'overworld' && r() < C.chance) {
+      const m = 48, x = cx * C.cell + m + Math.floor(r() * (C.cell - 2 * m)), z = cz * C.cell + m + Math.floor(r() * (C.cell - 2 * m)), h = this.heightAt(x, z), b = this.biomeAt(x, z, h), seed = (r() * 1e9) | 0;
+      if (C.biomes.includes(b) && h > SEA) { const R = C.R; let ok = true, lo = h, hi = h, miss = 0;
+        for (const [ox, oz] of [[-R, -R], [R, -R], [-R, R], [R, R], [0, R], [0, -R], [R, 0], [-R, 0]]) { const hh = this.heightAt(x + ox, z + oz); lo = Math.min(lo, hh); hi = Math.max(hi, hh); if (hh <= SEA && !C.sea) ok = false; if (!C.biomes.includes(this.biomeAt(x + ox, z + oz, hh)) && !C.sea) miss++; }
+        if (miss > 3) ok = false;
+        if (ok && (C.sea || hi - lo <= C.flat)) res = { type, x, z, y: h, seed }; }
+    }
+    sc.set(k, res); return res;
+  };
+  const d2 = (x, z) => x * x + z * z;
+
+  // ---------- Observatório Estelar: torre redonda de 3 andares, cúpula de vidro e um telescópio de cobre apontado pro céu ----------
+  function buildObservatory(w, s, put) {
+    const X0 = s.x, Z0 = s.z, y0 = s.y + 1, SB = BID.stone_bricks, QZ = BID.quartz_block;
+    for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) { const q = d2(x, z), X = X0 + x, Z = Z0 + z; if (q > 52) continue;
+      for (let y = y0; y <= y0 + 20; y++) put(X, y, Z, 0);
+      if (q <= 30) { const gh = w.heightAt(X, Z); for (let y = Math.min(y0 - 3, gh); y < y0; y++) put(X, y, Z, SB); }
+      else put(X, y0 - 1, Z, q <= 42 ? BID.dirt_path : BID.grass); }
+    for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { const q = d2(x, z), X = X0 + x, Z = Z0 + z; if (q > 30) continue;
+      const wall = q > 17;
+      for (const fy of [0, 6, 12]) put(X, y0 + fy, Z, wall ? QZ : (q <= 1 ? BID.glowstone : (fy === 0 ? SB : BID.planks)));
+      if (wall) for (let y = y0 + 1; y <= y0 + 11; y++) if (y !== y0 + 6) put(X, y, Z, SB); }
+    // janelas nos 4 lados, em cada andar
+    for (const [wx, wz] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) for (const fy of [3, 9]) { put(X0 + wx, y0 + fy, Z0 + wz, BID.glass); put(X0 + wx, y0 + fy - 1, Z0 + wz, BID.glass); }
+    // porta (lado -z) com degraus de pedra
+    for (let y = y0 + 1; y <= y0 + 2; y++) for (const z of [-5, -4]) put(X0, y, Z0 + z, 0);
+    put(X0 - 1, y0 + 3, Z0 - 6, BID.torch); put(X0 + 1, y0 + 3, Z0 - 6, BID.torch);
+    // escada de mão subindo pelos andares (parede em +z)
+    for (let y = y0 + 1; y <= y0 + 13; y++) put(X0, y, Z0 + 4, BID.ladder, { door: true, f: 2 });
+    // cúpula de vidro
+    for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) for (let y = 1; y <= 6; y++) { const q = d2(x, z) + y * y * 1.1; if (q <= 30 && q > 19) put(X0 + x, y0 + 12 + y, Z0 + z, BID.glass); else if (q <= 19) put(X0 + x, y0 + 12 + y, Z0 + z, 0); }
+    for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) { const q = d2(x, z); if (q > 17 && q <= 30) put(X0 + x, y0 + 13, Z0 + z, QZ); }
+    // telescópio: base de ferro e tubo de cobre atravessando a cúpula
+    put(X0, y0 + 13, Z0, BID.iron_block); put(X0, y0 + 14, Z0, BID.iron_block);
+    for (let i = 1; i <= 4; i++) { put(X0 + i, y0 + 14 + i, Z0 - i, BID.copper_block); if (i > 1) put(X0 + i - 1, y0 + 14 + i, Z0 - i, BID.copper_block); }
+    put(X0 + 4, y0 + 18, Z0 - 4, BID.glass);
+    // térreo: estantes de livros e mesa de trabalho
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) { const q = d2(x, z); if (q > 12 && q <= 17 && z > -3 && !(x === 0 && z === 4)) { put(X0 + x, y0 + 1, Z0 + z, BID.bookshelf); if (hash3(x, 1, z, s.seed) < 0.6) put(X0 + x, y0 + 2, Z0 + z, BID.bookshelf); } }
+    put(X0 - 2, y0 + 1, Z0 - 3, BID.crafting_table); put(X0 + 2, y0 + 1, Z0 - 3, BID.furnace);
+    // 2º andar: quarto do astrônomo
+    put(X0 + 2, y0 + 7, Z0 - 2, BID.bed, { bed: true, f: 0 }); put(X0 + 1, y0 + 7, Z0 - 2, BID.bed_foot, { bed: true, f: 0 });
+    put(X0 - 3, y0 + 7, Z0 + 1, BID.bookshelf); put(X0 - 3, y0 + 7, Z0 - 1, BID.chest, { loot: 'observatory_low', f: 1 });
+    // topo: baú do astrônomo ao lado do telescópio
+    put(X0 - 2, y0 + 13, Z0 + 1, BID.chest, { loot: 'observatory', f: 1 });
+    put(X0, y0 + 12, Z0 + 4, BID.ladder, { door: true, f: 2 }); put(X0, y0 + 6, Z0 + 4, BID.ladder, { door: true, f: 2 });
+  }
+
+  // ---------- Árvore Ancestral: tronco gigante oco com escada por dentro, casa na árvore e copa enorme ----------
+  function buildAncientTree(w, s, put) {
+    const X0 = s.x, Z0 = s.z, y0 = s.y + 1, LOG = BID.dark_oak_log, LV = BID.dark_oak_leaves || BID.leaves, PL = BID.dark_oak_planks || BID.planks, r = mulberry32(s.seed);
+    for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) for (let y = y0; y <= y0 + 18; y++) if (d2(x, z) <= 49) put(X0 + x, y, Z0 + z, 0);
+    // copa: várias bolas de folhas
+    const blobs = [[0, 27, 0, 7], [5, 23, 3, 5], [-5, 24, -3, 5], [3, 25, -5, 4.5], [-4, 22, 5, 4.5], [0, 31, 0, 4.5]];
+    for (const [bx, by, bz, br] of blobs) for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) for (let y = -6; y <= 6; y++) { const q = x * x + z * z + y * y * 1.4; if (q <= br * br && hash3(bx + x, by + y, bz + z, s.seed) < 0.92) put(X0 + bx + x, y0 + by + y, Z0 + bz + z, LV); }
+    // galhos grossos saindo do tronco para a copa
+    for (const [dx, dz] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) for (let i = 2; i <= 6; i++) put(X0 + dx * i, y0 + 19 + (i >> 1), Z0 + dz * i, LOG);
+    // tronco: anel grosso, oco por dentro
+    for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) { const q = d2(x, z); if (q > 10) continue; for (let y = y0 - 2; y <= y0 + 24; y++) put(X0 + x, y, Z0 + z, q <= 2 && y >= y0 && y <= y0 + 19 ? 0 : LOG); }
+    // raízes que se espalham pelo chão
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]]) { const len = 4 + Math.floor(r() * 3); for (let i = 3; i <= 3 + len; i++) { const X = X0 + dx * i, Z = Z0 + dz * i, gh = w.heightAt(X, Z); put(X, Math.min(gh, y0 - 1) + (i < 5 ? 1 : 0), Z, LOG); } }
+    // porta no pé da árvore (lado -z)
+    for (let y = y0; y <= y0 + 1; y++) for (const z of [-3, -2]) put(X0, y, Z0 + z, 0);
+    put(X0, y0 - 1, Z0, BID.glowstone); put(X0 - 1, y0, Z0 - 1, BID.chest, { loot: 'ancient_tree_low', f: 0 });
+    // escada de mão subindo pelo tronco (parede em +z)
+    for (let y = y0; y <= y0 + 18; y++) put(X0, y, Z0 + 1, BID.ladder, { door: true, f: 2 });
+    // casa na árvore: plataforma redonda com cerca, saída no lado +x
+    const yP = y0 + 17;
+    for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) { const q = d2(x, z); if (q > 46 || q <= 10) continue; put(X0 + x, yP, Z0 + z, PL); for (let y = yP + 1; y <= yP + 3; y++) put(X0 + x, y, Z0 + z, 0); if (q > 34) put(X0 + x, yP + 1, Z0 + z, BID.fence); }
+    for (let y = yP + 1; y <= yP + 2; y++) for (const x of [2, 3]) put(X0 + x, y, Z0, 0);
+    for (const [tx, tz] of [[5, 3], [-5, 3], [3, -5], [-3, 5]]) put(X0 + tx, yP + 1, Z0 + tz, BID.torch);
+    put(X0 - 5, yP + 1, Z0 - 2, BID.chest, { loot: 'ancient_tree', f: 1 }); put(X0 - 5, yP + 1, Z0 + 1, BID.crafting_table);
+    put(X0 + 5, yP + 1, Z0 - 2, BID.hay); put(X0 + 4, yP + 1, Z0 - 3, BID.hay);
+  }
+
+  // ---------- Ilha Flutuante: pedaço de terra no céu com um pavilhão de quartzo; dá pra subir por um pilar com escada ----------
+  function buildSkyIsland(w, s, put) {
+    const X0 = s.x, Z0 = s.z, yT = Math.min(s.y + 28, WH - 14), R = 8;
+    for (let x = -R - 1; x <= R + 1; x++) for (let z = -R - 1; z <= R + 1; z++) {
+      const q = Math.sqrt(d2(x, z)) + (hash3(x, 7, z, s.seed) - 0.5) * 1.6; if (q > R && !(x === 0 && z <= -R + 1 && z >= -R - 1)) continue;
+      const depth = Math.max(1, Math.round((R - Math.max(0, q)) * 1.3 + hash3(x, 3, z, s.seed) * 3)), X = X0 + x, Z = Z0 + z;
+      for (let i = 0; i <= depth; i++) put(X, yT - i, Z, i === 0 ? BID.grass : i <= 2 ? BID.dirt : BID.stone);
+      for (let y = yT + 1; y <= yT + 8; y++) put(X, y, Z, 0);
+      // cipós pendurados na beirada de baixo
+      if (q > R - 2.2 && hash3(x, 11, z, s.seed) < 0.45) { const len = 2 + Math.floor(hash3(x, 12, z, s.seed) * 5); for (let i = 1; i <= len; i++) put(X, yT - depth - i, Z, BID.vine); }
+      // flores e grama no topo
+      const fl = hash3(x, 9, z, s.seed); if (Math.abs(x) > 3 || Math.abs(z) > 3) { if (fl < 0.12) put(X, yT + 1, Z, BID.poppy); else if (fl < 0.22) put(X, yT + 1, Z, BID.dandelion); else if (fl < 0.45) put(X, yT + 1, Z, BID.tallgrass); }
+    }
+    // um minério escondido no miolo da ilha
+    put(X0 + 1, yT - 5, Z0 - 1, BID.diamond_ore || BID.stone); put(X0 - 1, yT - 4, Z0 + 1, BID.diamond_ore || BID.stone);
+    // pavilhão: 4 colunas de quartzo e telhado de cerejeira
+    for (const [cx, cz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) for (let y = yT + 1; y <= yT + 4; y++) put(X0 + cx, y, Z0 + cz, BID.quartz_block);
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) { put(X0 + x, yT + 5, Z0 + z, BID.cherry_planks || BID.planks); if (Math.abs(x) <= 2 && Math.abs(z) <= 2) put(X0 + x, yT + 6, Z0 + z, BID.cherry_planks || BID.planks); if (Math.max(Math.abs(x), Math.abs(z)) === 4 && hash3(x, 5, z, s.seed) < 0.6) put(X0 + x, yT + 6, Z0 + z, BID.cherry_leaves || BID.leaves); }
+    for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) put(X0 + x, yT, Z0 + z, Math.abs(x) + Math.abs(z) <= 1 ? BID.quartz_block : BID.stone_bricks);
+    put(X0, yT + 4, Z0, BID.glowstone);
+    put(X0, yT + 1, Z0, BID.chest, { loot: 'sky_island', f: 2 });
+    // pilar de madeira do chão até a ilha, com escada de mão (parede em +z)
+    const pz = Z0 - R - 1, gh = w.heightAt(X0, pz - 1);
+    for (let y = Math.min(gh, s.y) - 2; y <= yT; y++) put(X0, y, pz, BID.dark_oak_log || BID.log);
+    for (let y = gh + 1; y <= yT + 1; y++) put(X0, y, pz - 1, BID.ladder, { door: true, f: 2 });
+    for (let z = pz; z <= Z0 - R + 2; z++) put(X0, yT, z, BID.planks);
+    put(X0 + 1, gh + 1, pz - 1, BID.torch);
+  }
+
+  // ---------- Farol Abandonado: torre listrada na praia, lanterna brilhante no topo e varanda com cerca ----------
+  function buildLighthouse(w, s, put) {
+    const X0 = s.x, Z0 = s.z, y0 = s.y + 1, H = 18;
+    for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) { const q = d2(x, z), X = X0 + x, Z = Z0 + z; if (q > 26) continue;
+      for (let y = y0; y <= y0 + H + 7; y++) put(X, y, Z, 0);
+      const gh = w.heightAt(X, Z); for (let y = Math.min(y0 - 3, gh - 2); y < y0; y++) put(X, y, Z, q <= 10 ? BID.stone_bricks : BID.cobble); }
+    for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) { const q = d2(x, z); if (q > 10) continue; const X = X0 + x, Z = Z0 + z;
+      put(X, y0, Z, BID.stone_bricks);
+      for (let y = y0 + 1; y <= y0 + H; y++) put(X, y, Z, q > 2 ? ((Math.floor((y - y0 - 1) / 3) & 1) ? BID.wool_white : BID.wool_red) : 0); }
+    // janelinhas
+    for (const y of [5, 11, 16]) put(X0 + 3, y0 + y, Z0, BID.glass), put(X0 - 3, y0 + y, Z0, BID.glass);
+    // varanda com cerca
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) { const q = d2(x, z); if (q > 20) continue; put(X0 + x, y0 + H, Z0 + z, BID.stone_bricks); if (q > 12) put(X0 + x, y0 + H + 1, Z0 + z, BID.fence); }
+    // sala da lanterna: anel de vidro, luz no meio e teto vermelho
+    for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) { const q = d2(x, z); if (q > 5) continue; const X = X0 + x, Z = Z0 + z;
+      for (let y = y0 + H + 1; y <= y0 + H + 3; y++) put(X, y, Z, q > 2 ? BID.glass : 0);
+      put(X, y0 + H + 4, Z, BID.wool_red); if (q <= 2) put(X, y0 + H + 5, Z, BID.wool_red); }
+    put(X0, y0 + H + 6, Z0, BID.iron_block);
+    put(X0, y0 + H + 1, Z0, BID.glowstone); put(X0, y0 + H + 2, Z0, BID.glowstone); put(X0 - 1, y0 + H + 1, Z0, BID.glowstone);
+    for (let y = y0 + H + 1; y <= y0 + H + 2; y++) put(X0, y, Z0 - 2, 0);
+    // porta, escada de mão (parede em +z) e baú do faroleiro
+    for (let y = y0 + 1; y <= y0 + 2; y++) for (const z of [-3, -2]) put(X0, y, Z0 + z, 0);
+    for (let y = y0 + 1; y <= y0 + H; y++) put(X0, y, Z0 + 1, BID.ladder, { door: true, f: 2 });
+    put(X0 + 1, y0 + H, Z0 + 1, BID.stone_bricks); put(X0, y0 + H, Z0 + 1, BID.ladder, { door: true, f: 2 });
+    put(X0 - 1, y0 + 1, Z0, BID.chest, { loot: 'lighthouse', f: 1 }); put(X0 + 1, y0 + 1, Z0, BID.barrel || BID.crafting_table);
+    put(X0 - 1, y0 + 3, Z0 - 1, BID.torch);
+  }
+
+  const BUILD = { observatory: buildObservatory, ancient_tree: buildAncientTree, sky_island: buildSkyIsland, lighthouse: buildLighthouse };
+  const gs = World.prototype.genStructures;
+  World.prototype.genStructures = function (c) {
+    const keep = {}; for (const k in NEW) { keep[k] = STRUCT[k]; delete STRUCT[k]; } try { gs.call(this, c); } finally { for (const k in keep) STRUCT[k] = keep[k]; }
+    if (this.dim !== 'overworld') return; const bx = c.cx * 16, bz = c.cz * 16, d = c.data; let list = [];
+    for (const k in NEW) list = list.concat(this.structsNear(bx + 8, bz + 8, 34, k)); if (!list.length) return; if (!c._chests) c._chests = [];
+    const put = (x, y, z, id, meta, ax) => { if (id === undefined) return; const lx = x - bx, lz = z - bz; if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || y < 1 || y >= WH) return; const i = (y * 16 + lz) * 16 + lx; d[i] = id; if (c.ax) c.ax.delete(i); if (ax) (c.ax || (c.ax = new Map())).set(i, ax); if (meta) c._chests.push([x, y, z, meta]); };
+    for (const s of list) { try { BUILD[s.type](this, s, put); } catch (e) { console.warn('estrutura', s.type, e); } }
+  };
+  if (window.LOOT_TABLES) Object.assign(LOOT_TABLES, {
+    observatory: [['diamond', 1, 2, 0.3], ['lapis', 3, 9, 0.6], ['glowstone_dust', 2, 6, 0.6], ['book', 1, 3, 0.5], ['rocket', 2, 5, 0.45], ['gold_ingot', 1, 4, 0.4], ['emerald', 1, 3, 0.35], ['redstone', 2, 6, 0.4], ['totem', 1, 1, 0.04]],
+    observatory_low: [['paper', 3, 8, 0.7], ['book', 1, 2, 0.5], ['bread', 1, 3, 0.6], ['coal', 2, 6, 0.5], ['iron_ingot', 1, 3, 0.4], ['torch', 4, 10, 0.5]],
+    ancient_tree: [['golden_apple', 1, 2, 0.6], ['apple', 2, 6, 0.8], ['emerald', 1, 4, 0.45], ['iron_axe', 1, 1, 0.3], ['gold_ingot', 1, 3, 0.35], ['diamond', 1, 1, 0.12], ['enchanted_golden_apple', 1, 1, 0.03]],
+    ancient_tree_low: [['sapling', 2, 4, 0.7], ['bone_meal', 3, 8, 0.6], ['apple', 1, 3, 0.6], ['seeds', 3, 8, 0.5], ['leather', 1, 3, 0.4], ['stone_axe', 1, 1, 0.3]],
+    sky_island: [['wind_charge', 2, 6, 0.6], ['diamond', 1, 3, 0.35], ['emerald', 2, 5, 0.5], ['gold_ingot', 2, 6, 0.5], ['iron_ingot', 2, 5, 0.5], ['golden_apple', 1, 1, 0.35], ['rocket', 3, 8, 0.4], ['breeze_rod', 1, 2, 0.2]],
+    lighthouse: [['raw_fish', 2, 6, 0.7], ['coal', 3, 8, 0.6], ['torch', 4, 12, 0.6], ['copper_ingot', 2, 6, 0.55], ['string', 2, 5, 0.5], ['bread', 2, 4, 0.5], ['iron_ingot', 1, 4, 0.4], ['emerald', 1, 3, 0.3], ['diamond', 1, 1, 0.08]]
+  });
 })();
