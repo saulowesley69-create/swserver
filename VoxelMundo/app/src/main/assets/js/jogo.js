@@ -2346,7 +2346,7 @@ function bufToGeo(A) {
   if (!A.n) return null; const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(A.u, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); g.setAttribute('aLight', new THREE.Float32BufferAttribute(A.l, 2));
-  g.setIndex(A.i); g.computeBoundingSphere(); return g;
+  g.setIndex(A.i); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 let GRASS_ID = 1;
 const LCS = new Float32Array(18 * 18 * (WH + 3)), LCB = new Float32Array(18 * 18 * (WH + 3));
@@ -4736,9 +4736,9 @@ function terrainMat(opts, isWater) {
   const m = new THREE.MeshBasicMaterial(Object.assign({ map: G.atlasTex, vertexColors: true }, opts));
   m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.uniforms.uFx = fxU; sh.uniforms.uTime = timeU; sh.uniforms.uTint = tintU; sh.uniforms.uSat = satU; sh.uniforms.uWave = waveU; sh.uniforms.uWater = { value: isWater ? 1 : 0 }; sh.uniforms.uShMap = shMapU; sh.uniforms.uShM = shMU; sh.uniforms.uShOn = shOnU; sh.uniforms.uShDark = shDarkU; sh.uniforms.uShTex = shTexU; sh.uniforms.uSunDir = sunDirU; sh.uniforms.uSunVis = sunVisU; sh.uniforms.uSkyCol = skyColU; sh.uniforms.uRefl = reflU; sh.uniforms.uWAnim = wAnimU;
     const GL2 = !!(G.renderer && G.renderer.capabilities && G.renderer.capabilities.isWebGL2);
-    sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[64];\nuniform mat4 uShM;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
+    sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[64];\nuniform mat4 uShM;\nuniform vec3 uSunDir;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vShC = uShM * vec4(vWp, 1.0); vSky = aLight.x;
+  vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vec3 vmN = mat3(modelMatrix) * normal; vec3 vmNn = dot(vmN, vmN) > 0.01 ? normalize(vmN) : vec3(0.0); float vmNl = clamp(dot(vmNn, uSunDir), 0.0, 1.0); vShC = uShM * vec4(vWp + vmNn * (0.05 + 0.16 * (1.0 - vmNl)) + uSunDir * 0.04, 1.0); vSky = aLight.x;
   if (uFx > 0.5) {
     float ph = uTime * 1.7 + vWp.x * 0.55 + vWp.z * 0.43;
     if (uWater < 0.5) {
@@ -4750,7 +4750,7 @@ function terrainMat(opts, isWater) {
       else if (f > 1.5) { float top = step(0.5, fract(uv.y * 16.0)); transformed.x += sin(ph) * 0.09 * top * gust; transformed.z += cos(ph * 0.9) * 0.07 * top * gust; }
     }
   }`);
-    sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\nuniform sampler2D uShMap;\nuniform float uShOn;\nuniform float uShDark;\nuniform float uShTex;\nuniform vec3 uSunDir;\nuniform float uSunVis;\nuniform vec3 uSkyCol;\nuniform float uRefl;\nuniform float uWAnim;\n' + (GL2 ? '#define VM_DERIV 1\n' : '') + `float vmUnpack(vec4 v) { return dot(v, vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0)); }
+    sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\nuniform sampler2D uShMap;\nuniform float uShOn;\nuniform float uShDark;\nuniform float uShTex;\nuniform vec3 uSunDir;\nuniform float uSunVis;\nuniform vec3 uSkyCol;\nuniform float uRefl;\nuniform float uWAnim;\n' + (GL2 ? '#define VM_DERIV 1\n' : '') + `float vmUnpack(vec4 v) { return dot(v, vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0) * (255.0 / 256.0)); }
 float vmShadow() {
   vec3 sc = vShC.xyz / vShC.w * 0.5 + 0.5;
   if (sc.x <= 0.01 || sc.x >= 0.99 || sc.y <= 0.01 || sc.y >= 0.99 || sc.z >= 1.0) return 0.0;
@@ -4758,10 +4758,10 @@ float vmShadow() {
   #ifdef VM_DERIV
   vec3 nn = normalize(cross(dFdx(vWp), dFdy(vWp))); ndl = dot(nn, uSunDir);
   #endif
-  float b = 0.0006 + 0.0018 * (1.0 - clamp(ndl, 0.0, 1.0)), s = 0.0, z = sc.z - b;
+  float b = 0.0001 + 0.0003 * (1.0 - clamp(ndl, 0.0, 1.0)), s = 0.0, z = sc.z - b;
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-    vec2 o = vec2(float(i), float(j)) * 1.25 * uShTex; float w = (i == 0 && j == 0) ? 0.2 : ((i == 0 || j == 0) ? 0.125 : 0.075);
-    s += w * smoothstep(z - 0.0004, z + 0.0004, z + (z - vmUnpack(texture2D(uShMap, sc.xy + o))) * 1.0) ; }
+    vec2 o = vec2(float(i), float(j)) * 0.9 * uShTex; float w = (i == 0 && j == 0) ? 0.2 : ((i == 0 || j == 0) ? 0.125 : 0.075);
+    s += w * step(0.0, z - vmUnpack(texture2D(uShMap, sc.xy + o))) ; }
   float edge = smoothstep(0.0, 0.08, min(min(sc.x, sc.y), min(1.0 - sc.x, 1.0 - sc.y)));
   return clamp(s, 0.0, 1.0) * edge;
 }
@@ -5265,7 +5265,8 @@ const G = {
     this.curFov = lerp(this.curFov || fov, fov, Math.min(1, dt * 10)); if (Math.abs(cam.fov - this.curFov) > 0.05) { cam.fov = this.curFov; cam.updateProjectionMatrix(); }
     // modelo do jogador
     const pm = this.pmesh; pm.visible = this.camMode !== 0 && this.state !== 'title' && !p.dead && p.mode !== 'spectator'; pm.scale.setScalar(p.attr ? p.attr('scale') : 1);
-    if (pm.visible) { this.buildPlayerModel(); pm.position.copy(p.pos); pm.rotation.y = p.yaw; const a = Math.sin((p.animDist || 0) * 2.2) * (p.animAmp || 0) * 0.8; this.pmodel.legs[0].rotation.x = a; this.pmodel.legs[1].rotation.x = -a; { const gl = !!p.gliding; this.pmodel.root.rotation.x = gl ? -1.35 : 0; this.pmodel.root.position.y = gl ? 0.95 : 0; if (this.pmodel.pwings) this.pmodel.pwings.forEach(wg => wg.rotation.z = wg.userData.s * (gl ? 1.05 : 0.18)); } this.pmodel.arms[0].rotation.x = -a; this.pmodel.arms[1].rotation.x = a + Math.sin(this.swing * Math.PI) * 1.4; if (this.bowStart) { this.pmodel.arms[1].rotation.x = Math.PI / 2 + p.pitch; this.pmodel.arms[0].rotation.x = Math.PI / 2 - 0.15 + p.pitch; } this.pmodel.head.rotation.x = p.pitch * 0.8; pm.position.y -= p.sneaking ? 0.2 : 0; if (p.riding) { this.pmodel.legs[0].rotation.set(1.4, 0, 0.12); this.pmodel.legs[1].rotation.set(1.4, 0, -0.12); if (p.riding instanceof Horse) { this.pmodel.legs[0].rotation.set(1.0, 0, 0.5); this.pmodel.legs[1].rotation.set(1.0, 0, -0.5); } pm.position.y -= p.riding instanceof Horse ? 0.35 : 0.45; } else { this.pmodel.legs[0].rotation.z = 0; this.pmodel.legs[1].rotation.z = 0; } }
+    pm.userData.shOnly = this.camMode === 0 && this.state !== 'title' && !p.dead && p.mode !== 'spectator';
+    if (pm.visible || pm.userData.shOnly) { this.buildPlayerModel(); pm.position.copy(p.pos); pm.rotation.y = p.yaw; const a = Math.sin((p.animDist || 0) * 2.2) * (p.animAmp || 0) * 0.8; this.pmodel.legs[0].rotation.x = a; this.pmodel.legs[1].rotation.x = -a; { const gl = !!p.gliding; this.pmodel.root.rotation.x = gl ? -1.35 : 0; this.pmodel.root.position.y = gl ? 0.95 : 0; if (this.pmodel.pwings) this.pmodel.pwings.forEach(wg => wg.rotation.z = wg.userData.s * (gl ? 1.05 : 0.18)); } this.pmodel.arms[0].rotation.x = -a; this.pmodel.arms[1].rotation.x = a + Math.sin(this.swing * Math.PI) * 1.4; if (this.bowStart) { this.pmodel.arms[1].rotation.x = Math.PI / 2 + p.pitch; this.pmodel.arms[0].rotation.x = Math.PI / 2 - 0.15 + p.pitch; } this.pmodel.head.rotation.x = p.pitch * 0.8; pm.position.y -= p.sneaking ? 0.2 : 0; if (p.riding) { this.pmodel.legs[0].rotation.set(1.4, 0, 0.12); this.pmodel.legs[1].rotation.set(1.4, 0, -0.12); if (p.riding instanceof Horse) { this.pmodel.legs[0].rotation.set(1.0, 0, 0.5); this.pmodel.legs[1].rotation.set(1.0, 0, -0.5); } pm.position.y -= p.riding instanceof Horse ? 0.35 : 0.45; } else { this.pmodel.legs[0].rotation.z = 0; this.pmodel.legs[1].rotation.z = 0; } }
   },
   updateSky() {
     if (this.world && this.world.dim === 'end') {
@@ -10389,12 +10390,14 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     shCam.position.copy(c).addScaledVector(dir, 200); shCam.up.copy(upv); shCam.lookAt(c); shCam.updateMatrixWorld(); shCam.updateProjectionMatrix();
     // a água, o céu, as partículas e afins não fazem sombra
     hidden.length = 0; swapped.length = 0;
+    // o corpo do jogador faz sombra mesmo em primeira pessoa
+    const pmS = G.pmesh && !G.pmesh.visible && G.pmesh.userData.shOnly ? G.pmesh : null; if (pmS) pmS.visible = true;
     G.scene.traverse(o => { if (!o.visible) return; if (o === G.sky || o === G.clouds || o.isPoints || o.isSprite || o.isLine || (o.isMesh && (o.material === G.matWater || Array.isArray(o.material) && false || (o.material && !Array.isArray(o.material) && o.material.transparent && o.material !== G.matGlass && o.material.opacity < 1)))) { hidden.push(o); o.visible = false; return; }
       if (o.isMesh && o.material) { swapped.push(o, o.material); o.material = (o.material === G.matSolid || o.material === G.matGlass || (o.material.map === G.atlasTex)) ? chunkDepth : depthMat; } });
     const oldBg = G.scene.background, oldFog = G.scene.fog; G.scene.background = null; G.scene.fog = null;
     r.getClearColor(oldCC); const oldCA = r.getClearAlpha();
     try { r.setRenderTarget(shRT); r.setClearColor(0xffffff, 1); r.clear(); r.render(G.scene, shCam); }
-    finally { r.setRenderTarget(null); r.setClearColor(oldCC, oldCA); for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1]; swapped.length = 0; G.scene.background = oldBg; G.scene.fog = oldFog; for (const o of hidden) o.visible = true; hidden.length = 0; }
+    finally { r.setRenderTarget(null); r.setClearColor(oldCC, oldCA); for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1]; swapped.length = 0; G.scene.background = oldBg; G.scene.fog = oldFog; for (const o of hidden) o.visible = true; hidden.length = 0; if (pmS) pmS.visible = false; }
     shMU.value.multiplyMatrices(shCam.projectionMatrix, shCam.matrixWorldInverse);
     sunDirU.value.copy(dir); return true;
   }
