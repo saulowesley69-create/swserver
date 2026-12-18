@@ -10272,6 +10272,10 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
   const t0 = performance.now();
   const render = G.render;
   G.render = function () {
+    try { return fxRender.apply(this, arguments); } catch (e) { fxU.value = 0; try { if (this.scene && this.scene.fog && fogSaved) { this.scene.fog.color.copy(saveFog); if (bgSaved) this.scene.background.copy(saveBg); } } catch (e2) { } fogSaved = bgSaved = false; if (!G._fxErr) { G._fxErr = 1; console.warn('shaders:', e); } return render.apply(this, arguments); }
+  };
+  let fogSaved = false, bgSaved = false;
+  const fxRender = function () {
     const mode = S.shaders || 'on', on = mode !== 'off' && (this.state === 'play' || this.state === 'paused' || this.state === 'dead');
     fxU.value = on ? 1 : 0; timeU.value = (performance.now() - t0) / 1000; satU.value = mode === 'ultra' ? 1.28 : 1.15;
     vig.style.opacity = on ? (mode === 'ultra' ? '1' : '0.55') : '0';
@@ -10282,14 +10286,14 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
       else if (dim === 'end') tintU.value.set(0.97, 0.94, 1.1);
       else { const h = this.sunH(); sunsetK = 1 - Math.min(1, Math.abs(h) / 0.28);
         const c = h > 0 ? lerp3(DAY, SUNSET, sunsetK) : lerp3(NIGHT, SUNSET, sunsetK * 0.7); tintU.value.set(c[0], c[1], c[2]);
-        if (this.player && this.player.headInWater && this.player.headInWater()) sunsetK = 0; }
+        if (this.player && this.player.headInWater) sunsetK = 0; }
     } else tintU.value.set(1, 1, 1);
     // céu e neblina alaranjados no nascer e no pôr do sol
     const sc = this.scene, fog = sc && sc.fog, bg = sc && sc.background && sc.background.isColor ? sc.background : null;
     const k = on && !this.raining ? sunsetK * (mode === 'ultra' ? 0.55 : 0.38) : 0;
-    if (k > 0.01 && fog) { saveFog.copy(fog.color); fog.color.lerp(orange, k); if (bg) { saveBg.copy(bg); bg.lerp(orange, k); } }
+    if (k > 0.01 && fog) { saveFog.copy(fog.color); fogSaved = true; fog.color.lerp(orange, k); if (bg) { saveBg.copy(bg); bgSaved = true; bg.lerp(orange, k); } }
     const r = render.apply(this, arguments);
-    if (k > 0.01 && fog) { fog.color.copy(saveFog); if (bg) bg.copy(saveBg); }
+    if (k > 0.01 && fog) { fog.color.copy(saveFog); if (bg) bg.copy(saveBg); } fogSaved = bgSaved = false;
     return r;
   };
 })();
