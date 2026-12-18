@@ -10023,7 +10023,7 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
 // com aviso de 3 segundos e o jogo pausado. No multijogador só aparece no menu (não dá para pausar o mundo dos outros).
 (function () {
   const A = window.VMAds; if (!A) return;
-  const PLAY_GAP = 600, MIN_GAP = 120; let playT = 0, lastAd = -1e9, showing = false, warn = 0, lastHp = 0, hurtAt = -1e9;
+  const PLAY_GAP = window.VM_AD_GAP || 600, MIN_GAP = window.VM_AD_MIN || 120; let playT = 0, lastAd = -1e9, showing = false, warn = 0, lastHp = 0, hurtAt = -1e9;
   const now = () => performance.now() / 1000, en = () => S.lang === 'en';
   const ready = () => { try { return !!A.isReady(); } catch (e) { return false; } };
   function show(after) { if (showing || now() - lastAd < MIN_GAP || !ready()) return false; showing = true; lastAd = now();
