@@ -3,9 +3,9 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-// IDs do AdMob. Enquanto estes forem os de TESTE do Google, o jogo mostra anúncios de teste (sem ganhar dinheiro).
-def ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
-def ADMOB_INTERSTITIAL = 'ca-app-pub-3940256099942544/1033173712'
+// IDs do AdMob (conta SWLL STUDIOS, app VoxelMundo).
+def ADMOB_APP_ID = 'ca-app-pub-1986205285949718~3235546039'
+def ADMOB_INTERSTITIAL = 'ca-app-pub-1986205285949718/7074718699'
 
 android {
     namespace 'com.swgames.voxelmundo'
@@ -17,8 +17,8 @@ android {
         targetSdk 36
         manifestPlaceholders = [admobAppId: ADMOB_APP_ID]
         buildConfigField 'String', 'ADMOB_INTERSTITIAL', "\"${ADMOB_INTERSTITIAL}\""
-        versionCode 38
-        versionName '3.8'
+        versionCode 39
+        versionName '3.9'
     }
 
     // Chave fixa: cada APK novo instala por cima do antigo, sem perder os mundos.
