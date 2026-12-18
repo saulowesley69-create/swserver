@@ -2944,13 +2944,16 @@ function moveAxis(e, axis, d) {
 }
 // sobe degraus de meio bloco (lajes, escadas) andando, sem pular
 function stepAxis(e, axis, d, canStep) {
-  const sx = e.pos.x, sy = e.pos.y, sz = e.pos.z, svx = e.vel.x, svz = e.vel.z;
+  const sx = e.pos.x, sy = e.pos.y, sz = e.pos.z, svx = e.vel.x, svz = e.vel.z, h0 = e.hitH;
   if (!moveAxis(e, axis, d) || !canStep) return;
-  const got = axis === 0 ? e.pos.x - sx : e.pos.z - sz, rx = e.pos.x, rz = e.pos.z, rvx = e.vel.x, rvz = e.vel.z, STEP = 0.55;
-  if (boxSolid(sx, sy + STEP, sz, e.w, e.h)) return;
-  e.pos.set(sx, sy + STEP, sz); e.vel.x = svx; e.vel.z = svz; const hit2 = moveAxis(e, axis, d); const got2 = axis === 0 ? e.pos.x - sx : e.pos.z - sz;
-  if (Math.abs(got2) > Math.abs(got) + 0.01) { const vy = e.vel.y, og = e.onGround; moveAxis(e, 1, -STEP - 0.02); e.vel.y = vy > 0 ? vy : 0; e.onGround = true; if (!hit2) e.hitH = false; }
-  else { e.pos.set(rx, sy, rz); e.vel.x = rvx; e.vel.z = rvz; }
+  const got = axis === 0 ? e.pos.x - sx : e.pos.z - sz, rx = e.pos.x, rz = e.pos.z, rvx = e.vel.x, rvz = e.vel.z;
+  // tenta o menor degrau que resolve (caminho de terra, tapete, laje...), assim passa até por porta baixa
+  for (const STEP of [0.07, 0.14, 0.3, 0.55]) {
+    if (boxSolid(sx, sy + STEP, sz, e.w, e.h)) break;
+    e.pos.set(sx, sy + STEP, sz); e.vel.x = svx; e.vel.z = svz; e.hitH = false; const hit2 = moveAxis(e, axis, d); const got2 = axis === 0 ? e.pos.x - sx : e.pos.z - sz;
+    if (Math.abs(got2) > Math.abs(got) + 0.01) { const vy = e.vel.y; moveAxis(e, 1, -STEP - 0.02); e.vel.y = vy > 0 ? vy : 0; e.onGround = true; e.hitH = h0 || !!hit2; return; }
+  }
+  e.pos.set(rx, sy, rz); e.vel.x = rvx; e.vel.z = rvz; e.hitH = true;
 }
 function physMove(e, dt, edgeGuard) {
   const m = Math.max(Math.abs(e.vel.x), Math.abs(e.vel.y), Math.abs(e.vel.z)) * dt;
