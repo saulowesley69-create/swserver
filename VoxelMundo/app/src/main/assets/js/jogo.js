@@ -2857,7 +2857,7 @@ World.prototype.genStructures = function (c) {
 };
 
 // ================= TIPOS DE MUNDO: One Block, Skyblock, Arena de Monstros, KitPvP =================
-const WTYPES = ['normal', 'oneblock', 'skyblock', 'arena', 'kitpvp'];
+const WTYPES = ['normal', 'flat', 'oneblock', 'skyblock', 'arena', 'kitpvp'];
 const SPECIAL_Y = 60;
 function plantOak(w, x, y, z, setFn) {
   const set = setFn || ((X, Y, Z, id) => { if (!w.getBlock(X, Y, Z) || BL[w.getBlock(X, Y, Z)].replace || w.getBlock(X, Y, Z) === BID.sapling) w.setBlock(X, Y, Z, id); });
@@ -2873,6 +2873,9 @@ function plantOak(w, x, y, z, setFn) {
     const d = c.data, bx = c.cx * 16, bz = c.cz * 16, t = this.wtype; d.fill(0);
     const put = (x, y, z, id) => { const lx = x - bx, lz = z - bz; if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || y < 0 || y >= WH) return; d[(y * 16 + lz) * 16 + lx] = id; };
     const Y = SPECIAL_Y;
+    if (t === 'flat') { // mundo plano: rocha-mãe, 2 de terra e grama em cima
+      for (let x = bx; x < bx + 16; x++) for (let z = bz; z < bz + 16; z++) { put(x, Y - 3, z, BID.bedrock); put(x, Y - 2, z, BID.dirt); put(x, Y - 1, z, BID.dirt); put(x, Y, z, BID.grass); }
+    } else
     if (t === 'oneblock') put(0, Y, 0, BID.grass);
     else if (t === 'skyblock') {
       const cells = []; for (let x = -1; x <= 4; x++) for (let z = -1; z <= 1; z++) cells.push([x, z]); for (let x = -1; x <= 1; x++) for (let z = 2; z <= 4; z++) cells.push([x, z]);
@@ -7289,6 +7292,7 @@ MOB_CLASS.villager = function (x, y, z) { return new Villager(x, y, z, Math.floo
   const tt = G.toTitle; G.toTitle = function () { ks.style.display = 'none'; return tt.apply(this, arguments); };
   // ---------- tela de criar mundo: botão "Tipo de mundo" ----------
   const TYPES = [['normal', 'Normal', 'Normal', 'O mundo de sempre: biomas, cavernas, vilas e dimensões.', 'The usual world: biomes, caves, villages and dimensions.'],
+    ['flat', 'Mundo Plano', 'Flat World', 'Um mundo totalmente plano, perfeito para construir sem limites.', 'A completely flat world, perfect for building without limits.'],
     ['oneblock', 'One Block', 'One Block', 'Um único bloco no vazio. Quebre e ele volta como outro! Avance pelas fases.', 'A single block in the void. Break it and a new one appears! Advance through phases.'],
     ['skyblock', 'Skyblock', 'Skyblock', 'Uma ilhota no céu com uma árvore e um baú. Sobreviva com quase nada.', 'A tiny island in the sky with a tree and a chest. Survive with almost nothing.'],
     ['arena', 'Arena de Monstros', 'Monster Arena', 'Ondas de monstros cada vez mais fortes. Até onde você chega?', 'Waves of ever-stronger monsters. How far can you go?'],
