@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var mundos: Mundos
     private var anuncios: Anuncios? = null
     private var compras: Compras? = null
+    private var lembretes: LembretesPonte? = null
     private var saved0: Bundle? = null
 
     override fun onCreate(saved: Bundle?) {
@@ -41,6 +42,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res); if (code == 7 && !::web.isInitialized) iniciar(saved0)
+        if (code == 8) lembretes?.resultado(res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED)
     }
 
     @Deprecated("Deprecated in Java")
@@ -97,6 +99,10 @@ class MainActivity : Activity() {
             if (::web.isInitialized) web.evaluateJavascript("window.VMBuyEvent&&VMBuyEvent('" + ev + "')", null) } }
         compras = cp; ads.semAnuncios = cp.owned()
         web.addJavascriptInterface(cp, "VMBuy")
+        // lembretes (notificações de manhã e de tarde)
+        val lb = LembretesPonte(this) { ev -> runOnUiThread { if (::web.isInitialized) web.evaluateJavascript("window.VMNotifEvent&&VMNotifEvent('" + ev + "')", null) } }
+        lembretes = lb
+        web.addJavascriptInterface(lb, "VMNotif")
         setContentView(web)
         // teclado: o jogo não muda de tamanho nem de lugar; só avisa a altura do teclado para a barra do chat subir
         ViewCompat.setOnApplyWindowInsetsListener(web) { _, ins ->

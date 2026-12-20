@@ -5724,7 +5724,7 @@ G.baseSpawnTick = G.spawnTick; // versão original (usada pelo multijogador para
 // ================= IDIOMAS (Português / English) =================
 const I18N = (function () {
   const D = {
-    'Leve': 'Light', 'Alto': 'High', 'Observatório Estelar': 'Star Observatory', 'Árvore Ancestral': 'Ancient Tree', 'Ilha Flutuante': 'Floating Island', 'Farol Abandonado': 'Old Lighthouse', 'Dificuldade dos mundos novos': 'Difficulty for new worlds',
+    'Leve': 'Light', 'Alto': 'High', 'Notificações': 'Notifications', 'Quer um aviso quando o próximo presente estiver pronto?': 'Want a heads-up when your next gift is ready?', 'A gente manda no máximo 2 lembretes por dia (manhã e tarde). Dá para desligar nas Opções > Música e sons.': 'We send at most 2 reminders a day (morning and afternoon). You can turn them off in Options > Music & Sounds.', 'Sim, me avise': 'Yes, remind me', 'Agora não': 'Not now', 'Lembretes ligados!': 'Reminders on!', 'Sem permissão: ative as notificações do VoxelMundo nas configurações do celular.': 'No permission: turn on VoxelMundo notifications in your phone settings.', 'Lembretes desligados.': 'Reminders off.', 'Observatório Estelar': 'Star Observatory', 'Árvore Ancestral': 'Ancient Tree', 'Ilha Flutuante': 'Floating Island', 'Farol Abandonado': 'Old Lighthouse', 'Dificuldade dos mundos novos': 'Difficulty for new worlds',
     // telas e menus
     'Um Jogador': 'Singleplayer', 'Opções...': 'Options...', 'Opções': 'Options', 'Controles': 'Controls', 'Sobre o Jogo': 'About the Game', 'Sobre o VoxelMundo': 'About VoxelMundo',
     'EXPLORE · CONSTRUA · SOBREVIVA': 'EXPLORE · BUILD · SURVIVE', 'Jogo original de blocos': 'Original block game', 'Selecionar Mundo': 'Select World',
@@ -6711,7 +6711,7 @@ Player.prototype.update = function (dt, inp) {
       slider('renderDist', 'Distância de visão', 2, 12, 1, v => v + ' chunks'); slider('brightness', 'Brilho', 0, 100, 1, v => v === 0 ? 'Sombrio' : v === 100 ? 'Brilhante!' : v + '%');
       slider('resolution', 'Resolução 3D', 40, 100, 5, v => v + '%'); slider('guiScale', 'Escala da interface', 60, 160, 10, v => v + '%');
       tog('uiMode', 'Interface', { auto: 'Automática', classic: 'Clássica', pocket: 'Celular' }); tog('clouds', 'Nuvens'); tog('fancyLeaves', 'Folhas detalhadas'); tog('shaders', 'Shaders', { off: 'Desligado', on: 'Leve', high: 'Alto', ultra: 'Ultra' }); tog('particles', 'Partículas'); tog('showFps', 'Mostrar FPS');
-    } else if (page === 'sound') { slider('volume', 'Volume geral', 0, 100, 1, v => v ? v + '%' : 'Desligado', true); slider('music', 'Música', 0, 100, 1, v => v ? v + '%' : 'Desligada', true); }
+    } else if (page === 'sound') { if (window.VMNotif) { try { S.notif = VMNotif.isOn() && VMNotif.allowed(); } catch (e) { } tog('notif', 'Notificações'); } slider('volume', 'Volume geral', 0, 100, 1, v => v ? v + '%' : 'Desligado', true); slider('music', 'Música', 0, 100, 1, v => v ? v + '%' : 'Desligada', true); }
     else if (page === 'controls') {
       slider('sens', 'Sensibilidade do mouse', 10, 300, 5, v => v + '%', true); tog('invertY', 'Inverter mouse'); tog('autoJump', 'Pulo automático');
       tog('touch', 'Controles de toque', { auto: 'Automático', on: 'Ligado', off: 'Desligado' }); btn('Teclas e botões...', () => { UI.ctrlBack = 's-options'; UI.show('s-controls'); });
@@ -10838,4 +10838,50 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     for (let i = 0; i < tries; i++) { if (Math.random() > dt * 2) continue; const c = lavaList[Math.random() * lavaList.length | 0]; if (LIQT[w.getBlock(c[0], c[1], c[2])] === 2) heat(w, c[0], c[1], c[2], 0.5); }
     return r;
   };
+})();
+
+// ================= LEMBRETES (notificações de manhã e de tarde, só no app Android) =================
+(() => {
+  const N = window.VMNotif; if (!N) return;
+  const T = k => { try { return I18N.tr(k); } catch (e) { return k; } };
+  const lang = () => S.loc || S.lang || 'pt';
+  try { N.setLang(lang()); } catch (e) { }
+  // conta que a pessoa jogou (a cada minuto jogando) e o idioma
+  setInterval(() => { try { if (G.state === 'play') N.played(); N.setLang(lang()); if (S.daily && S.daily.last) N.setGift(S.daily.last); } catch (e) { } }, 60000);
+  try { N.played(); } catch (e) { }
+  // opção nas Opções > Som
+  const ap = G.applySettings; G.applySettings = function (k) { const r = ap ? ap.apply(this, arguments) : undefined; if (k === 'notif') { try { N.setOn(!!S.notif); } catch (e) { } } return r; };
+  window.VMNotifEvent = ev => {
+    if (ev === 'granted' || ev === 'on') { S.notif = true; UI.toast(T('Lembretes ligados!')); }
+    else if (ev === 'denied') { S.notif = false; try { N.setOn(false); } catch (e) { } UI.toast(T('Sem permissão: ative as notificações do VoxelMundo nas configurações do celular.')); }
+    else if (ev === 'off') { S.notif = false; UI.toast(T('Lembretes desligados.')); }
+    saveSettings(); try { if (document.getElementById('s-options') && document.getElementById('s-options').offsetParent && UI.buildOptions) { UI.buildOptions(); I18N.apply(); } } catch (e) { }
+  };
+  // pergunta uma vez, com jeitinho, logo depois de pegar o presente do dia
+  const st = document.createElement('style');
+  st.textContent = `#ntbox{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:61}
+#ntbox .card{background:#1d1d1d;border:4px solid #000;box-shadow:inset 0 0 0 3px #555;padding:18px 22px;width:min(520px,92vw);text-align:center;color:#fff;font-size:21px}
+#ntbox h3{margin:0 0 8px;font-size:27px;color:#ffe066;text-shadow:3px 3px #000}#ntbox .sub{color:#ccc;margin-bottom:12px}#ntbox .btn{width:100%;margin:6px 0}#ntbox .btn.gold{background:#2e5b2e;color:#cfc}`;
+  document.head.appendChild(st);
+  const box = document.createElement('div'); box.id = 'ntbox'; box.innerHTML = '<div class="card"><h3></h3><div class="sub"></div><div class="bts"></div></div>'; document.body.appendChild(box);
+  function ask() {
+    S.notifAsked = true; saveSettings();
+    box.querySelector('h3').textContent = T('Quer um aviso quando o próximo presente estiver pronto?');
+    box.querySelector('.sub').textContent = T('A gente manda no máximo 2 lembretes por dia (manhã e tarde). Dá para desligar nas Opções > Música e sons.');
+    const b = box.querySelector('.bts'); b.innerHTML = '';
+    const mk = (txt, cls, fn) => { const e = document.createElement('button'); e.className = 'btn ' + cls; e.textContent = T(txt); e.addEventListener('click', () => { Snd.play('click'); box.style.display = 'none'; if (G.state === 'paused' && box._paused) G.resume(); fn(); }); b.appendChild(e); };
+    mk('Sim, me avise', 'gold', () => { try { N.setOn(true); } catch (e) { } });
+    mk('Agora não', '', () => { });
+    box._paused = false; if (G.state === 'play') { G.pause(); box._paused = true; } if (G.releasePointer) G.releasePointer();
+    box.style.display = 'flex';
+  }
+  let wait = 0;
+  setInterval(() => {
+    if (S.notifAsked || box.style.display === 'flex') return;
+    let need = false; try { need = N.needsAsk() || !N.isOn(); } catch (e) { }
+    if (!need) { S.notifAsked = true; saveSettings(); return; }
+    const d = S.daily || {}, today = (() => { const x = new Date(); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); })();
+    const rw = document.getElementById('rwbox'); if (rw && rw.style.display === 'flex') { wait = 0; return; }
+    if (G.state === 'play' && d.last === today) { if (++wait >= 3) ask(); } else wait = 0;
+  }, 1000);
 })();
