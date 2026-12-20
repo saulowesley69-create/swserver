@@ -5188,7 +5188,7 @@ const G = {
       c.meshed = true;
     }
   },
-  loadProgress() { const w = this.world, p = this.player; const pcx = Math.floor(p.pos.x) >> 4, pcz = Math.floor(p.pos.z) >> 4; let n = 0, t = 0; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { t++; const c = w.chunks.get(ckey(pcx + dx, pcz + dz)); if (c && c.meshed) n++; } return n / t; },
+  loadProgress() { const w = this.world, p = this.player; const pcx = Math.floor(p.pos.x) >> 4, pcz = Math.floor(p.pos.z) >> 4; let n = 0, t = 0; const R = Math.max(2, Math.min(S.renderDist || 3, 3)); if (!this.loadT0) this.loadT0 = performance.now(); for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) { t++; const c = w.chunks.get(ckey(pcx + dx, pcz + dz)); if (c && c.meshed) n++; } if (performance.now() - this.loadT0 > 9000) return 1; return n / t; },
   // ---------- LOOP ----------
   loop() {
     requestAnimationFrame(() => this.loop());
@@ -5205,7 +5205,7 @@ const G = {
     if (st === 'title') { this.player.yaw += dt * 0.04; this.updateChunks(10); this.time += dt * 20; this.updateSky(); this.placeCamera(dt); this.render(); return; }
     if (st === 'loading') {
       this.updateChunks(40); const pr = this.loadProgress(); $('#loadbar div').style.width = (pr * 100) + '%';
-      if (pr >= 1) { if (this.fixPos) { const p = this.player; let g = 0; while (boxSolid(p.pos.x, p.pos.y, p.pos.z, p.w, p.h) && g++ < 100) p.pos.y += 1; this.fixPos = false; } this.state = 'play'; UI.show(null); if (!touchOn()) this.requestPointer(); }
+      if (pr >= 1) { if (this.fixPos) { const p = this.player; let g = 0; while (boxSolid(p.pos.x, p.pos.y, p.pos.z, p.w, p.h) && g++ < 100) p.pos.y += 1; this.fixPos = false; } this.state = 'play'; this.loadT0 = 0; UI.show(null); if (!touchOn()) this.requestPointer(); try { const f = document.getElementById('vmfade'); if (f) { f.style.transition = 'none'; f.style.opacity = '1'; void f.offsetWidth; f.style.transition = 'opacity .5s'; f.style.opacity = '0'; } } catch (e) { } }
       this.updateSky(); this.placeCamera(dt); this.render(); return;
     }
     if (st === 'play') this.tick(dt);
