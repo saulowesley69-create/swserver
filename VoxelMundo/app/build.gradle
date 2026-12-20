@@ -19,8 +19,8 @@ android {
         manifestPlaceholders = [admobAppId: ADMOB_APP_ID]
         buildConfigField 'String', 'ADMOB_INTERSTITIAL', "\"${ADMOB_INTERSTITIAL}\""
         buildConfigField 'String', 'ADMOB_REWARDED', "\"${ADMOB_REWARDED}\""
-        versionCode 57
-        versionName '5.0.5'
+        versionCode 58
+        versionName '5.1'
     }
 
     // Chave fixa: cada APK novo instala por cima do antigo, sem perder os mundos.

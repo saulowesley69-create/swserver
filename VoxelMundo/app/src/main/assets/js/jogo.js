@@ -2861,7 +2861,7 @@ World.prototype.genStructures = function (c) {
 };
 
 // ================= TIPOS DE MUNDO: One Block, Skyblock, Arena de Monstros, KitPvP =================
-const WTYPES = ['normal', 'flat', 'oneblock', 'skyblock', 'arena', 'kitpvp'];
+const WTYPES = ['normal', 'flat', 'oneblock', 'skyblock', 'arena', 'kitpvp', 'bedwars'];
 const SPECIAL_Y = 60;
 function plantOak(w, x, y, z, setFn) {
   const set = setFn || ((X, Y, Z, id) => { if (!w.getBlock(X, Y, Z) || BL[w.getBlock(X, Y, Z)].replace || w.getBlock(X, Y, Z) === BID.sapling) w.setBlock(X, Y, Z, id); });
@@ -7168,7 +7168,7 @@ MOB_CLASS.villager = function (x, y, z) { return new Villager(x, y, z, Math.floo
     const inp = G.input || {}; const pushing = Math.abs(inp.f || 0) + Math.abs(inp.s || 0) > 0.3, hs = Math.hypot(p.vel.x, p.vel.z);
     if (pushing && p.onGround && hs < 0.6 && !UI.open) F.stuckT += dt; else if (!pushing || hs > 1.5) F.stuckT = Math.max(0, F.stuckT - 2 * dt);
     if (!p.onGround && p.vel.y > 2 && F.stuckT > 0) F.jumpOk = true; })();
-  setInterval(() => { const p = G.player; if (!p || G.state !== 'play' || !G.world || p.mode !== 'survival' || S.tips === false || (G.meta && (G.meta.type === 'arena' || G.meta.type === 'kitpvp'))) { box.classList.remove('on'); cur = null; return; }
+  setInterval(() => { const p = G.player; if (!p || G.state !== 'play' || !G.world || p.mode !== 'survival' || S.tips === false || (G.meta && (G.meta.type === 'arena' || G.meta.type === 'kitpvp' || G.meta.type === 'bedwars'))) { box.classList.remove('on'); cur = null; return; }
     S.tipsDone = S.tipsDone || {};
     const done = id => { S.tipsDone[id] = 1; saveSettings(); };
     // já fez antes da dica aparecer? então ela nunca aparece
@@ -7304,7 +7304,8 @@ MOB_CLASS.villager = function (x, y, z) { return new Villager(x, y, z, Math.floo
     ['oneblock', 'One Block', 'One Block', 'Um único bloco no vazio. Quebre e ele volta como outro! Avance pelas fases.', 'A single block in the void. Break it and a new one appears! Advance through phases.'],
     ['skyblock', 'Skyblock', 'Skyblock', 'Uma ilhota no céu com uma árvore e um baú. Sobreviva com quase nada.', 'A tiny island in the sky with a tree and a chest. Survive with almost nothing.'],
     ['arena', 'Arena de Monstros', 'Monster Arena', 'Ondas de monstros cada vez mais fortes. Até onde você chega?', 'Waves of ever-stronger monsters. How far can you go?'],
-    ['kitpvp', 'KitPvP', 'KitPvP', 'Escolha um kit e lute contra bots. Faça a maior sequência de abates!', 'Pick a kit and fight bots. Get the longest kill streak!']];
+    ['kitpvp', 'KitPvP', 'KitPvP', 'Escolha um kit e lute contra bots. Faça a maior sequência de abates!', 'Pick a kit and fight bots. Get the longest kill streak!'],
+    ['bedwars', 'BedWars', 'BedWars', 'Proteja sua cama e destrua as camas inimigas! Contra bots ou com amigos.', 'Protect your bed and destroy enemy beds! Against bots or with friends.']];
   const goBtn = document.getElementById('cGo'), modeBtn = document.getElementById('cMode');
   if (goBtn && modeBtn) {
     const tb = document.createElement('button'); tb.className = 'btn'; tb.id = 'cType'; tb.setAttribute('data-noi18n', ''); const td = document.createElement('div'); td.id = 'typeDesc'; td.setAttribute('data-noi18n', ''); td.style.cssText = 'font-size:17px;color:#bbb;text-align:center;max-width:400px;text-shadow:1px 1px #000;margin-top:-4px';
@@ -7764,6 +7765,7 @@ MOB_CLASS.villager = function (x, y, z) { return new Villager(x, y, z, Math.floo
           if (peer.st && peer.st.d && d !== peer.st.d) { bad.push(e); continue; }              // outra dimensão
           if (!nearGuest(peer, x + 0.5, y + 0.5, z + 0.5, NR.reach + 2)) { bad.push(e); continue; } // longe demais
           if (id && SOLID[id] && BL[id] && !BL[id].replace && bodyIn(x, y, z, peer)) { bad.push(e); continue; } // dentro de alguém
+          if (window.bwBlockOk && !bwBlockOk(x, y, z, id, peer)) { bad.push(e); continue; } // regras da BedWars
           ok.push(e); }
         if (bad.length) resync(peer, bad); o.l = ok; return ok.length > 0; }
       case 'brk': return !dead && !spec && Array.isArray(o.b) && nearGuest(peer, o.b[0] + 0.5, o.b[1] + 0.5, o.b[2] + 0.5, NR.reach + 2);
@@ -8145,7 +8147,7 @@ MOB_CLASS.villager = function (x, y, z) { return new Villager(x, y, z, Math.floo
 
   // ---------- no convidado, o mundo "de verdade" roda no anfitrião ----------
   const sp = G.spawnTick; G.spawnTick = function (dt) { if (isClient()) return; const r = sp.apply(this, arguments);
-    if (isHost() && this.world && G.baseSpawnTick && !['arena', 'kitpvp'].includes(this.world.wtype)) for (const peer of NET.peers) { const px = peer.proxy; if (!px || !peer.open || px.dead || px.dim !== this.dim || px.mode === 'spectator') continue;
+    if (isHost() && this.world && G.baseSpawnTick && !['arena', 'kitpvp', 'bedwars'].includes(this.world.wtype)) for (const peer of NET.peers) { const px = peer.proxy; if (!px || !peer.open || px.dead || px.dim !== this.dim || px.mode === 'spectator') continue;
       if (Math.hypot(px.pos.x - this.player.pos.x, px.pos.z - this.player.pos.z) < 48) continue; // perto do anfitrião: já nascem os dele
       peer.spT = (peer.spT || 0) - dt; if (peer.spT > 0) continue; peer.spT = 1.2;
       const all = this.entities, keepP = this.player, keepT = this.spawnT; const near = all.filter(e => e.pos && Math.hypot(e.pos.x - px.pos.x, e.pos.z - px.pos.z) < 80);
@@ -10180,7 +10182,7 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
   P.damage = function (amt, src, kb, attacker) {
     // golpe corpo a corpo já muda com a dificuldade (dmg: [fácil, normal, difícil]); aqui ajusta flecha, explosão e bola de fogo
     const fromMob = src === 'arrow' || src === 'explosion' || src === 'fireball';
-    if (fromMob && this === G.player && !(G.world && (G.world.wtype === 'arena' || G.world.wtype === 'kitpvp'))) { const d = G.difficulty | 0; if (d >= 1) amt *= MULT[d]; }
+    if (fromMob && this === G.player && !(G.world && (G.world.wtype === 'arena' || G.world.wtype === 'kitpvp' || G.world.wtype === 'bedwars'))) { const d = G.difficulty | 0; if (d >= 1) amt *= MULT[d]; }
     return dmg.call(this, amt, src, kb, attacker);
   };
   const isHostile = e => e instanceof Mob && !e.dead && e.T && (e.T.hostile === true || e.T.hostile === 'night') && !e.T.raider && !e.T.boss && !e.tamed;
@@ -10202,7 +10204,7 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
   const A = window.VMAds, L = (pt, e) => S.lang === 'en' ? e : pt;
   const rewardOk = () => { try { return !!(A && A.rewardReady && A.rewardReady()); } catch (e) { return false; } };
   const solo = () => !(window.NET && NET.role === 'client');
-  const survival = () => G.player && (G.player.mode === 'survival') && G.world && !['arena', 'kitpvp'].includes(G.world.wtype);
+  const survival = () => G.player && (G.player.mode === 'survival') && G.world && !['arena', 'kitpvp', 'bedwars'].includes(G.world.wtype);
   // mostra o anúncio com recompensa; cb(true) só se a pessoa assistiu até o fim
   let busy = false;
   function watch(cb) {
@@ -10882,7 +10884,7 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     if (!need) { S.notifAsked = true; saveSettings(); return; }
     const d = S.daily || {}, today = (() => { const x = new Date(); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); })();
     const rw = document.getElementById('rwbox'); if (rw && rw.style.display === 'flex') { wait = 0; return; }
-    if (G.state === 'play' && d.last === today) { if (++wait >= 3) ask(); } else wait = 0;
+    if (G.state === 'play' && d.last === today && !(G.world && ['arena', 'kitpvp', 'bedwars'].includes(G.world.wtype))) { if (++wait >= 3) ask(); } else wait = 0;
   }, 1000);
 })();
 
@@ -10919,7 +10921,412 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
   setInterval(() => {
     if (!S.comeback) return;
     const busy = ['rwbox', 'ntbox'].some(id => { const e = document.getElementById(id); return e && e.style.display === 'flex'; });
-    const ok = G.state === 'play' && G.player && G.player.mode === 'survival' && !(window.NET && NET.role === 'client') && G.world && !['arena', 'kitpvp'].includes(G.world.wtype);
+    const ok = G.state === 'play' && G.player && G.player.mode === 'survival' && !(window.NET && NET.role === 'client') && G.world && !['arena', 'kitpvp', 'bedwars'].includes(G.world.wtype);
     if (!ok || busy) { wait = 0; return; } if (++wait >= 4) show();
   }, 1000);
+})();
+
+// =====================================================================
+// ================= BEDWARS (sozinho com bots ou com amigos) ===========
+// =====================================================================
+(() => {
+  const Y = SPECIAL_Y;
+  const en = () => S.lang === 'en';
+  const L = (pt, e) => en() ? e : pt;
+  const isBW = () => !!(G.world && G.world.dim === 'overworld' && G.world.wtype === 'bedwars');
+  const isClient = () => !!(window.NETX && NETX.isClient && NETX.isClient());
+  const TEAMS = [
+    { k: 'red', pt: 'Vermelho', en: 'Red', css: '#ff5b5b', wool: 'wool_red', dir: [0, -1] },
+    { k: 'blue', pt: 'Azul', en: 'Blue', css: '#5b9bff', wool: 'wool_blue', dir: [1, 0] },
+    { k: 'green', pt: 'Verde', en: 'Green', css: '#5bdd5b', wool: 'wool_green', dir: [0, 1] },
+    { k: 'yellow', pt: 'Amarelo', en: 'Yellow', css: '#ffd84a', wool: 'wool_yellow', dir: [-1, 0] }];
+  const tName = t => TEAMS[t] ? (en() ? TEAMS[t].en : TEAMS[t].pt) : '?';
+  const DIST = 34, IR = 6;
+  // posição no mapa: u = para fora da ilha (longe do centro), v = de lado
+  const toW = (t, u, v) => { const [dx, dz] = TEAMS[t].dir; return [dx * (DIST + u) - dz * v, dz * (DIST + u) + dx * v]; };
+  const P = t => ({ c: toW(t, 0, 0), head: toW(t, -3, 0), foot: toW(t, -2, 0), spawn: toW(t, 2, 0), gen: toW(t, 5, 0), shop: toW(t, 2, -4) });
+  const DIAS = [[21, 21], [-21, 21], [21, -21], [-21, -21]], EMS = [[2, 0], [-2, 0]];
+  const bedF = t => { const [dx, dz] = TEAMS[t].dir; return BED_DIRS.findIndex(d => d[0] === -dx && d[1] === -dz); }; // pé -> cabeça aponta pro centro
+  window.BW_TEAMS = TEAMS;
+
+  // ---------- MAPA ----------
+  const gen1 = World.prototype.generate;
+  World.prototype.generate = function (c) {
+    if (!(this.dim === 'overworld' && this.wtype === 'bedwars')) return gen1.call(this, c);
+    const d = c.data, bx = c.cx * 16, bz = c.cz * 16; d.fill(0);
+    const inC = (x, z) => x >= bx && x < bx + 16 && z >= bz && z < bz + 16;
+    const put = (x, y, z, id) => { const lx = x - bx, lz = z - bz; if (lx < 0 || lx > 15 || lz < 0 || lz > 15 || y < 0 || y >= WH || id === undefined) return; d[(y * 16 + lz) * 16 + lx] = id; };
+    const ground = (x, z, top, deep) => { put(x, Y, z, top); put(x, Y - 1, z, BID.dirt); put(x, Y - 2, z, BID.stone); if (deep) put(x, Y - 3, z, BID.stone); };
+    // ilhas dos times
+    for (let t = 0; t < 4; t++) {
+      const [dx, dz] = TEAMS[t].dir, W = BID[TEAMS[t].wool];
+      for (let u = -IR; u <= IR; u++) for (let v = -IR; v <= IR; v++) {
+        const [x, z] = toW(t, u, v); if (!inC(x, z)) continue;
+        const edge = Math.abs(u) === IR || Math.abs(v) === IR;
+        ground(x, z, edge ? W : BID.grass, Math.abs(u) < IR - 1 && Math.abs(v) < IR - 1);
+        if (Math.abs(u) === IR && Math.abs(v) === IR) { put(x, Y + 1, z, BID.log); put(x, Y + 2, z, BID.log); put(x, Y + 3, z, BID.glowstone); } // postes de luz nos cantos
+      }
+      const p = P(t);
+      put(p.gen[0], Y, p.gen[1], BID.iron_block);
+      put(p.shop[0], Y + 1, p.shop[1], BID.bell); put(p.shop[0], Y, p.shop[1], BID.gold_block);
+      if (inC(p.head[0], p.head[1])) { put(p.head[0], Y + 1, p.head[1], BID.bed); const k = p.head[0] + ',' + (Y + 1) + ',' + p.head[1]; this.bdata[k] = { f: bedF(t) }; }
+      if (inC(p.foot[0], p.foot[1])) { put(p.foot[0], Y + 1, p.foot[1], BID.bed_foot); const k = p.foot[0] + ',' + (Y + 1) + ',' + p.foot[1]; this.bdata[k] = { f: bedF(t) }; }
+    }
+    // ilhas de diamante
+    for (const [cx, cz] of DIAS) for (let x = cx - 2; x <= cx + 2; x++) for (let z = cz - 2; z <= cz + 2; z++) { if (!inC(x, z)) continue; ground(x, z, (x === cx && z === cz) ? BID.diamond_block : BID.grass, false); }
+    // ilha do meio (esmeraldas)
+    for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) { const r = Math.hypot(x, z); if (r > 7.4 || !inC(x, z)) continue; ground(x, z, r > 6.4 ? BID.stone_bricks : (hash3(x, Y, z, 7) < 0.7 ? BID.grass : BID.mossy_cobble), r < 5); }
+    for (const [ex, ez] of EMS) put(ex, Y, ez, BID.emerald_ore);
+    for (const [lx, lz] of [[0, 5], [0, -5], [5, 0], [-5, 0]]) { put(lx, Y + 1, lz, BID.stone_bricks); put(lx, Y + 2, lz, BID.glowstone); }
+    const m = this.mods[ckey(c.cx, c.cz)]; if (m) applyMods(c, m);
+    c.computeTop(); c.computeLights(); c.genDone = true; c.dirty = true;
+  };
+
+  // ---------- ESTADO ----------
+  const BW = window.BW = { ph: 'off', t: 0, time: 0, teams: [], mem: new Map(), placed: new Set(), bots: [], gens: [], lastBy: null, sys: false, me: -1, up: { armor: 0, pick: 0 }, my: { k: 0, f: 0, b: 0, d: 0 }, win: null, cs: null, respT: 0, elim: false, bcT: 0 };
+  const resetBW = () => { BW.ph = 'off'; BW.t = 0; BW.time = 0; BW.teams = TEAMS.map(() => ({ bed: true })); BW.mem = new Map(); BW.placed = new Set(); BW.bots = []; BW.gens = []; BW.lastBy = null; BW.me = -1; BW.up = { armor: 0, pick: 0 }; BW.my = { k: 0, f: 0, b: 0, d: 0 }; BW.win = null; BW.cs = null; BW.respT = 0; BW.elim = false; BW.bcT = 0; endBox.style.display = 'none'; shopBox.style.display = 'none'; };
+  const spawnOf = t => { const s = P(t < 0 ? 0 : t).spawn; return { x: s[0] + 0.5, y: Y + 1.05, z: s[1] + 0.5 }; };
+  const bedTeamAt = (x, y, z) => { if (y !== Y + 1) return -1; for (let t = 0; t < 4; t++) { const p = P(t); if ((p.head[0] === x && p.head[1] === z) || (p.foot[0] === x && p.foot[1] === z)) return t; } return -1; };
+  const myTeam = () => BW.me;
+  const bedAlive = t => isClient() ? !!(BW.cs && BW.cs.teams[t] && BW.cs.teams[t].b) : !!(BW.teams[t] && BW.teams[t].bed);
+  const RES = new Set(['iron_ingot', 'gold_ingot', 'diamond', 'emerald'].map(k => IID[k]).filter(v => v !== undefined));
+  const SHOPBLOCKS = new Set(['wool_red', 'wool_blue', 'wool_green', 'wool_yellow', 'planks', 'end_stone', 'glass', 'obsidian', 'ladder'].map(k => BID[k]).filter(v => v !== undefined));
+  // lugares protegidos: perto dos geradores e do ponto de nascimento
+  const PROT = (() => { const L = []; for (let t = 0; t < 4; t++) { const p = P(t); L.push(p.gen, p.spawn, p.shop); } for (const d of DIAS) L.push(d); for (const e of EMS) L.push(e); return L; })();
+  const canPlaceAt = (x, y, z) => { if (y > Y + 24 || y < Y - 14) return false; for (const [px, pz] of PROT) if (Math.abs(x - px) <= 1 && Math.abs(z - pz) <= 1 && y >= Y && y <= Y + 3) return false; return true; };
+  const canBreak = (x, y, z, id, team) => { const b = BL[id]; if (b && b.shape === 'bed') { const t = bedTeamAt(x, y, z); return t >= 0 && t !== team; } return BW.placed.has(x + ',' + y + ',' + z); };
+
+  // ---------- KIT / ITENS ----------
+  const has = k => IID[k] !== undefined;
+  const giveKit = () => { const p = G.player; if (!p) return; p.inv.fill(null); p.armor = [null, null, null, null]; if (p.off) p.off[0] = null;
+    p.give({ id: IID.wood_sword, c: 1 });
+    const pk = [null, 'wood_pickaxe', 'iron_pickaxe', 'diamond_pickaxe'][BW.up.pick]; if (pk && has(pk)) p.give({ id: IID[pk], c: 1 });
+    const lo = BW.up.armor === 2 && has('diamond_legs') ? 'diamond' : BW.up.armor >= 1 ? 'iron' : 'leather';
+    const ar = ['leather_helmet', 'leather_chest', lo + '_legs', lo + '_boots']; ar.forEach((k, i) => { if (has(k)) p.armor[i] = { id: IID[k], c: 1 }; });
+    p.sel = 0; p.health = 20; p.food = 20; UI.dirtyHotbar = UI.dirtyBars = true; };
+  const count = id => G.player.inv.reduce((s, x) => s + (x && x.id === id ? x.c : 0), 0);
+  const take = (id, n) => { const p = G.player; for (let i = 0; i < 36 && n > 0; i++) { const s = p.inv[i]; if (s && s.id === id) { const k = Math.min(n, s.c); s.c -= k; n -= k; if (!s.c) p.inv[i] = null; } } UI.dirtyHotbar = true; };
+
+  // ---------- LOJA ----------
+  const SHOP = [
+    { k: 'wool', n: 16, cur: 'iron_ingot', p: 4, pt: 'Lã do time', en: 'Team wool' },
+    { k: 'planks', n: 16, cur: 'gold_ingot', p: 4 },
+    { k: 'end_stone', n: 12, cur: 'iron_ingot', p: 24 },
+    { k: 'glass', n: 4, cur: 'iron_ingot', p: 12 },
+    { k: 'obsidian', n: 4, cur: 'emerald', p: 4 },
+    { k: 'ladder', n: 8, cur: 'iron_ingot', p: 4 },
+    { k: 'stone_sword', n: 1, cur: 'iron_ingot', p: 10 },
+    { k: 'iron_sword', n: 1, cur: 'gold_ingot', p: 7 },
+    { k: 'diamond_sword', n: 1, cur: 'emerald', p: 4 },
+    { k: 'armor1', icon: 'iron_boots', n: 1, cur: 'gold_ingot', p: 12, pt: 'Armadura de ferro (fica)', en: 'Iron armor (keeps)' },
+    { k: 'armor2', icon: 'diamond_chest', n: 1, cur: 'emerald', p: 6, pt: 'Armadura de diamante (fica)', en: 'Diamond armor (keeps)' },
+    { k: 'pick', icon: 'iron_pickaxe', n: 1, cur: 'iron_ingot', p: 10, pt: 'Picareta melhor (fica)', en: 'Better pickaxe (keeps)' },
+    { k: 'shears', n: 1, cur: 'iron_ingot', p: 20 },
+    { k: 'bow', n: 1, cur: 'gold_ingot', p: 12 },
+    { k: 'arrow', n: 8, cur: 'gold_ingot', p: 2 },
+    { k: 'golden_apple', n: 1, cur: 'gold_ingot', p: 3 },
+    { k: 'ender_pearl', n: 1, cur: 'emerald', p: 4 },
+    { k: 'water_bucket', n: 1, cur: 'gold_ingot', p: 3 },
+    { k: 'potion_speed', n: 1, cur: 'emerald', p: 1 }].filter(s => ['wool', 'armor1', 'armor2', 'pick'].includes(s.k) || has(s.k));
+  const PICKS = ['wood_pickaxe', 'iron_pickaxe', 'diamond_pickaxe'], PICK_PRICE = [['iron_ingot', 10], ['gold_ingot', 3], ['gold_ingot', 6]];
+  const CUR = { iron_ingot: ['#e8e8e8', 'Ferro', 'Iron'], gold_ingot: ['#ffd84a', 'Ouro', 'Gold'], diamond: ['#6ff', 'Diamante', 'Diamond'], emerald: ['#4f4', 'Esmeralda', 'Emerald'] };
+  const st = document.createElement('style');
+  st.textContent = `#bwshop,#bwend{position:fixed;inset:0;z-index:86;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+#bwshop .box,#bwend .box{background:#1b1b1b;border:4px solid #000;box-shadow:inset 0 0 0 3px #555;padding:14px;width:min(760px,96vw);max-height:92vh;overflow:auto;color:#fff}
+#bwshop h3,#bwend h3{margin:0 0 6px;text-align:center;font-size:28px;font-weight:normal;color:#ffe066;text-shadow:3px 3px #000}
+#bwshop .cur{text-align:center;margin-bottom:8px;font-size:19px}#bwshop .cur span{margin:0 8px;text-shadow:2px 2px #000}
+#bwshop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+#bwshop .grid .it{display:flex;gap:8px;align-items:center;text-align:left;height:auto;min-height:58px;padding:6px 8px;width:100%;max-width:none;margin:0;box-sizing:border-box;overflow:hidden}#bwshop .it img{width:34px;height:34px;image-rendering:pixelated;flex:none}
+#bwshop .it b{white-space:normal;display:block;font-weight:normal;font-size:17px;color:#fff;line-height:1.1}#bwshop .it span{font-size:16px;text-shadow:1px 1px #000}#bwshop .it.no{opacity:.45}
+#bwshop .close,#bwend .btn{width:100%;margin-top:10px}
+#bwsb{position:fixed;right:8px;top:120px;z-index:30;background:rgba(0,0,0,.5);padding:6px 10px;font-size:17px;color:#fff;display:none;min-width:170px;pointer-events:none;text-shadow:2px 2px #000}
+#bwsb .t{color:#ffe066;text-align:center;margin-bottom:2px}#bwsb .r{display:flex;justify-content:space-between;gap:10px}#bwsb .sq{display:inline-block;width:11px;height:11px;margin-right:6px;border:1px solid #000}
+#bwshopbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:31;display:none;padding:8px 22px;font-size:22px;background:#2e5b2e;color:#cfc}
+#bwend .stats{text-align:center;font-size:20px;line-height:1.6;color:#ddd;margin:8px 0}`;
+  document.head.appendChild(st);
+  const shopBox = document.createElement('div'); shopBox.id = 'bwshop'; shopBox.setAttribute('data-noi18n', ''); shopBox.innerHTML = '<div class="box"><h3></h3><div class="cur"></div><div class="grid"></div><button class="btn close"></button></div>'; document.body.appendChild(shopBox);
+  const endBox = document.createElement('div'); endBox.id = 'bwend'; endBox.setAttribute('data-noi18n', ''); endBox.innerHTML = '<div class="box"><h3></h3><div class="stats"></div><div class="bts"></div></div>'; document.body.appendChild(endBox);
+  const sb = document.createElement('div'); sb.id = 'bwsb'; sb.setAttribute('data-noi18n', ''); document.body.appendChild(sb);
+  const shopBtn = document.createElement('button'); shopBtn.id = 'bwshopbtn'; shopBtn.className = 'btn'; shopBtn.setAttribute('data-noi18n', ''); document.body.appendChild(shopBtn);
+  for (const el of [shopBox, endBox, shopBtn]) el.addEventListener('pointerdown', e => e.stopPropagation());
+  shopBtn.addEventListener('click', () => openShop());
+  shopBox.querySelector('.close').addEventListener('click', () => { Snd.play('click'); closeShop(); });
+  const itemName = k => { const id = IID[k]; return id !== undefined ? (window.I18N ? I18N.tr(IT[id].name) : IT[id].name) : k; };
+  const entryOf = s => {
+    if (s.k === 'pick') { const n = BW.up.pick; if (n >= 3) return null; const [cur, p] = PICK_PRICE[n]; return { name: itemName(PICKS[n]), icon: PICKS[n], cur, p }; }
+    if (s.k === 'armor1' && BW.up.armor >= 1) return null; if (s.k === 'armor2' && BW.up.armor >= 2) return null;
+    const icon = s.k === 'wool' ? TEAMS[Math.max(0, myTeam())].wool : (s.icon || s.k);
+    return { name: (s.pt ? L(s.pt, s.en) : itemName(s.k)) + (s.n > 1 ? ' x' + s.n : ''), icon, cur: s.cur, p: s.p };
+  };
+  function drawShop() {
+    shopBox.querySelector('h3').textContent = L('Loja', 'Shop');
+    shopBox.querySelector('.close').textContent = L('Fechar', 'Close');
+    shopBox.querySelector('.cur').innerHTML = Object.keys(CUR).filter(has).map(k => `<span style="color:${CUR[k][0]}">${CUR[k][en() ? 2 : 1]}: ${count(IID[k])}</span>`).join('');
+    const g = shopBox.querySelector('.grid'); g.innerHTML = '';
+    for (const s of SHOP) { const e = entryOf(s); if (!e) continue; const ok = count(IID[e.cur]) >= e.p; const ic = IID[e.icon] !== undefined ? IID[e.icon] : BID[e.icon];
+      const b = document.createElement('button'); b.className = 'btn it' + (ok ? '' : ' no');
+      b.innerHTML = `<img src="${ICONS[ic] || ''}"><div><b>${e.name}</b><span style="color:${CUR[e.cur][0]}">${e.p} ${CUR[e.cur][en() ? 2 : 1]}</span></div>`;
+      b.addEventListener('click', () => buy(s)); g.appendChild(b); }
+  }
+  function buy(s) {
+    const e = entryOf(s); if (!e) return; const cid = IID[e.cur]; if (count(cid) < e.p) { Snd.play('click'); UI.toast(L('Recursos insuficientes', 'Not enough resources')); return; }
+    const p = G.player; take(cid, e.p);
+    if (s.k === 'wool') p.give({ id: BID[TEAMS[Math.max(0, myTeam())].wool], c: s.n });
+    else if (s.k === 'pick') { for (let i = 0; i < 36; i++) if (p.inv[i] && PICKS.includes(IT[p.inv[i].id].key)) p.inv[i] = null; p.give({ id: IID[PICKS[BW.up.pick]], c: 1 }); BW.up.pick++; }
+    else if (s.k === 'armor1' || s.k === 'armor2') { BW.up.armor = s.k === 'armor2' ? 2 : 1; const lo = BW.up.armor === 2 && has('diamond_legs') ? 'diamond' : 'iron'; if (has(lo + '_legs')) p.armor[2] = { id: IID[lo + '_legs'], c: 1 }; if (has(lo + '_boots')) p.armor[3] = { id: IID[lo + '_boots'], c: 1 }; }
+    else if (s.k.endsWith('_sword')) { for (let i = 0; i < 36; i++) if (p.inv[i] && IT[p.inv[i].id].key === 'wood_sword') { p.inv[i] = null; break; } p.give({ id: IID[s.k], c: 1 }); }
+    else p.give({ id: IID[s.k] !== undefined ? IID[s.k] : BID[s.k], c: s.n });
+    Snd.play('levelup', 0.5); UI.dirtyHotbar = UI.dirtyBars = true; drawShop();
+  }
+  function openShop() { if (!isBW() || !G.player || G.player.dead || G.player.mode !== 'survival') return; drawShop(); shopBox.style.display = 'flex'; if (G.releasePointer) G.releasePointer(); else if (document.exitPointerLock) document.exitPointerLock(); }
+  function closeShop() { shopBox.style.display = 'none'; if (G.state === 'play' && !touchOn() && G.requestPointer) G.requestPointer(); }
+  window.addEventListener('keydown', e => { if (!isBW() || G.state !== 'play') return; if (e.code === 'KeyB' && !(document.activeElement && /input|textarea/i.test(document.activeElement.tagName))) { if (shopBox.style.display === 'flex') closeShop(); else if (nearShop()) openShop(); } });
+  const nearShop = () => { const t = myTeam(); if (t < 0 || !G.player) return false; const s = P(t).shop; return Math.hypot(G.player.pos.x - s[0] - 0.5, G.player.pos.z - s[1] - 0.5) < 6 && Math.abs(G.player.pos.y - Y - 1) < 4; };
+  // tocar o sino da loja abre a loja
+  const us = G.use; G.use = function () { if (isBW()) { const t = this.target; if (t && !this.entTarget && t.id === BID.bell) { openShop(); return; } if (t && !this.entTarget && BL[t.id] && BL[t.id].shape === 'bed' && !(this.player.held && IT[this.player.held.id].block)) return; } return us.apply(this, arguments); };
+
+  // ---------- QUEBRAR / COLOCAR ----------
+  let warnT = 0;
+  const warn = () => { const n = performance.now(); if (n - warnT > 1800) { warnT = n; UI.toast(L('Só dá pra quebrar blocos colocados pelos jogadores e camas inimigas', 'You can only break player-placed blocks and enemy beds')); } };
+  const bb = G.breakBlock; G.breakBlock = function (x, y, z) {
+    if (isBW() && this.player && this.player.mode === 'survival') { const id = this.world.getBlock(x, y, z);
+      if (isClient()) { if (!(SHOPBLOCKS.has(id) || (BL[id] && BL[id].shape === 'bed' && bedTeamAt(x, y, z) !== myTeam()))) { warn(); return; } }
+      else if (!canBreak(x, y, z, id, myTeam())) { warn(); return; }
+      BW.lastBy = { name: pname(), me: true }; }
+    return bb.apply(this, arguments); };
+  // anfitrião confere os blocos que os convidados mandam
+  window.bwBlockOk = function (x, y, z, id, peer) {
+    if (!isBW() || isClient()) return true; const cur = G.world.getBlock(x, y, z);
+    if (!id) { if (!cur) return true; const ok = canBreak(x, y, z, cur, peer.bwTeam == null ? -1 : peer.bwTeam); if (ok) BW.lastBy = { name: (peer.name || (peer.st && peer.st.n) || L('Jogador', 'Player')), peer }; return ok; }
+    if (BW.ph !== 'play') return false; return canPlaceAt(x, y, z);
+  };
+  const bc = G.blockChanged; G.blockChanged = function (x, y, z, old, id) {
+    const r = bc.apply(this, arguments);
+    if (isBW() && this.world && G.world === this.world && BW.ph !== 'off') {
+      const k = x + ',' + y + ',' + z;
+      if (id && SOLID[id]) {
+        if (!BW.sys && !isClient() && BW.ph === 'play' && !canPlaceAt(x, y, z) && BL[id].shape !== 'bed') { // lugar proibido: desfaz e devolve o bloco
+          setTimeout(() => { if (G.world && G.world.getBlock(x, y, z) === id) { BW.sys = true; G.world.setBlock(x, y, z, old || 0); BW.sys = false; if (G.player) G.player.give({ id, c: 1 }); UI.dirtyHotbar = true; UI.toast(L('Não pode construir aqui', "You can't build here")); } }, 0);
+        } else BW.placed.add(k);
+      } else if (!id) {
+        BW.placed.delete(k);
+        if (!isClient() && BL[old] && BL[old].shape === 'bed') { const t = bedTeamAt(x, y, z); if (t >= 0 && BW.teams[t] && BW.teams[t].bed && BW.ph === 'play') bedBroken(t); }
+      }
+    }
+    return r; };
+
+  // ---------- MEMBROS ----------
+  const alive = m => m.kind === 'host' ? (G.player && !G.player.dead && G.player.mode === 'survival') :
+    m.kind === 'peer' ? (m.peer.open && m.peer.st && !m.peer.st.dd && m.peer.st.mo !== 'spectator') :
+    (m.bot && !m.bot.dead && !m.bot.dying);
+  const teamMembers = t => [...BW.mem.values()].filter(m => m.team === t);
+  const teamAlive = t => { const ms = teamMembers(t); if (!ms.length) return false; return BW.teams[t].bed || ms.some(m => alive(m) || (m.kind !== 'host' && m.respAt)); };
+  const pickTeam = () => { let best = 0, bn = 1e9; for (let t = 0; t < 4; t++) { const n = teamMembers(t).filter(m => m.kind !== 'bot').length; if (n < bn) { bn = n; best = t; } } return best; };
+  function assignPeer(peer) {
+    const team = BW.ph === 'wait' ? pickTeam() : -1; peer.bwTeam = team; if (peer.proxy) peer.proxy.bwTeam = team;
+    if (team >= 0) BW.mem.set('p:' + peer.id, { kind: 'peer', team, peer, name: (peer.st && peer.st.n) || peer.name || 'Player' });
+    const sp = spawnOf(team); NETX.send(peer, { t: 'bwme', team, sp: [sp.x, sp.y, sp.z], up: null });
+    broadcast(true);
+  }
+
+  // ---------- CAMA QUEBRADA / MORTES ----------
+  function bedBroken(t) {
+    BW.teams[t].bed = false; const by = BW.lastBy;
+    const who = by ? by.name : L('alguém', 'someone');
+    UI.chat(L('CAMA DESTRUÍDA! A cama do time ', 'BED DESTROYED! Team ') + tName(t) + L(' foi destruída por ', "'s bed was destroyed by ") + who, TEAMS[t].css);
+    if (t === myTeam()) { UI.toast(L('Sua cama foi destruída! Você não vai mais renascer.', 'Your bed was destroyed! You will no longer respawn.')); Snd.play('dragon', 0.5); }
+    else Snd.play('explode', 0.4);
+    if (by && by.me) { BW.my.b++; Snd.play('levelup'); }
+    if (by && by.bot) by.bot.bstat = (by.bot.bstat || 0) + 1;
+    broadcast(true);
+  }
+  const killMsg = (victim, killer, fin) => UI.chat(victim + (killer ? L(' foi eliminado por ', ' was killed by ') + killer : L(' morreu', ' died')) + (fin ? L(' (ABATE FINAL!)', ' (FINAL KILL!)') : ''), fin ? '#f55' : '#fa5');
+
+  // morte do jogador local (anfitrião ou convidado)
+  const pd = Player.prototype.die; Player.prototype.die = function (src) {
+    if (this === G.player && isBW() && BW.ph !== 'off') {
+      for (let i = 0; i < 36; i++) { const s = this.inv[i]; if (s && !RES.has(s.id)) this.inv[i] = null; } this.armor = [null, null, null, null]; if (this.off) this.off[0] = null; // na BedWars só os recursos caem
+      BW.my.d++; const fin = !bedAlive(myTeam()); const killer = this.lastAttacker && this.lastAttacker.name;
+      if (!isClient()) killMsg(pname(), killer, fin);
+      const r = pd.apply(this, arguments);
+      if (fin) { BW.elim = true; BW.respT = 2.5; } else { BW.elim = false; BW.respT = 5; }
+      UI.show(null); G.state = 'play'; return r; }
+    return pd.apply(this, arguments); };
+  const sd = UI.showDeath; UI.showDeath = function () { if (isBW() && BW.ph !== 'off') return; return sd.apply(this, arguments); };
+  // quem bateu por último (para o placar)
+  const pdm = Player.prototype.damage; Player.prototype.damage = function (dmg, src, kb, ent) { if (this === G.player && isBW() && ent && ent.name) this.lastAttacker = { name: ent.name }; return pdm.apply(this, arguments); };
+  function localRespawnTick(dt) {
+    const p = G.player; if (!p) return;
+    if (p.dead && BW.respT > 0) { BW.respT -= dt;
+      if (BW.elim) { UI.bossBar(L('Você foi eliminado!', 'You were eliminated!'), 0); if (BW.respT <= 0) toSpectator(); }
+      else { UI.bossBar(L('Renascendo em ', 'Respawning in ') + Math.max(1, Math.ceil(BW.respT)) + 's', 1 - BW.respT / 5); if (BW.respT <= 0) { const sp = spawnOf(myTeam()); p.spawn = sp; G.respawnPlayer(); giveKit(); } } }
+  }
+  function toSpectator() { const p = G.player; p.dead = false; p.health = 20; p.mode = 'spectator'; p.flying = true; p.pos.set(0.5, Y + 18, 0.5); p.vel.set(0, 0, 0); G.state = 'play'; UI.show(null); UI.dirtyHotbar = UI.dirtyBars = true;
+    UI.toast(L('Você foi eliminado. Agora está assistindo a partida.', 'You were eliminated. You are now spectating.')); }
+
+  // ---------- BOTS ----------
+  const BOTN = ['Rex', 'Luna', 'Zeca', 'Kai', 'Nina', 'Tor', 'Mel', 'Gui', 'Bia', 'Leo', 'Duda', 'Max'];
+  class BWBot extends Fighter {
+    constructor(x, y, z, team, name) { super(x, y, z, 1, name); this.team = team; this.bwTeam = team; this.mansion = 'bw'; this.mode = 'def'; this.rushT = 20 + Math.random() * 30; this.placeCd = 0; this.breakT = 0; this.digT = 0; this.stuckT = 0; this.goalT = -1; this.apples = 2;
+      this.setTint && this.mesh.traverse(o => { if (o.isSprite && o.material && o.material.map) { const c = pixCanvas(256); c.height = 48; const g = c.getContext('2d'); g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 0, 256, 48); g.font = 'bold 30px monospace'; g.textAlign = 'center'; g.fillStyle = TEAMS[team].css; g.fillText(name, 128, 35); o.material.map = new THREE.CanvasTexture(c); } }); }
+    hurt(dmg, src, kb) { const stm = src && src.bwTeam; if (stm !== undefined && stm === this.team) return false; if (src && src !== this && (src === G.player || src.net || src instanceof BWBot)) this.lastHit = src; return super.hurt(dmg, src, kb); }
+    die(src) { if (this.dying) return; this.dying = 0.9; const k = src || this.lastHit; const kname = k === G.player ? pname() : k && k.net ? (k.net.name || (k.net.st && k.net.st.n) || 'Player') : k && k.name ? k.name : null;
+      const fin = !BW.teams[this.team].bed; killMsg(this.name, kname, fin);
+      if (k === G.player) { BW.my.k++; if (fin) BW.my.f++; G.player.addXP(8); }
+      const m = BW.mem.get(this.mkey); if (m) { m.bot = null; m.respAt = fin ? 0 : BW.time + 5; }
+      // os recursos do bot caem
+      const P_ = this.pos; dropItem(P_.x, P_.y + 0.5, P_.z, IID.iron_ingot, 2 + (Math.random() * 6 | 0)); if (Math.random() < 0.4 && has('gold_ingot')) dropItem(P_.x, P_.y + 0.5, P_.z, IID.gold_ingot, 1 + (Math.random() * 2 | 0)); }
+    enemies() { const L_ = []; const me = G.player;
+      if (me && !me.dead && me.mode === 'survival' && me.bwTeam !== this.team) L_.push(me);
+      if (window.NET && NET.peers) for (const pe of NET.peers) if (pe.open && pe.proxy && pe.bwTeam != null && pe.bwTeam >= 0 && pe.bwTeam !== this.team && pe.st && !pe.st.dd && pe.st.mo !== 'spectator') L_.push(pe.proxy);
+      for (const b of BW.bots) if (b !== this && !b.dead && !b.dying && b.team !== this.team) L_.push(b);
+      return L_; }
+    update(dt) {
+      this.age += dt; const w = G.world;
+      if (this.dying) { this.dying -= dt; this.m.root.rotation.z = Math.min(Math.PI / 2, this.m.root.rotation.z + dt * 4); this.setTint(1, 0.3, 0.3); if (this.dying <= 0) { Particles.spawn(this.pos.x, this.pos.y + 0.5, this.pos.z, [0.9, 0.9, 0.9], 14, 2, 0.8, -1, 0.5); this.remove(); } this.mesh.position.copy(this.pos); return; }
+      if (this.pos.y < Y - 30) { this.die(this.lastHit || null); return; }
+      this.invuln -= dt; this.hurtT -= dt; this.atkCd -= dt; this.placeCd -= dt; this.swingT = Math.max(0, this.swingT - dt * 4); this.strafeT -= dt; this.rushT -= dt;
+      if (this.strafeT <= 0) { this.strafeT = 0.6 + Math.random() * 1.4; this.strafe = Math.random() < 0.5 ? 1 : -1; }
+      if (this.mode === 'def' && this.rushT <= 0 && BW.ph === 'play') this.mode = 'rush';
+      let tgt = null, td = 1e9; for (const e of this.enemies()) { const d = e.pos.distanceTo(this.pos); if (d < td) { td = d; tgt = e; } }
+      let f = 0, st_ = 0, jump = false, face = null;
+      const tier = Math.min(2, Math.floor(BW.time / 150));
+      if (this.eatT > 0) { this.eatT -= dt; f = -1; if (this.eatT <= 0) { this.hp = Math.min(20, this.hp + 8); Snd.play('burp', 0.5 * G.vol(this.pos)); } }
+      else if (tgt && td < (this.mode === 'rush' ? 7 : 11) && Math.abs(tgt.pos.y - this.pos.y) < 3.5 && BW.ph === 'play') { // luta
+        face = tgt.pos; const hd = Math.hypot(tgt.pos.x - this.pos.x, tgt.pos.z - this.pos.z);
+        if (this.hp < 7 && this.apples > 0) { this.apples--; this.eatT = 1.4; Snd.play('eat', 0.6 * G.vol(this.pos)); }
+        else if (hd > 2.4) { f = 1; st_ = this.strafe * 0.3; } else { f = hd < 1.4 ? -0.5 : 0.2; st_ = this.strafe; }
+        if (td < 3.1 && this.atkCd <= 0) { this.atkCd = 0.6 + Math.random() * 0.3; this.swingT = 1; const dmg = [4, 5.5, 7][tier] * (G.difficulty <= 1 ? 0.8 : 1);
+          const kb = new THREE.Vector3(tgt.pos.x - this.pos.x, 0, tgt.pos.z - this.pos.z).normalize();
+          if (tgt instanceof BWBot) tgt.hurt(dmg, this, kb.multiplyScalar(0.8)); else tgt.damage(dmg, 'fighter', kb.multiplyScalar(0.9), this); }
+      } else if (BW.ph === 'play') { // vai até a cama inimiga (fazendo ponte) ou fica protegendo a própria
+        let goal = null;
+        if (this.mode === 'rush') { let gt = -1; if (this.goalT >= 0 && BW.teams[this.goalT].bed && teamMembers(this.goalT).length) gt = this.goalT; else { const opts = [0, 1, 2, 3].filter(t => t !== this.team && BW.teams[t].bed && teamMembers(t).length); gt = opts.length ? opts[Math.random() * opts.length | 0] : -1; this.goalT = gt; }
+          if (gt >= 0) { const h = P(gt).head; goal = new THREE.Vector3(h[0] + 0.5, Y + 1, h[1] + 0.5); } else if (tgt) goal = tgt.pos; }
+        if (!goal) { const h = P(this.team).head; goal = new THREE.Vector3(h[0] + 0.5 + Math.sin(this.age * 0.3) * 2, Y + 1, h[1] + 0.5 + Math.cos(this.age * 0.3) * 2); if (this.pos.distanceTo(goal) < 2) goal = null; }
+        if (goal) { face = goal; const gd = Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z);
+          if (this.mode === 'rush' && this.goalT >= 0 && gd < 2.2) { // quebrando a cama
+            this.breakT += dt; this.swingT = 1; if (Math.random() < dt * 8) { const h = P(this.goalT).head; Particles.spawn(h[0] + 0.5, Y + 1.4, h[1] + 0.5, [0.8, 0.2, 0.2], 2, 1.5, 0.5, -1, 0.3); }
+            if (this.breakT > 1.3) { this.breakT = 0; const p = P(this.goalT); BW.lastBy = { name: this.name, bot: this }; BW.sys = true; G.world.setBlock(p.head[0], Y + 1, p.head[1], 0); G.world.setBlock(p.foot[0], Y + 1, p.foot[1], 0); BW.sys = false; Snd.mat('wool', 0.8 * G.vol(this.pos)); this.goalT = -1; this.mode = Math.random() < 0.5 ? 'def' : 'rush'; this.rushT = 15 + Math.random() * 20; } }
+          else { f = gd > 0.8 ? (this.mode === 'rush' ? 0.75 : 0.6) : 0; this.breakT = 0;
+            // ponte: se não tem chão na frente, coloca lã
+            const ang = Math.atan2(goal.x - this.pos.x, goal.z - this.pos.z), ax = this.pos.x + Math.sin(ang) * 0.75, az = this.pos.z + Math.cos(ang) * 0.75, fy = Math.floor(this.pos.y + 0.01) - 1;
+            const bx = Math.floor(ax), bz = Math.floor(az);
+            if (this.onGround && fy >= Y - 1 && fy <= Y + 2 && w.getBlock(bx, fy, bz) === 0) { f = Math.min(f, 0.35); if (this.placeCd <= 0 && canPlaceAt(bx, fy, bz)) { this.placeCd = 0.18; BW.sys = true; w.setBlock(bx, fy, bz, BID[TEAMS[this.team].wool]); BW.sys = false; BW.placed.add(bx + ',' + fy + ',' + bz); this.swingT = 1; } else if (this.placeCd > 0) f = 0; }
+            // bloco colocado no caminho: quebra
+            if (this.hitH) { this.stuckT += dt; if (this.stuckT > 0.9) { st_ = this.strafe; f = 0.3; if (this.stuckT > 2.2) { this.stuckT = 0; this.strafe = -this.strafe; } } } else this.stuckT = Math.max(0, this.stuckT - dt);
+            if (this.hitH) { this.digT += dt; if (this.digT > 0.7) { this.digT = 0; for (const dy of [0, 1]) { const X = Math.floor(this.pos.x + Math.sin(ang) * 0.9), Yy = Math.floor(this.pos.y) + dy, Z = Math.floor(this.pos.z + Math.cos(ang) * 0.9), id = w.getBlock(X, Yy, Z); if (id && BW.placed.has(X + ',' + Yy + ',' + Z)) { BW.sys = true; w.setBlock(X, Yy, Z, 0); BW.sys = false; Particles.blockBreak(X, Yy, Z, id); break; } } } } else this.digT = 0;
+          } }
+      }
+      if (face) { const ty = Math.atan2(-(face.x - this.pos.x), -(face.z - this.pos.z)); let d = ty - this.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; this.yaw += d * Math.min(1, dt * 10); }
+      const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), spd = this.T.speed; const l = Math.hypot(f, st_) || 1; const wx = (-sn * f + cs * st_) / Math.max(1, l) * spd, wz = (-cs * f - sn * st_) / Math.max(1, l) * spd;
+      const k = this.onGround ? Math.min(1, dt * 12) : Math.min(1, dt * 2.5); this.vel.x += (wx - this.vel.x) * k; this.vel.z += (wz - this.vel.z) * k;
+      this.vel.y = Math.max(this.vel.y - 32 * dt, -60);
+      if ((jump || (this.hitH && (f || st_) && this.digT === 0 && Math.random() < 0.5)) && this.onGround) this.vel.y = 8.6;
+      physMove(this, dt);
+      const hs = Math.hypot(this.vel.x, this.vel.z); this.walkPhase += hs * dt * 2.6; const a = Math.sin(this.walkPhase) * Math.min(1, hs / 3) * 0.8;
+      this.m.legs[0].rotation.x = a; this.m.legs[1].rotation.x = -a; this.m.arms[0].rotation.x = -a; this.m.arms[1].rotation.x = this.eatT > 0 ? 1.9 : 0.35 + a * 0.4 + Math.sin(this.swingT * Math.PI) * 1.5;
+      if (this.hurtT > 0) this.setTint(1, 0.4, 0.4); else this.setTint(1, 1, 1);
+      this.mesh.position.copy(this.pos); this.mesh.rotation.y = this.yaw;
+    }
+  }
+  window.BWBot = BWBot;
+  const spawnBot = (m) => { const sp = spawnOf(m.team); const b = new BWBot(sp.x + (Math.random() - 0.5), sp.y, sp.z + (Math.random() - 0.5), m.team, m.name); b.mkey = m.key; G.entities.push(b); BW.bots.push(b); m.bot = b; m.respAt = 0; Particles.spawn(sp.x, sp.y + 1, sp.z, [1, 1, 1], 12, 2, 0.7, -1, 0.5); return b; };
+
+  // ---------- GERADORES ----------
+  const buildGens = () => { BW.gens = [];
+    for (let t = 0; t < 4; t++) { const g = P(t).gen; BW.gens.push({ x: g[0] + 0.5, z: g[1] + 0.5, id: IID.iron_ingot, every: 1.3, cap: 48, t: 0 }); if (has('gold_ingot')) BW.gens.push({ x: g[0] + 0.5, z: g[1] + 0.5, id: IID.gold_ingot, every: 7, cap: 12, t: 3 }); }
+    for (const [x, z] of DIAS) BW.gens.push({ x: x + 0.5, z: z + 0.5, id: IID.diamond, every: 28, cap: 4, t: 10 });
+    for (const [x, z] of EMS) BW.gens.push({ x: x + 0.5, z: z + 0.5, id: IID.emerald, every: 55, cap: 3, t: 25 }); };
+  const genTick = dt => { for (const g of BW.gens) { g.t -= dt; if (g.t > 0) continue; g.t = g.every;
+      let n = 0, pile = null; for (const e of G.entities) if (e instanceof ItemDrop && !e.dead && e.stack.id === g.id && Math.abs(e.pos.x - g.x) < 1.6 && Math.abs(e.pos.z - g.z) < 1.6) { n += e.stack.c; if (!pile || e.stack.c > pile.stack.c) pile = e; }
+      if (n >= g.cap) continue;
+      if (pile && pile.stack.c < maxStack(g.id)) { pile.stack.c++; pile.life = 1e9; if (pile.onStack) pile.onStack(); continue; } // junta na pilha que já está lá
+      const e = dropItem(g.x, Y + 1.25, g.z, g.id, 1, null, new THREE.Vector3(0, 0.6, 0)); if (e) { e.life = 1e9; e.pickup = 0.2; } } };
+
+  // ---------- PLACAR ----------
+  function drawSB() {
+    if (!isBW() || BW.ph === 'off' || G.state !== 'play') { sb.style.display = 'none'; return; }
+    const cs = isClient() ? BW.cs : null; let h = `<div class="t">BEDWARS</div>`;
+    for (let t = 0; t < 4; t++) {
+      let bed, n, m; if (cs) { const q = cs.teams[t] || {}; bed = !!q.b; n = q.n || 0; m = q.m || 0; } else { const ms = teamMembers(t); bed = BW.teams[t].bed; n = ms.filter(alive).length; m = ms.length; }
+      const s = !m ? '-' : bed ? L('CAMA', 'BED') : n > 0 ? String(n) : L('FORA', 'OUT');
+      h += `<div class="r"><span><i class="sq" style="background:${TEAMS[t].css}"></i>${tName(t)}${t === myTeam() ? L(' (você)', ' (you)') : ''}</span><span style="color:${!m ? '#888' : bed ? '#7f7' : n > 0 ? '#ff7' : '#f66'}">${s}</span></div>`; }
+    h += `<div style="margin-top:4px;font-size:15px;color:#ccc">${L('Abates', 'Kills')}: ${BW.my.k} · ${L('Finais', 'Finals')}: ${BW.my.f} · ${L('Camas', 'Beds')}: ${BW.my.b}</div>`;
+    sb.innerHTML = h; sb.style.display = 'block'; }
+  setInterval(() => { try { drawSB(); shopBtn.textContent = L('LOJA', 'SHOP'); shopBtn.style.display = (isBW() && BW.ph === 'play' && G.state === 'play' && shopBox.style.display !== 'flex' && G.player && !G.player.dead && G.player.mode === 'survival' && nearShop()) ? 'block' : 'none'; } catch (e) { } }, 400);
+
+  // ---------- SINCRONIA (anfitrião -> convidados) ----------
+  const stateMsg = () => ({ t: 'bw', ph: BW.ph, tl: Math.ceil(BW.t), teams: TEAMS.map((_, t) => { const ms = teamMembers(t); return { b: BW.teams[t].bed ? 1 : 0, n: ms.filter(alive).length, m: ms.length }; }), win: BW.win });
+  function broadcast(now) { if (!window.NETX || !window.NET || NET.role !== 'host') return; if (!now && BW.bcT > 0) return; BW.bcT = 1; try { NETX.toAll(stateMsg()); } catch (e) { } }
+  window.NET_EXT = window.NET_EXT || {};
+  NET_EXT.bw = (peer, o, onHost) => { if (onHost) return; const prev = BW.cs && BW.cs.ph; BW.cs = o; if (BW.ph === 'off') BW.ph = 'client';
+    if (prev === 'wait' && o.ph === 'play' && myTeam() >= 0) { const sp = spawnOf(myTeam()); G.player.pos.set(sp.x, sp.y, sp.z); G.player.vel.set(0, 0, 0); giveKit(); UI.toast(L('Valendo! Proteja sua cama!', 'Go! Protect your bed!')); }
+    if (o.win != null && !BW.win) { BW.win = o.win; showEnd(o.win); } };
+  NET_EXT.bwme = (peer, o, onHost) => { if (onHost) return; BW.me = o.team; if (BW.ph === 'off') BW.ph = 'client'; const p = G.player; p.bwTeam = o.team;
+    if (o.team < 0) { toSpectator(); return; } p.spawn = { x: o.sp[0], y: o.sp[1], z: o.sp[2] }; p.pos.set(o.sp[0], o.sp[1], o.sp[2]); p.vel.set(0, 0, 0); p.mode = 'survival'; giveKit();
+    UI.toast(L('Você está no time ', 'You are on team ') + tName(o.team)); };
+
+  // ---------- FIM DE JOGO ----------
+  function finish(win) { BW.ph = 'end'; BW.win = win; BW.t = 10; broadcast(true); showEnd(win); }
+  function showEnd(win) {
+    const mine = win === myTeam(); const S2 = S.bwStats || (S.bwStats = { games: 0, wins: 0, kills: 0, finals: 0, beds: 0 });
+    if (!BW.saved) { BW.saved = true; S2.games++; if (mine) S2.wins++; S2.kills += BW.my.k; S2.finals += BW.my.f; S2.beds += BW.my.b; try { saveSettings(); } catch (e) { } }
+    endBox.querySelector('h3').textContent = mine ? L('VITÓRIA!', 'VICTORY!') : win >= 0 ? L('Fim de jogo', 'Game over') : L('Empate', 'Draw');
+    endBox.querySelector('h3').style.color = mine ? '#ffe066' : '#ccc';
+    endBox.querySelector('.stats').innerHTML = (win >= 0 ? L('Time vencedor: ', 'Winning team: ') + `<span style="color:${TEAMS[win].css}">${tName(win)}</span><br>` : '') +
+      L('Nesta partida', 'This match') + `: ${L('abates', 'kills')} ${BW.my.k} · ${L('finais', 'finals')} ${BW.my.f} · ${L('camas', 'beds')} ${BW.my.b}<br>` +
+      L('No total', 'All time') + `: ${S2.wins} ${L('vitórias', 'wins')} ${L('em', 'in')} ${S2.games} ${L('partidas', 'games')} · ${S2.beds} ${L('camas', 'beds')}`;
+    const b = endBox.querySelector('.bts'); b.innerHTML = '';
+    const mk = (t, fn) => { const e = document.createElement('button'); e.className = 'btn'; e.textContent = t; e.addEventListener('click', () => { Snd.play('click'); endBox.style.display = 'none'; fn(); }); b.appendChild(e); };
+    if (!isClient()) mk(L('Jogar de novo', 'Play again'), () => { G.toTitle(); setTimeout(quickStart, 300); });
+    mk(L('Voltar ao menu', 'Back to menu'), () => G.toTitle());
+    if (mine) { Snd.play('levelup'); Snd.play('levelup', 0.6); }
+    endBox.style.display = 'flex'; if (G.releasePointer) G.releasePointer(); }
+
+  // ---------- LAÇO DO ANFITRIÃO / SOZINHO ----------
+  function begin() { // começa a contagem
+    BW.ph = 'wait'; BW.t = (window.NET && NET.role === 'host') ? 15 : 4; BW.teams = TEAMS.map(() => ({ bed: true })); BW.me = 0;
+    BW.mem.set('h', { key: 'h', kind: 'host', team: 0, name: pname() }); G.player.bwTeam = 0; const sp = spawnOf(0); G.player.spawn = sp; G.player.pos.set(sp.x, sp.y, sp.z); G.player.vel.set(0, 0, 0);
+    for (const e of G.entities) if (e instanceof Fighter && !e.dead) e.remove(); giveKit(); }
+  function play() {
+    BW.ph = 'play'; BW.time = 0; buildGens(); let bi = 0;
+    for (let t = 0; t < 4; t++) if (!teamMembers(t).length) { const key = 'b:' + t; const m = { key, kind: 'bot', team: t, name: 'Bot_' + BOTN[(t * 3 + (Math.random() * 3 | 0)) % BOTN.length] }; BW.mem.set(key, m); spawnBot(m); bi++; }
+    const sp = spawnOf(myTeam()); G.player.pos.set(sp.x, sp.y, sp.z); giveKit();
+    UI.toast(L('Valendo! Proteja sua cama e destrua as outras!', 'Go! Protect your bed and destroy the others!')); Snd.play('dragon', 0.35); broadcast(true); }
+  function hostTick(dt) {
+    const p = G.player; G.time = 6000; if (p) { p.food = 20; p.sat = 5; }
+    BW.bcT -= dt;
+    if (window.NET && NET.peers) for (const pe of NET.peers) if (pe.open && pe.bwTeam === undefined && (BW.ph === 'wait' || BW.ph === 'play')) assignPeer(pe);
+    if (BW.ph === 'wait') { BW.t -= dt; UI.bossBar(L('BedWars — a partida começa em ', 'BedWars — match starts in ') + Math.max(1, Math.ceil(BW.t)) + 's', 1 - BW.t / 15); if (BW.t <= 0) play(); broadcast(false); return; }
+    if (BW.ph === 'play') {
+      BW.time += dt; genTick(dt);
+      BW.bots = BW.bots.filter(b => !b.dead);
+      for (const m of BW.mem.values()) if (m.kind === 'bot' && !m.bot && m.respAt && BW.time >= m.respAt) spawnBot(m);
+      if (p && !p.dead && p.mode === 'survival' && p.pos.y < Y - 30) p.damage(999, 'void');
+      localRespawnTick(dt);
+      // vitória
+      const teamsIn = [0, 1, 2, 3].filter(t => teamMembers(t).length); const left = teamsIn.filter(teamAlive);
+      if (teamsIn.length > 1 && left.length <= 1) finish(left.length ? left[0] : -1);
+      broadcast(false); return; }
+    if (BW.ph === 'end') { localRespawnTick(dt); }
+  }
+  function clientTick(dt) { const p = G.player; if (!p) return; p.food = 20; if (BW.cs && BW.cs.ph === 'wait') UI.bossBar(L('BedWars — a partida começa em ', 'BedWars — match starts in ') + Math.max(1, BW.cs.tl) + 's', 0.5);
+    if (!p.dead && p.mode === 'survival' && p.pos.y < Y - 30) p.damage(999, 'void'); localRespawnTick(dt); }
+  const spT = G.spawnTick; G.spawnTick = function (dt) {
+    if (isBW()) { if (this.state === 'play' && !isClient()) { try { if (BW.ph === 'off') { resetBW(); begin(); } hostTick(dt); } catch (e) { console.error(e); } } return; }
+    return spT.apply(this, arguments); };
+  let lastC = performance.now(); setInterval(() => { const n = performance.now(), dt = Math.min(0.5, (n - lastC) / 1000); lastC = n; if (isBW() && isClient() && G.state === 'play') { try { clientTick(dt); } catch (e) { console.error(e); } } }, 100);
+  const fsp = G.findSpawn; G.findSpawn = function () { if (this.meta && this.meta.type === 'bedwars' && (!this.world || this.world.dim === 'overworld')) return spawnOf(Math.max(0, BW.me)); return fsp.apply(this, arguments); };
+
+  // ---------- ENTRAR / SAIR ----------
+  const sg = G.startGame; G.startGame = function (meta) { resetBW(); BW.saved = false; return sg.apply(this, arguments); };
+  const tt = G.toTitle; G.toTitle = function () { const m = this.meta; const r = tt.apply(this, arguments); resetBW(); sb.style.display = 'none'; shopBtn.style.display = 'none';
+    if (m && m.type === 'bedwars') setTimeout(() => { try { G.deleteWorld(m.id); if (UI.renderWorlds) UI.renderWorlds(); } catch (e) { } }, 100); // partida não fica salva
+    return r; };
+  function quickStart() { for (const w of G.listWorlds()) if (w.type === 'bedwars') G.deleteWorld(w.id); G.newWorld({ name: 'BedWars', seed: '', mode: 'survival', difficulty: 2, cheats: false, type: 'bedwars' }); }
+  window.bwQuickStart = quickStart;
+  // botão BEDWARS na tela inicial
+  const single = document.getElementById('bSingle');
+  if (single) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'bBedwars'; b.setAttribute('data-noi18n', ''); b.style.cssText = 'background:#7a2323;color:#fdd'; b.textContent = 'BEDWARS'; single.after(b); b.addEventListener('click', () => { Snd.play('click'); quickStart(); }); }
 })();
