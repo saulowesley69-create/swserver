@@ -5210,7 +5210,7 @@ const G = {
     }
     if (st === 'play') this.tick(dt);
     this.updateChunks(touchOn() ? 7 : 10); this.updateSky(); this.placeCamera(dt); this.updateRain(dt); this.updateHand(dt); UI.updateHUD(dt); UI.updateDebug(this.fps); this.render();
-    $('#clickplay').style.display = (st === 'play' && !touchOn() && !this.locked && !this.noLock && !UI.open && !UI.chatOpen) ? 'flex' : 'none';
+    $('#clickplay').style.display = (st === 'play' && !UI.screen && !touchOn() && !this.locked && !this.noLock && !UI.open && !UI.chatOpen && !['bwshop', 'bwend', 'ntbox', 'rwbox', 'kitsel'].some(i => { const e = document.getElementById(i); return e && e.style.display === 'flex'; })) ? 'flex' : 'none';
   },
   render() { const r = this.renderer; r.clear(); r.render(this.scene, this.camera); if (this.state === 'play' || this.state === 'dead' || this.state === 'paused') { if (this.camMode === 0 && !this.hideHud && this.player.mode !== 'spectator') { r.clearDepth(); r.render(this.handScene, this.handCam); } } },
   tick(dt) {
@@ -10068,8 +10068,15 @@ html,body,*{overscroll-behavior:none}
                 if (ns > 0 ? d.c[a] + d.s[a] / 2 < P[a] - 0.02 : d.c[a] - d.s[a] / 2 > P[a] + 0.02) { inside = false; break; } continue; }
               if (P[a] < d.c[a] - d.s[a] / 2 - 1e-4 || P[a] > d.c[a] + d.s[a] / 2 + 1e-4) { inside = false; break; } }
             if (inside) { c = d.col; src = d; } }
-          const B2 = TPU >> 1, edge = (ii < B2 || jj < B2 || ii >= fw - B2 || jj >= fh - B2) && fw > 2 * TPU && fh > 2 * TPU ? 0.055 : 0;
-          const f = noMap && src === cb ? 1 : 1 - edge - hash((ox + ii) >> 1, (oy + jj) >> 1, src.id * 31 + 7) * 0.13;
+          // pixel art limpo: 1 pixel de arte = TPU texels; cor lisa, relevo nas bordas e poucos pixels de outro tom (sem chuvisco)
+          let f = 1;
+          if (!(noMap && src === cb)) {
+            const ax = Math.floor(ii / TPU), ay = Math.floor(jj / TPU), aw = Math.ceil(fw / TPU), ah = Math.ceil(fh / TPU);
+            f = name === 'py' ? 1.05 : name === 'ny' ? 0.84 : 1;
+            if (src === cb && aw >= 3 && ah >= 3) { if (ax === 0 || ay === 0) f *= 1.06; if (ax === aw - 1 || ay === ah - 1) f *= 0.88; }
+            const r = hash(ax * 7 + cb.id * 131, ay * 5 + FACES.indexOf(F) * 17, src.id * 31 + 7);
+            if (src === cb) { if (r < 0.045) f *= 0.93; else if (r > 0.975) f *= 1.04; }
+          }
           put(ox + i, oy + j, c, f); } } }
     g.putImageData(img, 0, 0);
     const json = { format: 'voxelmundo.model/1', mob: type, texture: 'texturas/entidades/' + key + '.png', key, tw: TW, th: TH, tpu: TPU,
@@ -11317,11 +11324,11 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     if (isBW()) { if (this.state === 'play' && !isClient()) { try { if (BW.ph === 'off') { resetBW(); begin(); } hostTick(dt); } catch (e) { console.error(e); } } return; }
     return spT.apply(this, arguments); };
   let lastC = performance.now(); setInterval(() => { const n = performance.now(), dt = Math.min(0.5, (n - lastC) / 1000); lastC = n; if (isBW() && isClient() && G.state === 'play') { try { clientTick(dt); } catch (e) { console.error(e); } } }, 100);
-  const fsp = G.findSpawn; G.findSpawn = function () { if (this.meta && this.meta.type === 'bedwars' && (!this.world || this.world.dim === 'overworld')) return spawnOf(Math.max(0, BW.me)); return fsp.apply(this, arguments); };
+  const fsp = G.findSpawn; G.findSpawn = function () { if (this.world ? (this.world.wtype === 'bedwars' && this.world.dim === 'overworld') : (this.meta && this.meta.type === 'bedwars')) return spawnOf(Math.max(0, BW.me)); return fsp.apply(this, arguments); };
 
   // ---------- ENTRAR / SAIR ----------
   const sg = G.startGame; G.startGame = function (meta) { resetBW(); BW.saved = false; return sg.apply(this, arguments); };
-  const tt = G.toTitle; G.toTitle = function () { const m = this.meta; const r = tt.apply(this, arguments); resetBW(); sb.style.display = 'none'; shopBtn.style.display = 'none';
+  const tt = G.toTitle; G.toTitle = function () { const m = this.meta; endBox.style.display = 'none'; shopBox.style.display = 'none'; const r = tt.apply(this, arguments); resetBW(); if (this.state === 'play') this.state = 'title'; sb.style.display = 'none'; shopBtn.style.display = 'none';
     if (m && m.type === 'bedwars') setTimeout(() => { try { G.deleteWorld(m.id); if (UI.renderWorlds) UI.renderWorlds(); } catch (e) { } }, 100); // partida não fica salva
     return r; };
   function quickStart() { for (const w of G.listWorlds()) if (w.type === 'bedwars') G.deleteWorld(w.id); G.newWorld({ name: 'BedWars', seed: '', mode: 'survival', difficulty: 2, cheats: false, type: 'bedwars' }); }
