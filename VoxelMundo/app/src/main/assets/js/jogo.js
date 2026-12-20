@@ -157,9 +157,10 @@ const Snd = {
       case 'xp': this.tone(1200 + Math.random() * 600, 1500, 0.08, 0.08 * v); break;
       case 'fuse': this.noise(1.2, 4000, 0.3 * v, 'highpass'); break;
       case 'splash': this.noise(0.4, 1200, 0.4 * v, 'lowpass'); break;
-      case 'slime': this.noise(0.16, 380, 0.5 * v, 'lowpass', 2); this.tone(170 + Math.random() * 60, 70, 0.16, 0.28 * v, 'sine'); break;
-      case 'slime_hurt': this.noise(0.12, 500, 0.45 * v, 'lowpass', 2); this.tone(240, 110, 0.12, 0.25 * v, 'sine'); break;
-      case 'bucket_lava': this.noise(0.45, 260, 0.5 * v, 'lowpass', 1.5); this.tone(90, 55, 0.4, 0.3 * v, 'sine'); this.noise(0.3, 2500, 0.08 * v, 'bandpass', 1, 0.15); break;
+      case 'slime': { const k = 0.85 + Math.random() * 0.3; this.noise(0.14, 1100 * k, 1.1 * v, 'bandpass', 3); this.tone(620 * k, 240 * k, 0.16, 0.55 * v, 'triangle'); this.noise(0.08, 2200 * k, 0.5 * v, 'bandpass', 4, 0.07); this.tone(420 * k, 820 * k, 0.07, 0.35 * v, 'sine', 0.1); break; }
+      case 'slime_hurt': this.noise(0.12, 1400, 1.1 * v, 'bandpass', 3); this.tone(900, 300, 0.14, 0.55 * v, 'triangle'); break;
+      case 'bucket_lava': this.noise(0.5, 700, 1.1 * v, 'bandpass', 1.2); this.tone(380, 160, 0.4, 0.45 * v, 'triangle'); for (let i = 0; i < 4; i++) { const d = 0.08 + i * 0.09 + Math.random() * 0.05; this.tone(300 + Math.random() * 300, 900 + Math.random() * 500, 0.05, 0.4 * v, 'sine', d); this.noise(0.04, 3000, 0.35 * v, 'bandpass', 2, d); } break;
+      case 'lava_pop': { const d = Math.random() * 0.05; this.tone(250 + Math.random() * 200, 700 + Math.random() * 600, 0.06, 0.7 * v, 'sine', d); this.noise(0.05, 2500 + Math.random() * 1500, 0.6 * v, 'bandpass', 2, d); if (Math.random() < 0.5) this.noise(0.25, 900, 0.35 * v, 'bandpass', 1, d + 0.03); break; }
       case 'door': this.noise(0.15, 500, 0.4 * v); this.tone(150, 120, 0.15, 0.2 * v, 'triangle'); break;
       case 'pig': this.tone(300, 200, 0.2, 0.2 * v, 'sawtooth'); this.tone(320, 220, 0.18, 0.15 * v, 'sawtooth', 0.22); break;
       case 'cow': this.tone(140, 110, 0.7, 0.2 * v, 'sawtooth'); break;
@@ -3666,7 +3667,7 @@ class Slime extends Mob {
     this.age += dt; this.invuln -= dt; this.hurtT -= dt; this.atkCd -= dt; const p = G.player;
     if (this.dying) { this.dying -= dt; this.m.root.scale.setScalar(Math.max(0.01, this.size * 0.5 * this.dying / 0.3)); if (this.dying <= 0) this.remove(); this.mesh.position.copy(this.pos); return; }
     const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, dist = Math.hypot(dx, dz, p.pos.y - this.pos.y), chase = !p.dead && p.mode === 'survival' && dist < 16 && G.difficulty > 0;
-    if (this.onGround) { this.vel.x *= 0.6; this.vel.z *= 0.6; this.jumpT -= dt; if (this.jumpT <= 0) { this.jumpT = chase ? 0.8 + Math.random() * 0.6 : 2 + Math.random() * 3; const a = chase ? Math.atan2(dx, dz) : Math.random() * 6.28; this.yaw = Math.atan2(-Math.sin(a), -Math.cos(a)); this.vel.set(Math.sin(a) * (2 + this.size), 5.5 + this.size * 0.8, Math.cos(a) * (2 + this.size)); Snd.play('slime', 0.45 * G.vol(this.pos)); } }
+    if (this.onGround) { this.vel.x *= 0.6; this.vel.z *= 0.6; this.jumpT -= dt; if (this.jumpT <= 0) { this.jumpT = chase ? 0.8 + Math.random() * 0.6 : 2 + Math.random() * 3; const a = chase ? Math.atan2(dx, dz) : Math.random() * 6.28; this.yaw = Math.atan2(-Math.sin(a), -Math.cos(a)); this.vel.set(Math.sin(a) * (2 + this.size), 5.5 + this.size * 0.8, Math.cos(a) * (2 + this.size)); Snd.play('slime', 0.9 * G.vol(this.pos)); } }
     if (inWaterAt(this.pos.x, this.pos.y + 0.3, this.pos.z)) this.vel.y = Math.min(this.vel.y + 30 * dt, 2); else this.vel.y = Math.max(this.vel.y - 30 * dt, -50);
     const wasG = this.onGround; physMove(this, dt); if (!wasG && this.onGround) { this.squash = 1; Particles.spawn(this.pos.x, this.pos.y + 0.1, this.pos.z, [0.45, 0.85, 0.4], 3 * this.size, 1.5, 0.4, 15, this.w); }
     if (chase && this.size > 1 && dist < this.w + 0.9 && Math.abs(p.pos.y - this.pos.y) < this.h + 0.5 && this.atkCd <= 0) { this.atkCd = 1; p.damage(this.size === 3 ? 4 : 2, 'slime', new THREE.Vector3(dx, 0, dz).normalize(), this); }
@@ -10827,6 +10828,9 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
       for (let x = px - 14; x <= px + 14; x++) for (let z = pz - 14; z <= pz + 14; z++) for (let y = py - 10; y <= py + 10; y++) if (LIQT[w.getBlock(x, y, z)] === 2) {
         let hot = false; for (const [dx, dy, dz] of D6) { const n = w.getBlock(x + dx, y + dy, z + dz); if (FLAMMABLE[n] || MELT[n] || n === 0) { hot = true; break; } } if (hot) lavaList.push([x, y, z]); }
     }
+    // estalos da lava (som ambiente) perto do jogador
+    if (lavaList.length && Math.random() < dt * Math.min(2.5, 0.5 + lavaList.length * 0.05)) { let best = null, bd = 1e9; for (let i = 0; i < 6; i++) { const c = lavaList[Math.random() * lavaList.length | 0]; const d = Math.hypot(c[0] + 0.5 - p.pos.x, c[1] - p.pos.y, c[2] + 0.5 - p.pos.z); if (d < bd) { bd = d; best = c; } }
+      if (best && bd < 16 && w.getBlock(best[0], best[1] + 1, best[2]) === 0) { Snd.play('lava_pop', 0.8 * G.vol(new THREE.Vector3(best[0] + 0.5, best[1] + 1, best[2] + 0.5))); Particles.spawn(best[0] + 0.5, best[1] + 1, best[2] + 0.5, [1, 0.55, 0.1], 3, 2, 0.7, 12, 0.3); } }
     // lava nova (balde/escorrendo) reage rápido
     if (fresh.size) { let n = 0; for (const [k, c] of fresh) { fresh.delete(k); if (LIQT[w.getBlock(c[0], c[1], c[2])] === 2) heat(w, c[0], c[1], c[2], 0.6); if (++n > 40) break; } }
     // lava parada: de vez em quando
