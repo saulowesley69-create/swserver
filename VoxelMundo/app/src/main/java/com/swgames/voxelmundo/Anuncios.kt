@@ -26,6 +26,8 @@ class Anuncios(private val act: Activity, private val unidade: String, private v
     private var carregando = false
     private var iniciado = false
     private val h = Handler(Looper.getMainLooper())
+    // quem comprou "Remover anúncios" não vê mais anúncio de tela cheia (o com recompensa continua opcional)
+    @Volatile var semAnuncios = false
 
     fun iniciar() {
         // consentimento (obrigatório na Europa e no Reino Unido); no Brasil normalmente nem aparece
@@ -59,7 +61,7 @@ class Anuncios(private val act: Activity, private val unidade: String, private v
         })
     }
 
-    @JavascriptInterface fun isReady(): Boolean = ad != null
+    @JavascriptInterface fun isReady(): Boolean = ad != null && !semAnuncios
     @JavascriptInterface fun rewardReady(): Boolean = rec != null
 
     // anúncio com recompensa: o jogo só dá o prêmio se a pessoa assistir até o fim
@@ -80,7 +82,7 @@ class Anuncios(private val act: Activity, private val unidade: String, private v
     @JavascriptInterface fun show() {
         act.runOnUiThread {
             val a = ad
-            if (a == null) { fechou(false); return@runOnUiThread }
+            if (a == null || semAnuncios) { fechou(false); return@runOnUiThread }
             ad = null
             a.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() { fechou(true); carregar() }

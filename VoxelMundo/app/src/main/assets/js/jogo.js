@@ -10727,3 +10727,23 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     ADVANCEMENTS.push(mk('comet', 'Caçador de Cometas', 'Comet Hunter', 'Aviste um cometa pelo telescópio', 'Spot a comet through the telescope', 'glowstone_dust'));
   }
 })();
+
+// ================= REMOVER ANÚNCIOS (compra única pela Google Play, só no app) =================
+(function () {
+  const B = window.VMBuy; if (!B) return; // no site não existe compra
+  const en = () => S.lang === 'en';
+  const txt = () => { const p = B.price ? B.price() : ''; return (en() ? 'Remove Ads' : 'Remover anúncios') + (p ? ' (' + p + ')' : ''); };
+  const mk = id => { const b = document.createElement('button'); b.className = 'btn'; b.id = id; b.style.cssText = 'background:#1f6f3a;color:#eaffea'; b.addEventListener('click', () => { Snd.play('click', 0.5); B.buy(); }); return b; };
+  const tb = mk('bNoAds'), pb = mk('pNoAds');
+  const about = document.getElementById('bAbout'); if (about) about.after(tb);
+  const afterP = document.getElementById('pLucky') || document.getElementById('pResume'); if (afterP) afterP.after(pb);
+  function upd() { const show = !B.owned() && B.available(); for (const b of [tb, pb]) { b.style.display = show ? '' : 'none'; if (show) b.textContent = txt(); } }
+  window.VMBuyEvent = function (ev) {
+    upd();
+    if (ev === 'comprado' && !S.noAdsThanks) { S.noAdsThanks = 1; saveSettings(); UI.toast(en() ? 'Thank you! Ads were removed for good.' : 'Valeu demais! Os anúncios foram removidos pra sempre.'); }
+    if (ev === 'pendente') UI.toast(en() ? 'Payment pending. Ads will disappear as soon as it is confirmed.' : 'Pagamento pendente. Os anúncios somem assim que for confirmado.');
+    if (ev === 'indisponivel') UI.toast(en() ? 'The store is not ready yet, try again in a moment.' : 'A loja ainda não carregou, tente de novo daqui a pouco.');
+    if (ev === 'erro') UI.toast(en() ? 'The purchase did not go through. Try again.' : 'A compra não deu certo. Tente de novo.');
+  };
+  setInterval(upd, 2000); upd();
+})();

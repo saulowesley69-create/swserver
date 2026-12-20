@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var mundos: Mundos
     private var anuncios: Anuncios? = null
+    private var compras: Compras? = null
     private var saved0: Bundle? = null
 
     override fun onCreate(saved: Bundle?) {
@@ -90,6 +91,12 @@ class MainActivity : Activity() {
             esconderBarras(); if (::web.isInitialized) web.evaluateJavascript("window.VMRewardDone&&VMRewardDone(" + ganhou + ")", null) } })
         anuncios = ads
         web.addJavascriptInterface(ads, "VMAds")
+        // compra "Remover anúncios" pela Google Play
+        val cp = Compras(this) { ev -> runOnUiThread {
+            ads.semAnuncios = compras?.owned() == true
+            if (::web.isInitialized) web.evaluateJavascript("window.VMBuyEvent&&VMBuyEvent('" + ev + "')", null) } }
+        compras = cp; ads.semAnuncios = cp.owned()
+        web.addJavascriptInterface(cp, "VMBuy")
         setContentView(web)
         // teclado: o jogo não muda de tamanho nem de lugar; só avisa a altura do teclado para a barra do chat subir
         ViewCompat.setOnApplyWindowInsetsListener(web) { _, ins ->
@@ -103,6 +110,7 @@ class MainActivity : Activity() {
             web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         esconderBarras()
         ads.iniciar()
+        cp.iniciar()
     }
 
     // some com a barra de navegação e a de status; arrastar da borda mostra por um instante
@@ -117,7 +125,7 @@ class MainActivity : Activity() {
         if (hasFocus) esconderBarras()
     }
 
-    override fun onResume() { super.onResume(); if (::web.isInitialized) web.onResume(); esconderBarras() }
+    override fun onResume() { super.onResume(); if (::web.isInitialized) web.onResume(); esconderBarras(); compras?.conferirCompras() }
     override fun onPause() { if (::web.isInitialized) web.onPause(); super.onPause() }
 
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); if (::web.isInitialized) web.saveState(out) }
