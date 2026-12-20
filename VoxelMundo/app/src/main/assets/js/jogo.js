@@ -157,6 +157,9 @@ const Snd = {
       case 'xp': this.tone(1200 + Math.random() * 600, 1500, 0.08, 0.08 * v); break;
       case 'fuse': this.noise(1.2, 4000, 0.3 * v, 'highpass'); break;
       case 'splash': this.noise(0.4, 1200, 0.4 * v, 'lowpass'); break;
+      case 'slime': this.noise(0.16, 380, 0.5 * v, 'lowpass', 2); this.tone(170 + Math.random() * 60, 70, 0.16, 0.28 * v, 'sine'); break;
+      case 'slime_hurt': this.noise(0.12, 500, 0.45 * v, 'lowpass', 2); this.tone(240, 110, 0.12, 0.25 * v, 'sine'); break;
+      case 'bucket_lava': this.noise(0.45, 260, 0.5 * v, 'lowpass', 1.5); this.tone(90, 55, 0.4, 0.3 * v, 'sine'); this.noise(0.3, 2500, 0.08 * v, 'bandpass', 1, 0.15); break;
       case 'door': this.noise(0.15, 500, 0.4 * v); this.tone(150, 120, 0.15, 0.2 * v, 'triangle'); break;
       case 'pig': this.tone(300, 200, 0.2, 0.2 * v, 'sawtooth'); this.tone(320, 220, 0.18, 0.15 * v, 'sawtooth', 0.22); break;
       case 'cow': this.tone(140, 110, 0.7, 0.2 * v, 'sawtooth'); break;
@@ -1117,7 +1120,7 @@ const FireSys = {
       if (w.getBlock(f.x, f.y, f.z) !== BID.fire) { this.fires.delete(k); continue; }
       f.age += step;
       const below = w.getBlock(f.x, f.y - 1, f.z), eternal = below === BID.netherrack;
-      if (raining && w.skyExposed(f.x, f.y, f.z) && Math.random() < 0.4) { w.setBlock(f.x, f.y, f.z, 0); this.fires.delete(k); continue; }
+      if (raining && !(f.bolt && f.age < 12) && w.skyExposed(f.x, f.y, f.z) && Math.random() < (f.bolt ? 0.15 : 0.4)) { w.setBlock(f.x, f.y, f.z, 0); this.fires.delete(k); continue; }
       // queima vizinhos inflamáveis
       let fuel = false;
       for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
@@ -3260,6 +3263,7 @@ class Mob extends Entity {
     this.vel.x += (fx * speed - this.vel.x) * k; this.vel.z += (fz * speed - this.vel.z) * k;
     const lava = inLavaAt(this.pos.x, this.pos.y + 0.4, this.pos.z);
     if (T.fly) { const ty = canTarget ? p.pos.y + 2.5 : this.pos.y + Math.sin(this.age * 0.7) * 0.5; this.vel.y += ((ty - this.pos.y) * 1.5 - this.vel.y) * Math.min(1, dt * 3); }
+    else if (water && T.sink) { this.vel.y = Math.max(this.vel.y - 14 * dt, -2.6); const dr = 1 - Math.min(0.5, dt * 4); this.vel.x *= dr; this.vel.z *= dr; } // mobs pesados afundam e andam no fundo
     else if (water || lava) { this.vel.y = Math.min(this.vel.y + 30 * dt, lava ? 1.2 : 2.2); this.vel.x *= 0.9; this.vel.z *= 0.9; } else this.vel.y = Math.max(this.vel.y - 30 * dt, -50);
     if (lava && !T.fireImmune) { this.fireT = 8; this.hurt(4, null, null); }
     if (water || (G.rainF > 0.5 && G.world.dim === 'overworld' && G.world.skyExposed(this.pos.x, this.pos.y + this.h, this.pos.z))) this.fireT = 0;
@@ -3585,7 +3589,7 @@ Object.assign(MOB_TYPES, {
   fish: { name: 'Peixe', hp: 3, w: 0.25, h: 0.35, speed: 2.2, snd: 'splash', drops: [['raw_fish', 1, 1]], xp: 1, water: true },
   rabbit: { name: 'Coelho', hp: 3, w: 0.2, h: 0.5, speed: 2.6, snd: 'pop', drops: [['raw_rabbit', 0, 1], ['rabbit_hide', 0, 1]], xp: 1 },
   bat: { name: 'Morcego', hp: 6, w: 0.25, h: 0.6, speed: 3, snd: 'pop', drops: [], xp: 0 },
-  slime: { name: 'Gosma', hp: 16, w: 0.5, h: 1, speed: 3, snd: 'splash', hostile: true, drops: [], xp: 4 }
+  slime: { name: 'Gosma', hp: 16, w: 0.5, h: 1, speed: 3, snd: 'slime', hostile: true, drops: [], xp: 4 }
 });
 let _fishCol = 0;
 MOB_BUILD.fish = function (m) {
@@ -3662,7 +3666,7 @@ class Slime extends Mob {
     this.age += dt; this.invuln -= dt; this.hurtT -= dt; this.atkCd -= dt; const p = G.player;
     if (this.dying) { this.dying -= dt; this.m.root.scale.setScalar(Math.max(0.01, this.size * 0.5 * this.dying / 0.3)); if (this.dying <= 0) this.remove(); this.mesh.position.copy(this.pos); return; }
     const dx = p.pos.x - this.pos.x, dz = p.pos.z - this.pos.z, dist = Math.hypot(dx, dz, p.pos.y - this.pos.y), chase = !p.dead && p.mode === 'survival' && dist < 16 && G.difficulty > 0;
-    if (this.onGround) { this.vel.x *= 0.6; this.vel.z *= 0.6; this.jumpT -= dt; if (this.jumpT <= 0) { this.jumpT = chase ? 0.8 + Math.random() * 0.6 : 2 + Math.random() * 3; const a = chase ? Math.atan2(dx, dz) : Math.random() * 6.28; this.yaw = Math.atan2(-Math.sin(a), -Math.cos(a)); this.vel.set(Math.sin(a) * (2 + this.size), 5.5 + this.size * 0.8, Math.cos(a) * (2 + this.size)); Snd.play('splash', 0.3 * G.vol(this.pos)); } }
+    if (this.onGround) { this.vel.x *= 0.6; this.vel.z *= 0.6; this.jumpT -= dt; if (this.jumpT <= 0) { this.jumpT = chase ? 0.8 + Math.random() * 0.6 : 2 + Math.random() * 3; const a = chase ? Math.atan2(dx, dz) : Math.random() * 6.28; this.yaw = Math.atan2(-Math.sin(a), -Math.cos(a)); this.vel.set(Math.sin(a) * (2 + this.size), 5.5 + this.size * 0.8, Math.cos(a) * (2 + this.size)); Snd.play('slime', 0.45 * G.vol(this.pos)); } }
     if (inWaterAt(this.pos.x, this.pos.y + 0.3, this.pos.z)) this.vel.y = Math.min(this.vel.y + 30 * dt, 2); else this.vel.y = Math.max(this.vel.y - 30 * dt, -50);
     const wasG = this.onGround; physMove(this, dt); if (!wasG && this.onGround) { this.squash = 1; Particles.spawn(this.pos.x, this.pos.y + 0.1, this.pos.z, [0.45, 0.85, 0.4], 3 * this.size, 1.5, 0.4, 15, this.w); }
     if (chase && this.size > 1 && dist < this.w + 0.9 && Math.abs(p.pos.y - this.pos.y) < this.h + 0.5 && this.atkCd <= 0) { this.atkCd = 1; p.damage(this.size === 3 ? 4 : 2, 'slime', new THREE.Vector3(dx, 0, dz).normalize(), this); }
@@ -4179,16 +4183,14 @@ MOB_CLASS.boat = Boat;
 window.mount = mount; window.dismount = dismount;
 
 // ================= JAVARDOS (moradores do Abismo) =================
-MOB_TYPES.javardo = { name: 'Javardo', hp: 16, w: 0.3, h: 1.95, speed: 3.1, snd: 'pig', hostile: 'neutral', dmg: [3, 5, 7], fireImmune: true, nether: true, swordPose: true, drops: [['gold_nugget', 0, 3], ['gold_ingot', 0, 1, 0.08]], xp: 5 };
-MOB_TYPES.javardo_brute = { name: 'Javardo Bruto', hp: 50, w: 0.32, h: 1.95, speed: 3.3, snd: 'pig', hostile: true, axe: true, dmg: [6, 9, 13], fireImmune: true, nether: true, drops: [['gold_ingot', 0, 2], ['gold_nugget', 1, 4]], xp: 20 };
+MOB_TYPES.javardo = { name: 'Javardo', hp: 16, w: 0.3, h: 1.95, speed: 3.1, snd: 'pig', hostile: 'neutral', dmg: [3, 5, 7], nether: true, swordPose: true, drops: [['gold_nugget', 0, 3], ['gold_ingot', 0, 1, 0.08]], xp: 5 };
+MOB_TYPES.javardo_brute = { name: 'Javardo Bruto', hp: 50, w: 0.32, h: 1.95, speed: 3.3, snd: 'pig', hostile: true, axe: true, dmg: [6, 9, 13], nether: true, drops: [['gold_ingot', 0, 2], ['gold_nugget', 1, 4]], xp: 20 };
 function javardoModel(m, brute) {
   const SK = [232, 160, 150], SK2 = shade(SK, 0.82), CL = brute ? [60, 46, 40] : [110, 70, 40], G = [240, 196, 60], PA = brute ? [40, 32, 30] : [86, 62, 44];
   for (const s of [-2, 2]) { const l = mkPart(m, m.root, 4, 12, 4, PA, s, 12, 0, 0, -6, 0); mkPart(m, l, 4.3, 2.4, 4.6, [50, 36, 26], 0, -10.8, -0.2); m.legs.push(l); }
   mkPart(m, m.root, 8, 12, 4, CL, 0, 18, 0); mkPart(m, m.root, 8.4, 1.6, 4.4, G, 0, 13, 0); if (brute) { mkPart(m, m.root, 9, 3, 5, [70, 70, 76], 0, 23, 0); }
   m.arms = [mkPart(m, m.root, 4, 12, 4, SK, -6, 22, 0, 0, -4, 0), mkPart(m, m.root, 4, 12, 4, SK, 6, 22, 0, 0, -4, 0)]; m.swordPose = true;
   m.arms.forEach(a => { mkPart(m, a, 4.4, 4, 4.4, CL, 0, 0, 0); if (!brute) mkPart(m, a, 4.6, 1.4, 4.6, G, 0, -6, 0); });
-  if (brute) { const ax = mkPart(m, m.arms[1], 1, 13, 1, [110, 80, 48], 0, -11, -1, 0, 0, -1.5); ax.rotation.x = -Math.PI / 2; mkPart(m, ax, 0.8, 5, 4.5, G, 0, 4, -2.2); }
-  else { const sw = mkPart(m, m.arms[1], 1, 12, 2, G, 0, -11, -1, 0, 0, -4); sw.rotation.x = -Math.PI / 2; mkPart(m, sw, 4, 1, 1.4, [120, 90, 50], 0, 0, -1); }
   const h = mkPart(m, m.root, 10, 8, 8, SK, 0, 24, 0, 0, 4, 0); m.head = h;
   mkPart(m, h, 4, 3, 1.5, SK2, 0, 2.6, -4.6); for (const s of [-1, 1]) mkPart(m, h, 1, 1, 0.4, [120, 70, 70], s * 0.9, 2.6, -5.4);
   for (const s of [-1, 1]) { const ear = mkPart(m, h, 1, 5, 3, SK2, s * 5.3, 4.5, 0); ear.rotation.z = s * 0.5; mkPart(m, h, 1.2, 1.2, 0.4, [250, 250, 240], s * 2.2, 5, -4.1); mkPart(m, h, 0.8, 0.8, 0.5, [30, 30, 30], s * 2.2, 5, -4.25); mkPart(m, h, 0.8, 1.6, 0.8, [245, 240, 220], s * 2.4, 0.6, -4.4); }
@@ -5456,14 +5458,14 @@ const G = {
     if (it && it.key === 'rocket') { if (p.gliding) { p.boostT = 1.5; Snd.play('fireball', 0.45); this.swing = 1; if (!creative) { s.c--; if (!s.c) p.held = null; UI.dirtyHotbar = true; } } return; }
     if (it && it.key === 'bucket') {
       const eye = new THREE.Vector3(p.pos.x, p.eyeY(), p.pos.z); const h = w.raycast(eye, this.lookDir(), 5, true);
-      if (h && LIQT[h.id] && LVL[h.id] === 0) { const full = LIQT[h.id] === 1 ? IID.water_bucket : IID.lava_bucket; w.setBlock(h.x, h.y, h.z, 0); Snd.play('bucket'); this.swing = 1; if (!creative) { s.c--; if (!s.c) p.held = { id: full, c: 1 }; else { const l = p.give({ id: full, c: 1 }); if (l) this.dropStack({ id: full, c: 1 }); } } UI.dirtyHotbar = true; }
+      if (h && LIQT[h.id] && LVL[h.id] === 0) { const full = LIQT[h.id] === 1 ? IID.water_bucket : IID.lava_bucket; w.setBlock(h.x, h.y, h.z, 0); Snd.play(LIQT[h.id] === 2 ? 'bucket_lava' : 'bucket'); this.swing = 1; if (!creative) { s.c--; if (!s.c) p.held = { id: full, c: 1 }; else { const l = p.give({ id: full, c: 1 }); if (l) this.dropStack({ id: full, c: 1 }); } } UI.dirtyHotbar = true; }
       return;
     }
     if (it && it.fluid && t) {
       let x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2]; if (BL[t.id].replace) { x = t.x; y = t.y; z = t.z; }
       const cur = w.getBlock(x, y, z); if (cur && !LIQT[cur] && !BL[cur].replace) return;
       if (it.fluid === 1 && w.dim === 'nether') { Particles.spawn(x + 0.5, y + 0.5, z + 0.5, [0.9, 0.9, 0.9], 14, 1.5, 1, -3, 0.4); Snd.play('fizz'); }
-      else { if (cur && BL[cur].replace) this.popDrops(x, y, z, cur); w.setBlock(x, y, z, fluidId(it.fluid, 0)); Snd.play('bucket'); }
+      else { if (cur && BL[cur].replace) this.popDrops(x, y, z, cur); w.setBlock(x, y, z, fluidId(it.fluid, 0)); Snd.play(it.fluid === 2 ? 'bucket_lava' : 'bucket'); }
       this.swing = 1; if (!creative) p.held = { id: IID.bucket, c: 1 }; UI.dirtyHotbar = true; return;
     }
     if (t && t.id === BID.rune_stone && it && it.tool === 'fns') { if (this.tryPortal(t.x + t.n[0], t.y + t.n[1], t.z + t.n[2])) { p.damageTool(1); this.swing = 1; } return; }
@@ -6901,12 +6903,17 @@ Player.prototype.update = function (dt, inp) {
   const us = G.updateSky; G.updateSky = function () { const r = us.apply(this, arguments); const ph = moonPhase(); if (ph !== curPh && this.moon) { curPh = ph; this.moon.material.map = TEX[ph]; this.moon.material.needsUpdate = true; } return r; };
 
   // ---------- equipamento dos mobs ----------
-  const GEAR = { zombie: { armor: true, weapon: true }, skeleton: { armor: true, weapon: false } };
+  const GEAR = { zombie: { armor: true, weapon: true }, skeleton: { armor: true, weapon: false }, javardo: { armor: true, weapon: true }, javardo_brute: { armor: false, weapon: true } };
+  const jRoll = (e) => { const g = { a: [0, 0, 0, 0], h: 0 }; const brute = e.type === 'javardo_brute';
+    const w = brute ? 'gold_axe' : 'gold_sword'; if (IID[w] !== undefined) g.h = IID[w];
+    if (!brute) SLOT.forEach((sl, i) => { if (Math.random() < 0.12) { const id = IID['gold_' + sl]; if (id !== undefined) g.a[i] = id; } });
+    applyGear(e, g, true); };
   const MAT = () => { const r = Math.random(); return r < 0.4 ? 'leather' : r < 0.68 ? 'gold' : r < 0.8 && IID.copper_helmet !== undefined ? 'copper' : r < 0.97 ? 'iron' : 'diamond'; };
   const SLOT = ['helmet', 'chest', 'legs', 'boots'];
   const WEAP = [['iron_sword', 3], ['iron_shovel', 3], ['stone_sword', 2], ['iron_axe', 2], ['wood_sword', 1], ['stone_pickaxe', 1], ['gold_sword', 1]];
   const BONUS = { sword: 3, axe: 4, pickaxe: 1.5, shovel: 1.5, hoe: 0.5 };
   const roll = (e) => {
+    if (e.type === 'javardo' || e.type === 'javardo_brute') return jRoll(e);
     const d = G.difficulty || 0; if (!d) return; const moon = 0.6 + moonBright() * 0.6; // lua cheia: mais equipados
     const g = { a: [0, 0, 0, 0], h: 0 }; const pa = [0, 0.04, 0.08, 0.14][d] * moon;
     if (Math.random() < pa) { const m = MAT(); for (let i = 3; i >= 0; i--) { if (i < 3 && Math.random() < (d === 3 ? 0.1 : 0.25)) break; const id = IID[m + '_' + SLOT[i]]; if (id !== undefined) g.a[i] = id; } }
@@ -6914,7 +6921,7 @@ Player.prototype.update = function (dt, inp) {
     if (g.a.some(Boolean) || g.h) applyGear(e, g);
   };
   const box = (m, parent, w, h, d, col, x, y, z) => mkPart(m, parent, w, h, d, col, x, y, z);
-  function applyGear(e, g) {
+  function applyGear(e, g, keepDmg) {
     const m = e.m; if (!m || !m.root) return; e.gear = g; e.T = Object.assign({}, e.T);
     if (e.gearMeshes) e.gearMeshes.forEach(o => o.parent && o.parent.remove(o)); e.gearMeshes = [];
     const add = o => { e.gearMeshes.push(o); return o; };
@@ -6926,7 +6933,7 @@ Player.prototype.update = function (dt, inp) {
     if (lId) { const c = colOf(lId); add(box(m, m.root, 8.9, 2.6, 4.9, shade(c, 0.85), 0, 12.6, 0)); m.legs.slice(0, 2).forEach(l => add(box(m, l, 4.6, 7.5, 4.6, c, 0, -3.6, 0))); }
     if (bId) { const c = colOf(bId); m.legs.slice(0, 2).forEach(l => add(box(m, l, 4.8, 3.6, 5, shade(c, 0.9), 0, -10.6, -0.2))); }
     if (g.h && m.arms && m.arms[1]) { const it = IT[g.h], hm = makeFlatItemMesh(g.h, 0.75), hg = new THREE.Group(); hm.rotation.set(0, Math.PI / 2, it.tool ? -0.9 : 0); hm.position.set(0, -0.05, -0.3); hg.add(hm); hg.position.set(0, -0.6, 0); hg.rotation.set(HROT[0], HROT[1], HROT[2]); m.arms[1].add(hg); add(hg);
-      const b = (BONUS[it.tool] || 1) + (MATS[it.key.split('_')[0]] ? MATS[it.key.split('_')[0]].dmg : 0); e.T.dmg = e.T.dmg.map(v => v + b); }
+      const b = (BONUS[it.tool] || 1) + (MATS[it.key.split('_')[0]] ? MATS[it.key.split('_')[0]].dmg : 0); if (!keepDmg) e.T.dmg = e.T.dmg.map(v => v + b); }
     // cor/brilho do material segue o resto do corpo (dano em vermelho)
     e.gearMeshes.forEach(o => o.traverse(c => { if (c.material && m.mats && !m.mats.includes(c.material) && c.material.color) m.mats.push(c.material); }));
   }
@@ -6939,7 +6946,7 @@ Player.prototype.update = function (dt, inp) {
   // salvar / carregar o equipamento
   const sx0 = Mob.prototype.saveX, lx0 = Mob.prototype.loadX;
   Mob.prototype.saveX = function () { const b = sx0 ? sx0.call(this) : null; if (!this.gear) return b; return Object.assign({}, b || {}, { gear: this.gear }); };
-  Mob.prototype.loadX = function (d) { if (lx0) lx0.call(this, d); if (GEAR[this.type]) { if (this.gearMeshes) { this.gearMeshes.forEach(o => o.parent && o.parent.remove(o)); this.gearMeshes = []; this.gear = null; this.armorPts = 0; this.T = MOB_TYPES[this.type]; } if (d && d.gear) applyGear(this, d.gear); } };
+  Mob.prototype.loadX = function (d) { if (lx0) lx0.call(this, d); if (GEAR[this.type]) { if (this.gearMeshes) { this.gearMeshes.forEach(o => o.parent && o.parent.remove(o)); this.gearMeshes = []; this.gear = null; this.armorPts = 0; this.T = MOB_TYPES[this.type]; } if (d && d.gear) applyGear(this, d.gear, this.type.startsWith('javardo')); else if (this.type.startsWith('javardo')) jRoll(this); } };
 })();
 // /summon fighter e ovos: cria um Lutador de verdade (antes dava erro)
 MOB_CLASS.fighter = function (x, y, z) { return new Fighter(x, y, z, 1, 'Lutador'); };
@@ -9754,7 +9761,9 @@ body.chopen #touchui,body.chopen #chatlog,body.chopen #itemname,body.chopen #hot
     if (fxOnly) return; // convidado: só o desenho, o som e o clarão (o dono cuida do fogo e do dano)
     const NX = window.NETX; if (NX && NX.isHost()) { NX.toAll({ t: 'bolt', p: [x, y, z] }); for (const peer of NET.peers) { const px = peer.proxy; if (px && !px.dead && px.dim === this.dim && Math.hypot(px.pos.x - x - 0.5, px.pos.z - z - 0.5) < 3 && Math.abs(px.pos.y - y) < 4) px.damage(5, 'lightning'); } }
     // fogo e dano no lugar do raio
-    if (this.difficulty > 0 && Math.random() < 0.7) try { FireSys.ignite(x, y, z); } catch (e) { }
+    try { const boltFire = (X, Y, Z) => { if (FireSys.ignite(X, Y, Z)) { const f = FireSys.fires.get(X + ',' + Y + ',' + Z); if (f) { f.bolt = true; f.life = 10 + Math.random() * 8; } return true; } return false; };
+      const hit = w.getBlock(x, y - 1, z); if (FLAMMABLE[hit] && Math.random() < 0.6) FireSys.burnBlock(x, y - 1, z);
+      boltFire(x, y, z); for (let i = 0; i < 4; i++) { const X = x + (Math.random() * 3 | 0) - 1, Z = z + (Math.random() * 3 | 0) - 1; for (let Y = y + 1; Y >= y - 2; Y--) if (w.getBlock(X, Y, Z) === 0 && w.getBlock(X, Y - 1, Z) !== 0) { boltFire(X, Y, Z); break; } } } catch (e) { }
     for (const e of this.entities) if (e instanceof Mob && !e.dying && Math.hypot(e.pos.x - x - 0.5, e.pos.z - z - 0.5) < 3 && Math.abs(e.pos.y - y) < 4) { e.hurt(5, null, null); e.fireT = 8; }
     if (!p.dead && Math.hypot(p.pos.x - x - 0.5, p.pos.z - z - 0.5) < 3 && Math.abs(p.pos.y - y) < 4) { p.damage(5, 'lightning'); p.fireT = 8; }
   };
@@ -10786,4 +10795,43 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     }
   };
   window.vmEnvFrame = function () { frame++; };
+})();
+
+// mobs pesados não sabem nadar: afundam e andam pelo fundo
+['zombie', 'skeleton', 'dark_skeleton', 'iron_golem', 'javardo', 'javardo_brute'].forEach(k => { if (MOB_TYPES[k]) MOB_TYPES[k].sink = true; });
+
+// ================= LAVA: põe fogo em madeira/folhas por perto e derrete gelo e neve =================
+(() => {
+  const MELT = {}; for (const k of ['ice', 'snow']) if (BID[k] !== undefined) MELT[BID[k]] = 1;
+  const D6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  let scanT = 0, lavaList = [], fresh = new Map();
+  const gb = G.blockChanged; G.blockChanged = function (x, y, z, old, id) { const r = gb.apply(this, arguments); if (LIQT[id] === 2 && fresh.size < 2000) fresh.set(x + ',' + y + ',' + z, [x, y, z]); return r; };
+  function heat(w, x, y, z, k) {
+    for (const [dx, dy, dz] of D6) {
+      const X = x + dx, Y = y + dy, Z = z + dz, n = w.getBlock(X, Y, Z);
+      if (MELT[n] && w.dim !== 'nether' && Math.random() < 0.5 * k) { w.setBlock(X, Y, Z, fluidId(1, 0)); Particles.spawn(X + 0.5, Y + 0.8, Z + 0.5, [0.92, 0.92, 0.95], 6, 1, 0.9, -3, 0.4); Snd.play('fizz', 0.5 * G.vol(new THREE.Vector3(X, Y, Z))); continue; }
+      if (FLAMMABLE[n] && Math.random() < 0.35 * k) { // acende o ar em volta do bloco inflamável
+        const o = D6[Math.random() * 6 | 0], ax = X + o[0], ay = Y + o[1], az = Z + o[2];
+        if (w.getBlock(ax, ay, az) === 0) FireSys.ignite(ax, ay, az); else if (Math.random() < 0.3) FireSys.burnBlock(X, Y, Z);
+      }
+    }
+    // ar logo acima/ao lado da lava encostado em algo inflamável (ex.: folhas por cima)
+    if (Math.random() < 0.4 * k) { const X = x + (Math.random() * 3 | 0) - 1, Y = y + 1 + (Math.random() * 2 | 0), Z = z + (Math.random() * 3 | 0) - 1;
+      if (w.getBlock(X, Y, Z) === 0) { for (const [dx, dy, dz] of D6) if (FLAMMABLE[w.getBlock(X + dx, Y + dy, Z + dz)]) { FireSys.ignite(X, Y, Z); break; } } }
+  }
+  const ft = FireSys.tick; FireSys.tick = function (dt) {
+    const r = ft.apply(this, arguments); const w = G.world, p = G.player; if (!w || !p || G.state !== 'play') return r;
+    if (window.NETX && NETX.isClient && NETX.isClient()) return r;
+    scanT -= dt;
+    if (scanT <= 0) { scanT = 2; lavaList = []; const px = Math.floor(p.pos.x), py = Math.floor(p.pos.y), pz = Math.floor(p.pos.z);
+      for (let x = px - 14; x <= px + 14; x++) for (let z = pz - 14; z <= pz + 14; z++) for (let y = py - 10; y <= py + 10; y++) if (LIQT[w.getBlock(x, y, z)] === 2) {
+        let hot = false; for (const [dx, dy, dz] of D6) { const n = w.getBlock(x + dx, y + dy, z + dz); if (FLAMMABLE[n] || MELT[n] || n === 0) { hot = true; break; } } if (hot) lavaList.push([x, y, z]); }
+    }
+    // lava nova (balde/escorrendo) reage rápido
+    if (fresh.size) { let n = 0; for (const [k, c] of fresh) { fresh.delete(k); if (LIQT[w.getBlock(c[0], c[1], c[2])] === 2) heat(w, c[0], c[1], c[2], 0.6); if (++n > 40) break; } }
+    // lava parada: de vez em quando
+    const tries = Math.min(lavaList.length, 30);
+    for (let i = 0; i < tries; i++) { if (Math.random() > dt * 2) continue; const c = lavaList[Math.random() * lavaList.length | 0]; if (LIQT[w.getBlock(c[0], c[1], c[2])] === 2) heat(w, c[0], c[1], c[2], 0.5); }
+    return r;
+  };
 })();
