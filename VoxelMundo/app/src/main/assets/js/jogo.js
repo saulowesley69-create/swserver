@@ -5221,7 +5221,7 @@ const G = {
     p.update(dt, inp);
     if (!p.dead) this.interact(dt);
     // entidades
-    for (const e of this.entities) if (!e.dead) e.update(dt);
+    if (window.vmEnvFrame) vmEnvFrame(); for (const e of this.entities) if (!e.dead) { e.update(dt); if (!e.dead && window.vmEnvDmg && G.isHost !== false) vmEnvDmg(e, dt); }
     this.entities = this.entities.filter(e => !e.dead);
     // separação entre corpos
     const mobs = this.entities.filter(e => e instanceof Mob && !e.dying && !e.T.noPush && !e.rider); if (!p.dead && p.mode !== 'spectator' && !p.riding) mobs.push(p);
@@ -10746,4 +10746,44 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     if (ev === 'erro') UI.toast(en() ? 'The purchase did not go through. Try again.' : 'A compra não deu certo. Tente de novo.');
   };
   setInterval(upd, 2000); upd();
+})();
+
+// ================= DANO DE AMBIENTE PARA MOBS (queda, lava, afogamento) =================
+(() => {
+  const NO_FALL = { chicken: 1, bat: 1, slime: 1, iron_golem: 1, boat: 1, minecart: 1, chest_cart: 1, crystal: 1, dragon: 1, vex: 1, fish: 1 };
+  const NO_AIR = { skeleton: 1, dark_skeleton: 1, iron_golem: 1, boat: 1, minecart: 1, chest_cart: 1, crystal: 1, dragon: 1, vex: 1, fish: 1, bat: 1 };
+  let frame = 0;
+  const _mu = Mob.prototype.update;
+  Mob.prototype.update = function (dt) { this._baseF = frame; return _mu.apply(this, arguments); };
+  function envHurt(e, d) { const pv = e.provoked, fl = e.flee; e.invuln = 0; const r = e.hurt(d, null, null); e.provoked = pv; e.flee = fl; if (e.hp <= 0 && !e.dying && !e.dead && e.die) { /* já tratado no hurt */ } return r; }
+  window.vmEnvDmg = function (e, dt) {
+    if (!(e instanceof Mob) || e.dead || e.dying || e.puppet || e.riding || !e.T) return;
+    const T = e.T, t = e.type;
+    const lava = inLavaAt(e.pos.x, e.pos.y + 0.3, e.pos.z), water = inWaterAt(e.pos.x, e.pos.y + 0.3, e.pos.z);
+    // --- queda ---
+    if (!NO_FALL[t] && !T.fly && !T.water && !T.swim) {
+      const py = e._py === undefined ? e.pos.y : e._py, dy = py - e.pos.y;
+      if (e.age < 1.5 || water || lava || BL[blockAtPos(e.pos.x, e.pos.y + 0.2, e.pos.z)].climb) e.fallD = 0;
+      else if (!e.onGround) { if (dy > 0 && dy < 3) e.fallD = (e.fallD || 0) + dy; else if (dy < 0) e.fallD = 0; }
+      else { const f = e.fallD || 0; e.fallD = 0; if (f > 3.6) { const dmg = Math.max(1, Math.floor(f - 3)); envHurt(e, dmg); Particles.spawn(e.pos.x, e.pos.y + 0.1, e.pos.z, [0.6, 0.55, 0.5], Math.min(20, 4 + dmg * 2), 2, 0.6, 15, e.w + 0.2); } }
+    }
+    e._py = e.pos.y;
+    if (e.dead || e.dying) return;
+    // --- lava e fogo (para mobs que têm movimento próprio) ---
+    if (e._baseF !== frame && !T.fireImmune) {
+      if (lava) { e.fireT = 8; if ((e.invuln || 0) <= 0) envHurt(e, 4); }
+      if (water) e.fireT = 0;
+      if (e.fireT > 0) { e.fireT -= dt; e.fireDT = (e.fireDT || 0) - dt; if (e.fireDT <= 0) { e.fireDT = 1; envHurt(e, 1); } if (Math.random() < dt * 20) Particles.spawn(e.pos.x, e.pos.y + Math.random() * e.h, e.pos.z, [1, 0.5 + Math.random() * 0.4, 0.1], 1, 1, 0.5, -3, e.w); }
+      if (lava && e.vel) { e.vel.x *= 0.85; e.vel.z *= 0.85; if (e.vel.y < -2) e.vel.y = -2; }
+    }
+    if (e.dead || e.dying) return;
+    // --- afogamento ---
+    if (!NO_AIR[t] && !T.water && !T.fly) {
+      if (e.air === undefined) e.air = 15;
+      const headW = inWaterAt(e.pos.x, e.pos.y + e.h * 0.85, e.pos.z);
+      if (headW) { e.air -= dt; if (e.air <= 0) { e.drT = (e.drT || 0) - dt; if (e.drT <= 0) { e.drT = 1; envHurt(e, 2); Particles.spawn(e.pos.x, e.pos.y + e.h, e.pos.z, [0.75, 0.9, 1], 4, 1.2, 0.7, -3, e.w); } } }
+      else e.air = Math.min(15, e.air + dt * 5);
+    }
+  };
+  window.vmEnvFrame = function () { frame++; };
 })();
