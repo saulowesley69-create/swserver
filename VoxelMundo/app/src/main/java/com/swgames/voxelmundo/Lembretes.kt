@@ -75,15 +75,16 @@ object Lembretes {
         if (ultima == 0L) return // nunca jogou ainda: não incomoda
         if (agora - ultima < 3 * 3600_000L) return // jogou faz pouco
         val diasFora = ((agora - ultima) / 86_400_000L).toInt()
-        if (diasFora >= 30) return // parou de jogar: não fica insistindo
+        if (diasFora >= 60) return // sumiu faz muito tempo: para de insistir
         val manha = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 14
-        if (diasFora >= 7 && (manha || (agora / 86_400_000L) % 3L != 0L)) return // sumiu faz tempo: só 1 a cada 3 dias
+        if (diasFora >= 30 && (manha || (agora / 86_400_000L) % 2L != 0L)) return // 30+ dias: 1 a cada 2 dias
         val l = idioma(c)
         val versao = try { c.packageManager.getPackageInfo(c.packageName, 0).let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() } } catch (_: Exception) { 0L }
         val n = p.getInt("seq", 0); p.edit().putInt("seq", n + 1).apply()
         val presenteHoje = p.getString("gift", "") == hoje()
         val tipo = when {
             versao > p.getLong("seenVer", versao) && !p.getBoolean("updNotified$versao", false) -> { p.edit().putBoolean("updNotified$versao", true).apply(); "upd" }
+            diasFora >= 7 -> listOf("back1", "back2", "back3")[n % 3] // 7+ dias: chama de volta com o Baú de Boas-Vindas
             diasFora >= 3 && !manha -> "miss"
             manha && !presenteHoje -> "gift"
             else -> listOf("tele", "moon", "build", "island", "night")[n % 5]
@@ -149,7 +150,10 @@ object Textos {
             "moon" to ("Noite de lua cheia" to "Nas noites de lua cheia os mobs vêm mais equipados. Topa o desafio?"),
             "build" to ("Hora de construir" to "Uma casa, uma torre ou um castelo? Seu mundo está pronto para a próxima obra."),
             "island" to ("Já achou uma Ilha Flutuante?" to "Elas ficam lá no alto, com cachoeira e baú. Explore e encontre uma!"),
-            "night" to ("A noite está chegando" to "Prepare as tochas e a espada. Será que você sobrevive até o amanhecer?")),
+            "night" to ("A noite está chegando" to "Prepare as tochas e a espada. Será que você sobrevive até o amanhecer?"),
+            "back1" to ("Seu Baú de Boas-Vindas está pronto" to "Faz tempo que você não aparece! Entre no VoxelMundo e pegue um baú com diamantes e maçãs douradas."),
+            "back2" to ("Seu mundo ficou parado esperando você" to "Sua casa, seus baús e seus bichos continuam lá. Volte hoje e ganhe um Baú de Boas-Vindas!"),
+            "back3" to ("Os mobs tomaram conta do seu mundo" to "Zumbis e esqueletos estão rondando sua base. Volte, defenda seu mundo e pegue seu Baú de Boas-Vindas!")),
         "en" to mapOf(
             "gift" to ("Your daily gift is here" to "Open VoxelMundo to claim it. The 7th day in a row has the best one!"),
             "upd" to ("New VoxelMundo update" to "New things arrived in your world. Come see what changed!"),
@@ -158,7 +162,10 @@ object Textos {
             "moon" to ("Full moon night" to "On full moon nights mobs come better equipped. Up for the challenge?"),
             "build" to ("Time to build" to "A house, a tower or a castle? Your world is ready for the next project."),
             "island" to ("Found a Floating Island yet?" to "They float high up, with a waterfall and a chest. Go find one!"),
-            "night" to ("Night is coming" to "Get your torches and sword ready. Can you survive until sunrise?")),
+            "night" to ("Night is coming" to "Get your torches and sword ready. Can you survive until sunrise?"),
+            "back1" to ("Your Welcome Back Chest is ready" to "Long time no see! Open VoxelMundo and claim a chest with diamonds and golden apples."),
+            "back2" to ("Your world has been waiting for you" to "Your house, chests and animals are still there. Come back today and get a Welcome Back Chest!"),
+            "back3" to ("Mobs have taken over your world" to "Zombies and skeletons are lurking around your base. Come back, defend your world and grab your Welcome Back Chest!")),
         "es" to mapOf(
             "gift" to ("Tu regalo del día llegó" to "Entra en VoxelMundo para recogerlo. ¡El 7º día seguido trae el mejor!"),
             "upd" to ("Nueva actualización de VoxelMundo" to "Llegaron novedades a tu mundo. ¡Ven a ver qué cambió!"),
@@ -167,7 +174,10 @@ object Textos {
             "moon" to ("Noche de luna llena" to "En luna llena los mobs vienen mejor equipados. ¿Aceptas el reto?"),
             "build" to ("Hora de construir" to "¿Una casa, una torre o un castillo? Tu mundo está listo para la próxima obra."),
             "island" to ("¿Ya encontraste una Isla Flotante?" to "Flotan en lo alto, con cascada y cofre. ¡Ve a buscar una!"),
-            "night" to ("Se acerca la noche" to "Prepara las antorchas y la espada. ¿Sobrevivirás hasta el amanecer?")),
+            "night" to ("Se acerca la noche" to "Prepara las antorchas y la espada. ¿Sobrevivirás hasta el amanecer?"),
+            "back1" to ("Tu Cofre de Bienvenida está listo" to "¡Hace tiempo que no apareces! Entra en VoxelMundo y recoge un cofre con diamantes y manzanas doradas."),
+            "back2" to ("Tu mundo te está esperando" to "Tu casa, tus cofres y tus animales siguen ahí. ¡Vuelve hoy y gana un Cofre de Bienvenida!"),
+            "back3" to ("Los mobs se apoderaron de tu mundo" to "Zombis y esqueletos rondan tu base. ¡Vuelve, defiende tu mundo y recoge tu Cofre de Bienvenida!")),
         "fr" to mapOf(
             "gift" to ("Ton cadeau du jour est arrivé" to "Ouvre VoxelMundo pour le récupérer. Le 7e jour d'affilée est le meilleur !"),
             "upd" to ("Nouvelle mise à jour de VoxelMundo" to "Des nouveautés sont arrivées dans ton monde. Viens voir !"),
@@ -176,7 +186,10 @@ object Textos {
             "moon" to ("Nuit de pleine lune" to "Les nuits de pleine lune, les monstres sont mieux équipés. Tu relèves le défi ?"),
             "build" to ("C'est l'heure de construire" to "Une maison, une tour ou un château ? Ton monde est prêt pour le prochain projet."),
             "island" to ("As-tu trouvé une Île Flottante ?" to "Elles flottent tout en haut, avec cascade et coffre. Pars en chercher une !"),
-            "night" to ("La nuit approche" to "Prépare tes torches et ton épée. Survivras-tu jusqu'à l'aube ?")),
+            "night" to ("La nuit approche" to "Prépare tes torches et ton épée. Survivras-tu jusqu'à l'aube ?"),
+            "back1" to ("Ton Coffre de Retour est prêt" to "Ça fait longtemps ! Ouvre VoxelMundo et récupère un coffre avec des diamants et des pommes dorées."),
+            "back2" to ("Ton monde t'attend" to "Ta maison, tes coffres et tes animaux sont toujours là. Reviens aujourd'hui et gagne un Coffre de Retour !"),
+            "back3" to ("Les monstres ont envahi ton monde" to "Zombies et squelettes rôdent autour de ta base. Reviens, défends ton monde et prends ton Coffre de Retour !")),
         "de" to mapOf(
             "gift" to ("Dein Tagesgeschenk ist da" to "Öffne VoxelMundo und hol es dir. Am 7. Tag in Folge gibt es das beste!"),
             "upd" to ("Neues VoxelMundo-Update" to "Neues ist in deiner Welt angekommen. Schau es dir an!"),
@@ -185,7 +198,10 @@ object Textos {
             "moon" to ("Vollmondnacht" to "Bei Vollmond sind die Monster besser ausgerüstet. Nimmst du die Herausforderung an?"),
             "build" to ("Zeit zum Bauen" to "Ein Haus, ein Turm oder eine Burg? Deine Welt ist bereit für das nächste Projekt."),
             "island" to ("Schon eine Schwebende Insel gefunden?" to "Sie schweben hoch oben, mit Wasserfall und Truhe. Such dir eine!"),
-            "night" to ("Die Nacht kommt" to "Mach Fackeln und Schwert bereit. Überlebst du bis zum Morgen?")),
+            "night" to ("Die Nacht kommt" to "Mach Fackeln und Schwert bereit. Überlebst du bis zum Morgen?"),
+            "back1" to ("Deine Willkommenstruhe ist bereit" to "Lange nicht gesehen! Öffne VoxelMundo und hol dir eine Truhe mit Diamanten und goldenen Äpfeln."),
+            "back2" to ("Deine Welt wartet auf dich" to "Dein Haus, deine Truhen und deine Tiere sind noch da. Komm heute zurück und hol dir eine Willkommenstruhe!"),
+            "back3" to ("Monster haben deine Welt übernommen" to "Zombies und Skelette schleichen um deine Basis. Komm zurück, verteidige deine Welt und hol deine Willkommenstruhe!")),
         "it" to mapOf(
             "gift" to ("Il tuo regalo del giorno è arrivato" to "Apri VoxelMundo per riscattarlo. Il 7° giorno di fila c'è il migliore!"),
             "upd" to ("Nuovo aggiornamento di VoxelMundo" to "Sono arrivate novità nel tuo mondo. Vieni a vedere!"),
@@ -194,7 +210,10 @@ object Textos {
             "moon" to ("Notte di luna piena" to "Con la luna piena i mostri sono più equipaggiati. Accetti la sfida?"),
             "build" to ("È ora di costruire" to "Una casa, una torre o un castello? Il tuo mondo è pronto per il prossimo progetto."),
             "island" to ("Hai già trovato un'Isola Fluttuante?" to "Fluttuano in alto, con cascata e baule. Vai a cercarne una!"),
-            "night" to ("Sta arrivando la notte" to "Prepara torce e spada. Riuscirai a sopravvivere fino all'alba?"))
+            "night" to ("Sta arrivando la notte" to "Prepara torce e spada. Riuscirai a sopravvivere fino all'alba?"),
+            "back1" to ("Il tuo Baule di Bentornato è pronto" to "È passato un po'! Apri VoxelMundo e prendi un baule con diamanti e mele d'oro."),
+            "back2" to ("Il tuo mondo ti sta aspettando" to "Casa, bauli e animali sono ancora lì. Torna oggi e ricevi un Baule di Bentornato!"),
+            "back3" to ("I mostri hanno invaso il tuo mondo" to "Zombie e scheletri si aggirano intorno alla tua base. Torna, difendi il tuo mondo e prendi il tuo Baule di Bentornato!"))
     )
     fun de(l: String, tipo: String): Pair<String, String> = (T[l] ?: T["en"]!!)[tipo] ?: T["en"]!![tipo]!!
 }

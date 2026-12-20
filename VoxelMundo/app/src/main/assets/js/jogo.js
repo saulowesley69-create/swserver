@@ -5724,7 +5724,7 @@ G.baseSpawnTick = G.spawnTick; // versão original (usada pelo multijogador para
 // ================= IDIOMAS (Português / English) =================
 const I18N = (function () {
   const D = {
-    'Leve': 'Light', 'Alto': 'High', 'Notificações': 'Notifications', 'Quer um aviso quando o próximo presente estiver pronto?': 'Want a heads-up when your next gift is ready?', 'A gente manda no máximo 2 lembretes por dia (manhã e tarde). Dá para desligar nas Opções > Música e sons.': 'We send at most 2 reminders a day (morning and afternoon). You can turn them off in Options > Music & Sounds.', 'Sim, me avise': 'Yes, remind me', 'Agora não': 'Not now', 'Lembretes ligados!': 'Reminders on!', 'Sem permissão: ative as notificações do VoxelMundo nas configurações do celular.': 'No permission: turn on VoxelMundo notifications in your phone settings.', 'Lembretes desligados.': 'Reminders off.', 'Observatório Estelar': 'Star Observatory', 'Árvore Ancestral': 'Ancient Tree', 'Ilha Flutuante': 'Floating Island', 'Farol Abandonado': 'Old Lighthouse', 'Dificuldade dos mundos novos': 'Difficulty for new worlds',
+    'Leve': 'Light', 'Alto': 'High', 'Baú de Boas-Vindas!': 'Welcome Back Chest!', 'Que bom te ver de novo! Seu mundo guardou um presente para você.': 'Great to see you again! Your world saved a gift for you.', 'Abrir o baú': 'Open the chest', 'Você ganhou: ': 'You got: ', 'Notificações': 'Notifications', 'Quer um aviso quando o próximo presente estiver pronto?': 'Want a heads-up when your next gift is ready?', 'A gente manda no máximo 2 lembretes por dia (manhã e tarde). Dá para desligar nas Opções > Música e sons.': 'We send at most 2 reminders a day (morning and afternoon). You can turn them off in Options > Music & Sounds.', 'Sim, me avise': 'Yes, remind me', 'Agora não': 'Not now', 'Lembretes ligados!': 'Reminders on!', 'Sem permissão: ative as notificações do VoxelMundo nas configurações do celular.': 'No permission: turn on VoxelMundo notifications in your phone settings.', 'Lembretes desligados.': 'Reminders off.', 'Observatório Estelar': 'Star Observatory', 'Árvore Ancestral': 'Ancient Tree', 'Ilha Flutuante': 'Floating Island', 'Farol Abandonado': 'Old Lighthouse', 'Dificuldade dos mundos novos': 'Difficulty for new worlds',
     // telas e menus
     'Um Jogador': 'Singleplayer', 'Opções...': 'Options...', 'Opções': 'Options', 'Controles': 'Controls', 'Sobre o Jogo': 'About the Game', 'Sobre o VoxelMundo': 'About VoxelMundo',
     'EXPLORE · CONSTRUA · SOBREVIVA': 'EXPLORE · BUILD · SURVIVE', 'Jogo original de blocos': 'Original block game', 'Selecionar Mundo': 'Select World',
@@ -10861,7 +10861,7 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
   const st = document.createElement('style');
   st.textContent = `#ntbox{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:61}
 #ntbox .card{background:#1d1d1d;border:4px solid #000;box-shadow:inset 0 0 0 3px #555;padding:18px 22px;width:min(520px,92vw);text-align:center;color:#fff;font-size:21px}
-#ntbox h3{margin:0 0 8px;font-size:27px;color:#ffe066;text-shadow:3px 3px #000}#ntbox .sub{color:#ccc;margin-bottom:12px}#ntbox .btn{width:100%;margin:6px 0}#ntbox .btn.gold{background:#2e5b2e;color:#cfc}`;
+#ntbox h3{margin:0 0 8px;font-size:27px;color:#ffe066;text-shadow:3px 3px #000}#ntbox .sub{color:#ccc;margin-bottom:12px;white-space:pre-line}#ntbox .btn{width:100%;margin:6px 0}#ntbox .btn.gold{background:#2e5b2e;color:#cfc}`;
   document.head.appendChild(st);
   const box = document.createElement('div'); box.id = 'ntbox'; box.innerHTML = '<div class="card"><h3></h3><div class="sub"></div><div class="bts"></div></div>'; document.body.appendChild(box);
   function ask() {
@@ -10883,5 +10883,43 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     const d = S.daily || {}, today = (() => { const x = new Date(); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); })();
     const rw = document.getElementById('rwbox'); if (rw && rw.style.display === 'flex') { wait = 0; return; }
     if (G.state === 'play' && d.last === today) { if (++wait >= 3) ask(); } else wait = 0;
+  }, 1000);
+})();
+
+// ================= BAÚ DE BOAS-VINDAS: quem volta depois de 7 dias ou mais ganha um presente =================
+(() => {
+  const T = k => { try { return I18N.tr(k); } catch (e) { return k; } };
+  const DAY = 864e5, now = Date.now();
+  if (S.lastSeen && now - S.lastSeen >= 7 * DAY) { S.comeback = true; }
+  S.lastSeen = now; try { saveSettings(); } catch (e) { }
+  setInterval(() => { if (G.state === 'play') { S.lastSeen = Date.now(); try { saveSettings(); } catch (e) { } } }, 60000);
+  const LOOT = [['diamond', 3], ['golden_apple', 2], ['iron_ingot', 16], ['emerald', 6], ['cooked_porkchop', 12], ['torch', 32]];
+  const nameOf = k => { const it = IT[IID[k]]; return it ? T(it.name) : k; };
+  let wait = 0;
+  function show() {
+    S.comeback = false; saveSettings();
+    let box = document.getElementById('ntbox');
+    if (!box) { const st = document.createElement('style'); st.textContent = `#ntbox{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:61}
+#ntbox .card{background:#1d1d1d;border:4px solid #000;box-shadow:inset 0 0 0 3px #555;padding:18px 22px;width:min(520px,92vw);text-align:center;color:#fff;font-size:21px}
+#ntbox h3{margin:0 0 8px;font-size:27px;color:#ffe066;text-shadow:3px 3px #000}#ntbox .sub{color:#ccc;margin-bottom:12px;white-space:pre-line}#ntbox .btn{width:100%;margin:6px 0}#ntbox .btn.gold{background:#2e5b2e;color:#cfc}`; document.head.appendChild(st);
+      box = document.createElement('div'); box.id = 'ntbox'; box.innerHTML = '<div class="card"><h3></h3><div class="sub"></div><div class="bts"></div></div>'; document.body.appendChild(box); }
+    box.querySelector('h3').textContent = T('Baú de Boas-Vindas!');
+    box.querySelector('.sub').textContent = T('Que bom te ver de novo! Seu mundo guardou um presente para você.') + '\n' + LOOT.filter(([k]) => IID[k] !== undefined).map(([k, c]) => c + '× ' + nameOf(k)).join(', ');
+    const b = box.querySelector('.bts'); b.innerHTML = '';
+    const e = document.createElement('button'); e.className = 'btn gold'; e.textContent = T('Abrir o baú');
+    e.addEventListener('click', () => { Snd.play('chest_open'); box.style.display = 'none'; give(); if (G.state === 'paused') G.resume(); });
+    b.appendChild(e);
+    if (G.state === 'play') G.pause(); if (G.releasePointer) G.releasePointer(); box.style.display = 'flex'; Snd.play('levelup');
+  }
+  function give() {
+    const p = G.player; if (!p) return;
+    for (const [k, c] of LOOT) { const id = IID[k]; if (id === undefined) continue; const left = p.give({ id, c }); if (left > 0) dropItem(p.pos.x, p.pos.y + 1, p.pos.z, id, left); }
+    UI.dirtyHotbar = true; UI.toast(T('Você ganhou: ') + LOOT.filter(([k]) => IID[k] !== undefined).map(([k, c]) => c + '× ' + nameOf(k)).join(', '));
+  }
+  setInterval(() => {
+    if (!S.comeback) return;
+    const busy = ['rwbox', 'ntbox'].some(id => { const e = document.getElementById(id); return e && e.style.display === 'flex'; });
+    const ok = G.state === 'play' && G.player && G.player.mode === 'survival' && !(window.NET && NET.role === 'client') && G.world && !['arena', 'kitpvp'].includes(G.world.wtype);
+    if (!ok || busy) { wait = 0; return; } if (++wait >= 4) show();
   }, 1000);
 })();
