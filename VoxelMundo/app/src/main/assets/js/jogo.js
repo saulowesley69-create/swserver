@@ -10983,7 +10983,7 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
   FLAMMABLE[149] = FLAMMABLE[181] = FLAMMABLE[147] = 1;
   // ícones dos blocos novos (o buildIcons já tinha rodado antes deste módulo)
   const mkIcons = () => { for (const id of [147, 148, 149, 181]) { const it = IT[id], b = BL[id]; if (!it || !b || it.canvas) continue; let c = null;
-    try { if (b.boxes && G.matSolid) c = render3DIcon(heldBlockGeo(id, 1), G.matSolid, 1.5); } catch (e) { c = null; }
+    try { if (b.boxes) { c = pixCanvas(64); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; const t = b.tex.top; g.drawImage(atlasCanvas, (t % 16) * 16, Math.floor(t / 16) * 16, 16, 16, 0, 0, 64, 64); } } catch (e) { c = null; }
     try { if (!c) c = isoBlockIcon(b.tex.top, b.tex.front !== b.tex.side ? b.tex.front : b.tex.side, b.tex.side, b.cross || b.torch || b.flat); } catch (e) { c = null; }
     if (!c) c = pixCanvas(16); it.canvas = c; ICONS[id] = c.toDataURL(); } };
   mkIcons(); const ow7 = UI.openWindow; UI.openWindow = function () { mkIcons(); return ow7.apply(this, arguments); };
