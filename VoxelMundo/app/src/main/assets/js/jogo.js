@@ -10981,6 +10981,12 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
   add(149, 'lavender', 'Lavanda', fl2);
   add(181, 'fern', 'Samambaia', { solid: false, opaque: false, cross: true, hard: 0, snd: 'grass', replace: true, drop: 0, tint: true });
   FLAMMABLE[149] = FLAMMABLE[181] = FLAMMABLE[147] = 1;
+  // ícones dos blocos novos (o buildIcons já tinha rodado antes deste módulo)
+  const mkIcons = () => { for (const id of [147, 148, 149, 181]) { const it = IT[id], b = BL[id]; if (!it || !b || it.canvas) continue; let c = null;
+    try { if (b.boxes && G.matSolid) c = render3DIcon(heldBlockGeo(id, 1), G.matSolid, 1.5); } catch (e) { c = null; }
+    try { if (!c) c = isoBlockIcon(b.tex.top, b.tex.front !== b.tex.side ? b.tex.front : b.tex.side, b.tex.side, b.cross || b.torch || b.flat); } catch (e) { c = null; }
+    if (!c) c = pixCanvas(16); it.canvas = c; ICONS[id] = c.toDataURL(); } };
+  mkIcons(); const ow7 = UI.openWindow; UI.openWindow = function () { mkIcons(); return ow7.apply(this, arguments); };
   shaped(['B', 'B'], { B: 'bamboo' }, 'stick', 2);
   // nomes e cores dos biomas (23..29)
   BIOME_NAMES.push('Campos de Lavanda', 'Floresta de Outono', 'Terras Vulcânicas', 'Floresta Fúngica', 'Charneca', 'Floresta de Sequoias', 'Bambuzal');
