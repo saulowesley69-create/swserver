@@ -10981,9 +10981,18 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
   add(149, 'lavender', 'Lavanda', fl2);
   add(181, 'fern', 'Samambaia', { solid: false, opaque: false, cross: true, hard: 0, snd: 'grass', replace: true, drop: 0, tint: true });
   FLAMMABLE[149] = FLAMMABLE[181] = FLAMMABLE[147] = 1;
+  // o PNG de texturas (blocos.png) apaga tiles criados por código: guarda os 4 e repinta depois que ele carrega
+  { const tiles = ['bamboo', 'volcanic_ash', 'lavender', 'fern'].map(k => T[k]).filter(i => i !== undefined).map(i => [i, actx.getImageData((i % 16) * 16, Math.floor(i / 16) * 16, 16, 16)]);
+    const back = () => { for (const [i, d] of tiles) { actx.clearRect((i % 16) * 16, Math.floor(i / 16) * 16, 16, 16); actx.putImageData(d, (i % 16) * 16, Math.floor(i / 16) * 16); } if (G.atlasTex) G.atlasTex.needsUpdate = true; };
+    let tries = 0; const iv = setInterval(() => { if (window._atlasFromFile) { back(); clearInterval(iv); setTimeout(back, 1500); } else if (++tries > 240) clearInterval(iv); }, 250); }
   // ícones dos blocos novos (o buildIcons já tinha rodado antes deste módulo)
   const mkIcons = () => { for (const id of [147, 148, 149, 181]) { const it = IT[id], b = BL[id]; if (!it || !b || it.canvas) continue; let c = null;
-    try { if (b.boxes) { c = pixCanvas(64); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; const t = b.tex.top; g.drawImage(atlasCanvas, (t % 16) * 16, Math.floor(t / 16) * 16, 16, 16, 0, 0, 64, 64); } } catch (e) { c = null; }
+    try { if (b.boxes) { c = pixCanvas(16); const g = c.getContext('2d'); const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+      const L = '#9cd05a', M = '#68a034', D = '#3f6e24', N = '#2f5a1c', O = '#1e3a12';
+      const stalk = (x0, y0, y1, nodes) => { for (let y = y0; y <= y1; y++) { px(x0 - 1, y, O); px(x0, y, L); px(x0 + 1, y, M); px(x0 + 2, y, D); px(x0 + 3, y, O); } for (const ny of nodes) { for (let x = x0 - 1; x <= x0 + 3; x++) px(x, ny, x === x0 - 1 || x === x0 + 3 ? O : N); } for (let x = x0; x <= x0 + 2; x++) px(x, y0 - 1, O); };
+      stalk(4, 2, 15, [5, 10]); stalk(9, 5, 15, [8, 13]);
+      for (const [x, y] of [[8, 2], [9, 1], [10, 1], [11, 2], [8, 3]]) px(x, y, M); px(9, 2, L); px(10, 2, L); for (const [x, y] of [[13, 5], [14, 4], [14, 5], [13, 6]]) px(x, y, M); px(13, 5, L);
+    } } catch (e) { c = null; }
     try { if (!c) c = isoBlockIcon(b.tex.top, b.tex.front !== b.tex.side ? b.tex.front : b.tex.side, b.tex.side, b.cross || b.torch || b.flat); } catch (e) { c = null; }
     if (!c) c = pixCanvas(16); it.canvas = c; ICONS[id] = c.toDataURL(); } };
   mkIcons(); const ow7 = UI.openWindow; UI.openWindow = function () { mkIcons(); return ow7.apply(this, arguments); };
