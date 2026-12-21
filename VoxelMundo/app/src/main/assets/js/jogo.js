@@ -2047,7 +2047,6 @@ class World {
     const p = this.nM.n2(x * 0.0042 + 1234, z * 0.0042 - 777), q = this.nC.n2(x * 0.0034 - 2100, z * 0.0034 + 640);
     if (t > 0.3 && w < 0.05 && p < -0.42) return 25;                       // Terras Vulcânicas
     if (t > 0.08 && t < 0.4 && w > 0.1 && q < -0.3) return 29;             // Bambuzal
-    if (t > -0.2 && t < 0.35 && q < -0.62) return 26;                      // Floresta Fúngica (rara)
     if (t > -0.02 && t < 0.3 && w < 0.08 && p > 0.34) return 23;           // Campos de Lavanda
     if (t > -0.16 && t < 0.1 && w > -0.02 && w < 0.34 && q > 0.3) return 24; // Floresta de Outono
     if (t > -0.22 && t < 0.0 && w > 0.06 && p > 0.3) return 28;            // Floresta de Sequoias
