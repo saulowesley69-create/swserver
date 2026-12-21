@@ -89,6 +89,11 @@ h2{font-family:'VT323';font-size:32px;margin:0 0 6px;text-shadow:2px 2px #333;fo
 .slot.more{font-size:24px;color:#fff;display:none}
 body.touch .slot.more{display:flex}
 #itemname{position:absolute;bottom:calc(var(--s) * 2.6 + 18px);left:0;right:0;text-align:center;font-size:24px;text-shadow:2px 2px #333;transition:opacity .5s;opacity:0}
+#tempfx{position:absolute;inset:0;pointer-events:none;transition:box-shadow .8s}
+#temphud{position:absolute;right:6px;top:30px;font-size:20px;line-height:1.1;text-shadow:2px 2px #000;pointer-events:none;text-align:right}
+body.touch #temphud{right:auto;left:6px;top:30px;text-align:left}
+#cAdv{display:block;text-align:center}#cAdv.hidden{display:none}.advh{margin:6px 0;font-size:24px}
+#cSeasonRow b{color:#ffd24d}#cSeasonLen{width:100%}#cSeasonDesc{font-size:17px;color:#ddd;margin:4px 0 8px}
 #toast{position:absolute;top:18%;left:0;right:0;text-align:center;font-size:26px;text-shadow:2px 2px #333;transition:opacity .5s;opacity:0}
 #chatlog{position:absolute;left:6px;bottom:calc(var(--s) * 3 + 30px);max-width:min(560px,70vw);font-size:21px}
 body.touch #chatlog{left:calc(8px + env(safe-area-inset-left));bottom:auto;top:6px;font-size:17px;max-width:calc(50vw - 130px - env(safe-area-inset-left))}
@@ -222,8 +227,8 @@ h2{text-shadow:3px 3px 0 #2a2a2a;font-size:36px}
     <div id="xhair"></div>
     <div id="bossbar"><div class="bname"></div><div class="bbar"><div></div></div></div>
     <div id="atkind"><div></div></div>
-    <div id="hurt"></div><div id="waterov"></div><div id="suffov"></div><div id="portalov"></div><div id="sleepov"></div><div id="fireov"></div>
-    <div id="chatlog"></div><div id="itemname"></div><div id="toast"></div><div id="debug"></div><div id="fps"></div>
+    <div id="hurt"></div><div id="tempfx"></div><div id="waterov"></div><div id="suffov"></div><div id="portalov"></div><div id="sleepov"></div><div id="fireov"></div>
+    <div id="chatlog"></div><div id="itemname"></div><div id="toast"></div><div id="debug"></div><div id="fps"></div><div id="temphud"></div>
     <div id="bottom">
       <div id="bars"><div id="barL"><div id="hearts" class="iconrow"></div><div id="armorbar" class="iconrow"></div></div><div id="barR"><div id="food" class="iconrow"></div><div id="air" class="iconrow"></div></div></div>
       <div id="xp"><div id="xpfill"></div><span id="xplvl"></span></div>
@@ -286,6 +291,13 @@ h2{text-shadow:3px 3px 0 #2a2a2a;font-size:36px}
       <div id="modeDesc">Procure recursos, crie ferramentas, ganhe níveis, vida e fome.</div>
       <div class="brow"><button class="btn" id="cDiff" data-label="Dificuldade"></button><button class="btn" id="cCheat" data-label="Comandos"></button></div>
       <button class="btn" id="cKeep" data-label="Manter inventário ao morrer"></button>
+      <button class="btn" id="cAdvBtn">Configurações avançadas</button>
+      <div id="cAdv" class="hidden">
+        <h3 class="advh">Estações do ano</h3>
+        <button class="btn" id="cSeasonOn" data-label="Estações do ano"></button>
+        <label class="field" id="cSeasonRow"><span>Duração de cada estação: <b id="cSeasonVal">10</b> dias</span><input id="cSeasonLen" type="range" min="7" max="32" step="1" value="10"></label>
+        <div id="cSeasonDesc">Primavera, verão, outono e inverno mudam a cor das folhas, o clima, a temperatura e as plantações. Um ano completo dura 4 estações.</div>
+      </div>
       <div class="brow"><button class="btn" id="cGo">Criar Mundo</button><button class="btn" id="cBack">Cancelar</button></div>
     </div>
     <div class="screen dirt hidden" id="s-options"><h2>Opções</h2><div id="optlist"></div><button class="btn" id="optDone">Concluído</button></div>
