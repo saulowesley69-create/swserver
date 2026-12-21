@@ -1972,11 +1972,12 @@ const BIOME_TINT = [[1, 1, 1], [0.9, 1, 0.88], [1.1, 0.98, 0.7], [0.8, 0.92, 0.9
 // ---------- ESTAÇÕES DO ANO E TEMPERATURA ----------
 const SEAS_NAMES = ['Primavera', 'Verão', 'Outono', 'Inverno'];
 const SEAS_ANCH = [[0.9, 1.15, 0.85], [1.05, 1.05, 0.8], [1.55, 0.95, 0.5], [1.35, 0.9, 1.6]]; // cor de folhas/grama no meio de cada estação
-const SEAS = { vs: 0.5, len: 0, key: -1, t: [1, 1, 1], cache: [], y: 0, idx: 0, f: 0, day: 1 };
+const SEAS = { tl: [1, 1, 1], vs: 0.5, len: 0, key: -1, t: [1, 1, 1], cache: [], y: 0, idx: 0, f: 0, day: 1 };
 const SEAS_WARM = { fur: [3, 6, 4, 2], leather: [1, 2, 1, 1], leaf: [-3, -6, -4, -2] }; // graus que cada peça soma (pelo esquenta, folha refresca)
 const BIOME_HEAT = { 2: 3, 10: 3, 25: 16, 3: -3, 17: -8, 20: -5, 18: -3, 19: 3, 8: 3, 7: 3, 13: -2, 6: -2, 21: -2 };
 const SEAS_VAR = [[1, 1, 1], [0.72, 1.25, 0.9], [1.12, 0.78, 0.8], [0.9, 1.1, 1.3]]; // variação de tom de bloco em bloco (outono fica mesclado)
-const BT = (i, h) => { const t = BIOME_TINT[i]; if (!t || !SEAS.len) return t; const v = h & 3, k = i * 4 + v; return SEAS.cache[k] || (SEAS.cache[k] = (() => { const V = SEAS_VAR[v], a = SEAS.vs, m = SEAS.t; return [t[0] * m[0] * (1 + (V[0] - 1) * a), t[1] * m[1] * (1 + (V[1] - 1) * a), t[2] * m[2] * (1 + (V[2] - 1) * a)]; })()); };
+const SEAS_ANCH_L = [[0.95, 1.15, 0.85], [1.0, 1.0, 0.8], [2.5, 1.05, 0.3], [1.45, 0.72, 0.5]]; // folhas de árvore: verde vivo -> laranja no outono -> secas no inverno
+const BT = (i, h, b) => { const t = (b && b.seasonal && !b.tint) ? [1, 1, 1] : BIOME_TINT[i]; if (!t || !SEAS.len) return t; const lf = b ? (b.leafy === undefined ? (b.leafy = /leaves$/.test(b.key)) : b.leafy) : false, v = h & 3, k = (i * 4 + v) * 2 + (lf ? 1 : 0); return SEAS.cache[k] || (SEAS.cache[k] = (() => { const V = SEAS_VAR[v], a = SEAS.vs, m = lf ? SEAS.tl : SEAS.t; return [t[0] * m[0] * (1 + (V[0] - 1) * a), t[1] * m[1] * (1 + (V[1] - 1) * a), t[2] * m[2] * (1 + (V[2] - 1) * a)]; })()); };
 const Climate = {
   feel: 18, amb: 18, heat: 0, stage: 0, dmgT: 0, scanT: 0, hudT: 0, lastHud: '',
   info() { // onde estamos no ano (começa no meio da primavera)
@@ -1984,12 +1985,12 @@ const Climate = {
     const d = (G.day || 0) + (G.time || 0) / 24000 + len * 0.5, yr = d / (len * 4), y = yr - Math.floor(yr), s4 = y * 4, idx = Math.floor(s4) % 4;
     return { y, idx, f: s4 - Math.floor(s4), day: Math.floor((s4 - Math.floor(s4)) * len) + 1, len };
   },
-  setLen(n) { n = n | 0; SEAS.len = n >= 7 && n <= 32 ? n : 0; SEAS.key = -1; SEAS.cache = []; SEAS.t = [1, 1, 1]; if (!SEAS.len) { this.apply(true); } },
+  setLen(n) { const bl = BL.find(x => x && x.key === 'birch_leaves'); if (bl) bl.seasonal = true; n = n | 0; SEAS.len = n >= 7 && n <= 32 ? n : 0; SEAS.key = -1; SEAS.cache = []; SEAS.t = [1, 1, 1]; if (!SEAS.len) { this.apply(true); } },
   seasonTick(force) { // atualiza a cor das folhas/grama aos poucos (32 passos por ano)
     const I = this.info(); if (!I) return; SEAS.y = I.y; SEAS.idx = I.idx; SEAS.f = I.f; SEAS.day = I.day;
     const k = Math.round(I.y * 32) % 32; if (k === SEAS.key && !force) return; SEAS.key = k;
     const a = ((I.y * 4 - 0.5) % 4 + 4) % 4, i = Math.floor(a), f = a - i, sm = f * f * (3 - 2 * f), A = SEAS_ANCH[i], B = SEAS_ANCH[(i + 1) % 4];
-    SEAS.vs = [0.35, 0.3, 0.75, 0.3][i] + ([0.35, 0.3, 0.75, 0.3][(i + 1) % 4] - [0.35, 0.3, 0.75, 0.3][i]) * sm; SEAS.t = [A[0] + (B[0] - A[0]) * sm, A[1] + (B[1] - A[1]) * sm, A[2] + (B[2] - A[2]) * sm]; SEAS.cache = []; this.apply(false);
+    SEAS.vs = [0.35, 0.3, 0.75, 0.3][i] + ([0.35, 0.3, 0.75, 0.3][(i + 1) % 4] - [0.35, 0.3, 0.75, 0.3][i]) * sm; { const LA = SEAS_ANCH_L[i], LB = SEAS_ANCH_L[(i + 1) % 4]; SEAS.tl = [LA[0] + (LB[0] - LA[0]) * sm, LA[1] + (LB[1] - LA[1]) * sm, LA[2] + (LB[2] - LA[2]) * sm]; } SEAS.t = [A[0] + (B[0] - A[0]) * sm, A[1] + (B[1] - A[1]) * sm, A[2] + (B[2] - A[2]) * sm]; SEAS.cache = []; this.apply(false);
   },
   apply() { const w = G.world; if (w) for (const c of w.chunks.values()) c.dirty = true; },
   cropMul(x, y, z) { // plantação cresce conforme estação e temperatura do lugar
@@ -2018,7 +2019,13 @@ const Climate = {
     for (let dx = -4; dx <= 4; dx++) for (let dy = -2; dy <= 3; dy++) for (let dz = -4; dz <= 4; dz++) { const id = w.getBlock(bx + dx, by + dy, bz + dz); if (!id) continue; const L = BL[id] && BL[id].light; if (L >= 13) { h += (L >= 15 ? 7 : 4) / (1 + Math.hypot(dx, dy, dz) * 0.8); } }
     return Math.min(h, 28);
   },
+  leafFall(p, dt) { // outono: folhas soltam das árvores, caem devagar e ficam no chão
+    if (!SEAS.len || (SEAS.idx !== 2 && !(SEAS.idx === 3 && SEAS.f < 0.35))) return; const w = G.world; this.lfT = (this.lfT || 0) - dt; if (this.lfT > 0) return; this.lfT = 0.07; const aut = SEAS.idx === 2 ? Math.min(1, 0.45 + SEAS.f) : 1 - SEAS.f / 0.35;
+    for (let n = 0; n < 14; n++) { const x = p.pos.x + (Math.random() - 0.5) * 30, z = p.pos.z + (Math.random() - 0.5) * 30, y = p.pos.y - 12 + Math.random() * 24; const fx = Math.floor(x), fy = Math.floor(y), fz = Math.floor(z), id = w.getBlock(fx, fy, fz); if (!id || !BL[id] || !(BL[id].tint || BL[id].seasonal) || !/leaves$/.test(BL[id].key) || w.getBlock(fx, fy - 1, fz)) continue; if (Math.random() > aut) continue;
+      const c = [[0.95, 0.5, 0.1], [0.85, 0.3, 0.08], [0.9, 0.72, 0.15], [0.62, 0.34, 0.1]][Math.random() * 4 | 0]; Particles.spawn(fx + 0.5, fy - 0.1, fz + 0.5, c, 1, 0.9, 14, 0.9, 0.35); }
+  },
   tick(p, dt) {
+    this.leafFall(p, dt);
     if (!G.world || G.world.dim !== 'overworld' || p.dead) { this.stage = 0; this.setFx(0, 0); return; }
     this.seasonTick(false);
     this.scanT -= dt; if (this.scanT <= 0) { this.scanT = 1.2; this.heat = this.nearHeat(p); }
@@ -2506,7 +2513,7 @@ function meshChunk(world, ch) {
     if (b.cross) {
       const sky = skyL(x, y, z), bl = lights.length ? blkL(x, y, z) : 0; const t = b.tex.side;
       const quads = [[[0.15, 0, 0.15], [0.15, 1, 0.15], [0.85, 1, 0.85], [0.85, 0, 0.85]], [[0.15, 0, 0.85], [0.15, 1, 0.85], [0.85, 1, 0.15], [0.85, 0, 0.15]]];
-      for (const q of quads) for (const rev of [false, true]) { const qq = rev ? [q[3], q[2], q[1], q[0]] : q; const uu = rev ? [FUV[3], FUV[2], FUV[1], FUV[0]] : FUV; for (let k = 0; k < 4; k++) { verts[k] = [x + qq[k][0], y + qq[k][1], z + qq[k][2]]; uvs[k] = tileUV(t, uu[k][0], uu[k][1]); cols[k] = 0.9; } pushQuad(S_, verts, uvs, cols, sky, bl, false, b.tint && ch.bio ? BT(ch.bio[z * 16 + x], (ch.cx * 16 + x) * 7 + (ch.cz * 16 + z) * 13 + ((ch.cx * 16 + x) ^ (ch.cz * 16 + z))) : null); }
+      for (const q of quads) for (const rev of [false, true]) { const qq = rev ? [q[3], q[2], q[1], q[0]] : q; const uu = rev ? [FUV[3], FUV[2], FUV[1], FUV[0]] : FUV; for (let k = 0; k < 4; k++) { verts[k] = [x + qq[k][0], y + qq[k][1], z + qq[k][2]]; uvs[k] = tileUV(t, uu[k][0], uu[k][1]); cols[k] = 0.9; } pushQuad(S_, verts, uvs, cols, sky, bl, false, (b.tint || (b.seasonal && SEAS.len)) && ch.bio ? BT(ch.bio[z * 16 + x], (ch.cx * 16 + x) * 7 + (ch.cz * 16 + z) * 13 + ((ch.cx * 16 + x) ^ (ch.cz * 16 + z)), b) : null); }
       continue;
     }
     if (b.torch) {
@@ -2548,7 +2555,7 @@ function meshChunk(world, ch) {
       const sup = n => SOLID[n] && !LIQT[n] && !BL[n].cross && !BL[n].shape;
       if (side < 0) { const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]]; for (let yy = y; yy < Math.min(WH, y + 10) && side < 0; yy++) { if (yy > y && get(x, yy, z) !== id) break; for (let q = 0; q < 4; q++) if (sup(get(x + N4[q][0], yy, z + N4[q][1]))) { side = q; break; } } if (side < 0) side = 0; }
       const e = 0.94, q = side === 0 ? [[e, 0, 1], [e, 1, 1], [e, 1, 0], [e, 0, 0]] : side === 1 ? [[1 - e, 0, 0], [1 - e, 1, 0], [1 - e, 1, 1], [1 - e, 0, 1]] : side === 2 ? [[0, 0, e], [0, 1, e], [1, 1, e], [1, 0, e]] : [[1, 0, 1 - e], [1, 1, 1 - e], [0, 1, 1 - e], [0, 0, 1 - e]];
-      const sky = skyL(x, y, z), bl = lights.length ? blkL(x, y, z) : 0, tn = b.tint && ch.bio ? BT(ch.bio[z * 16 + x], (ch.cx * 16 + x) * 7 + (ch.cz * 16 + z) * 13 + ((ch.cx * 16 + x) ^ (ch.cz * 16 + z))) : null;
+      const sky = skyL(x, y, z), bl = lights.length ? blkL(x, y, z) : 0, tn = (b.tint || (b.seasonal && SEAS.len)) && ch.bio ? BT(ch.bio[z * 16 + x], (ch.cx * 16 + x) * 7 + (ch.cz * 16 + z) * 13 + ((ch.cx * 16 + x) ^ (ch.cz * 16 + z)), b) : null;
       for (const rev of [false, true]) { const qq = rev ? [q[3], q[2], q[1], q[0]] : q; const uu = rev ? [FUV[3], FUV[2], FUV[1], FUV[0]] : FUV; for (let k = 0; k < 4; k++) { verts[k] = [x + qq[k][0], y + qq[k][1], z + qq[k][2]]; uvs[k] = tileUV(b.tex.side, uu[k][0], uu[k][1]); cols[k] = 0.95; } pushQuad(S_, verts, uvs, cols, sky, bl, false, tn); }
       continue;
     }
@@ -2596,7 +2603,7 @@ function meshChunk(world, ch) {
         { let ss = LCS[i0], bb = LCB[i0], n = 1, j; if (!s1) { j = cl(x + o[0][0], y + o[0][1], z + o[0][2]); ss += LCS[j]; bb += LCB[j]; n++; } if (!s2) { j = cl(x + o[1][0], y + o[1][1], z + o[1][2]); ss += LCS[j]; bb += LCB[j]; n++; } if (!cc && !(s1 && s2)) { j = cl(x + o[2][0], y + o[2][1], z + o[2][2]); ss += LCS[j]; bb += LCB[j]; n++; } skv[k] = ss / n; blv[k] = bb / n; }
         const c = F.c[k]; verts[k] = [x + c[0], y + c[1], z + c[2]]; uvs[k] = rot ? tileUV(t, FUV[k][1], 1 - FUV[k][0]) : tileUV(t, FUV[k][0], FUV[k][1]); cols[k] = F.s * AO_L[ao[k]];
       }
-      pushQuad(A, verts, uvs, cols, skv, blv, ao[0] + ao[2] < ao[1] + ao[3], gtint || (ch.bio && (b.tint || (id === GRASS_ID && f === 0)) ? BT(ch.bio[z * 16 + x], (ch.cx * 16 + x) * 7 + (ch.cz * 16 + z) * 13 + ((ch.cx * 16 + x) ^ (ch.cz * 16 + z))) : null));
+      pushQuad(A, verts, uvs, cols, skv, blv, ao[0] + ao[2] < ao[1] + ao[3], gtint || (ch.bio && (b.tint || (b.seasonal && SEAS.len) || (id === GRASS_ID && f === 0)) ? BT(ch.bio[z * 16 + x], (ch.cx * 16 + x) * 7 + (ch.cz * 16 + z) * 13 + ((ch.cx * 16 + x) ^ (ch.cz * 16 + z)), b) : null));
     }
   }
   return { solid: bufToGeo(S_), water: bufToGeo(W_), glass: bufToGeo(G_) };
@@ -3129,7 +3136,7 @@ const Particles = {
   update(dt) {
     const L = this.list; let j = 0;
     for (let i = 0; i < L.length; i++) {
-      const p = L[i]; p.l -= dt; if (p.l <= 0) continue; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const p = L[i]; p.l -= dt; if (p.l <= 0) continue; p.vy -= p.g * dt; if (p.g > 0 && p.g < 2) { if (p.vy < -1.0) p.vy = -1.0; p.vx += Math.sin(p.l * 3 + p.x) * dt * 0.8; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.g > 0 && solidAt(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) { p.y = Math.floor(p.y) + 1.01; p.vy = 0; p.vx *= 0.5; p.vz *= 0.5; }
       L[j++] = p;
     }
@@ -4476,7 +4483,7 @@ class Player extends Entity {
     // cacto
     this.cactusT -= dt; if (this.cactusT <= 0) { const bb = this.aabb(); let c = false; for (let x = Math.floor(bb.min.x - 0.05); x <= Math.floor(bb.max.x + 0.05); x++) for (let z = Math.floor(bb.min.z - 0.05); z <= Math.floor(bb.max.z + 0.05); z++) for (let y = Math.floor(bb.min.y); y <= Math.floor(bb.max.y); y++) if (G.world.getBlock(x, y, z) === BID.cactus) c = true; if (c) { this.damage(1, 'cactus'); this.cactusT = 0.5; } }
     if (this.pos.y < -40 && this.mode !== 'creative' && this.mode !== 'spectator') { this.voidT = (this.voidT || 0) - dt; if (this.voidT <= 0) { this.voidT = 0.5; this.damage(4, 'void'); } } else if (this.pos.y < -40 && this.pos.y < -120) { this.pos.y = -120; this.vel.y = Math.max(0, this.vel.y); }
-    if (creative || spect) { this.air = 15; this.fireT = 0; return; }
+    if (creative || spect) { this.air = 15; this.fireT = 0; if (creative) Climate.tick(this, dt); return; }
     // fogo e lava
     if (feetL || this.headInLava) { this.fireT = 8; this.damage(4, 'lava'); }
     else if (under === BID.magma && !this.sneaking && this.onGround) { this.magT = (this.magT || 0) - dt; if (this.magT <= 0) { this.magT = 1; this.damage(1, 'magma'); } }
@@ -4489,7 +4496,7 @@ class Player extends Entity {
     if (headW && this.effLvl('water_breathing')) { if (this.air < 15) { this.air = 15; UI.dirtyBars = true; } }
     else if (headW) { this.air -= dt / (1 + enchLvl(this.armor[0], 'respiration')); if (this.air <= 0) { this.drownT -= dt; if (this.drownT <= 0) { this.drownT = 1; this.damage(2, 'drown'); } } UI.dirtyBars = true; }
     else if (this.air < 15) { this.air = Math.min(15, this.air + dt * 5); UI.dirtyBars = true; }
-    this.tickEffects(dt); if (this.mode === 'survival' || this.mode === 'creative') Climate.tick(this, dt);
+    this.tickEffects(dt); Climate.tick(this, dt);
     // fome / regeneração
     if (this.regenEffect > 0) { this.regenEffect -= dt; this.regenT2 = (this.regenT2 || 0) - dt; if (this.regenT2 <= 0) { this.regenT2 = 1.2; this.heal(1); } }
     this.regenT -= dt;
