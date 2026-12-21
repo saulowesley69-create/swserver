@@ -8361,7 +8361,7 @@ MOB_CLASS.villager = function (x, y, z) { return new Villager(x, y, z, Math.floo
   function catOf(it) {
     if (CAT[it.id] !== undefined) return CAT[it.id];
     if (it.cat === 'potions' || it.cat === 'eggs' || it.cat === 'ench') return it.cat;
-    if (it.block !== undefined) { const k = it.key; if (/wool|terracotta/.test(k)) return 'colored'; if (/leaves|sapling|ore|flower|grass|mushroom|roots/.test(k)) return 'natural'; return 'building'; }
+    if (it.block !== undefined) { const k = it.key; if (/wool|terracotta/.test(k)) return 'colored'; if (/leaves|sapling|ore|flower|grass|mushroom|roots|^bamboo$|volcanic_ash|lavender|^fern$/.test(k)) return 'natural'; return 'building'; }
     if (it.food || it.cat === 'food') return 'food';
     if (it.armor !== undefined || it.tool === 'sword' || it.tool === 'spear') return 'combat';
     if (it.tool) return 'tools';
