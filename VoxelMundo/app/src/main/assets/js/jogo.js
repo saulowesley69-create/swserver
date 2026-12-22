@@ -2215,7 +2215,7 @@ class World {
         else if (bio === 42) { top = kk < 0.55 ? B_('sand') : B_('gravel'); fill = B_('sand'); } }
       else if (bio === 32) { top = hash3(wx, 5, wz, seed) < 0.28 ? B_('dirt') : B_('grass'); }
       else if (bio === BIOME.SWAMP && h < SEA) { top = hash3(wx, 2, wz, seed) < 0.3 ? B_('clay') : B_('dirt'); }
-      else if (bio === BIOME.MOUNTAIN) { if (h > SEA + 60 + this.nD.n2(wx * 0.05, wz * 0.05) * 7) { top = B_('snow'); fill = B_('stone'); } else if (h > SEA + 36 + this.nD.n2(wx * 0.07 + 30, wz * 0.07) * 5) { top = B_('stone'); fill = B_('stone'); } }
+      else if (bio === BIOME.MOUNTAIN) { if (h > SEA + 60 + this.nD.n2(wx * 0.05, wz * 0.05) * 7) { top = B_('snow'); fill = B_('stone'); } else if (h > SEA + 36 + this.nD.n2(wx * 0.07 + 30, wz * 0.07) * 5) { top = B_('stone'); fill = B_('stone'); } else if (temp < -0.25) top = B_('snow_grass'); }
       if (h < SEA && (top === B_('grass') || top === B_('snow_grass') || top === B_('snow') || top === B_('mycelium'))) top = (bio === BIOME.SNOW || bio === BIOME.MOUNTAIN) && hash3(wx, 3, wz, seed) < 0.4 ? B_('gravel') : B_('dirt'); // nada de grama/neve debaixo d'água
       TP[z * 16 + x] = top; FL[z * 16 + x] = fill;
       for (let y = 0; y <= h; y++) {
