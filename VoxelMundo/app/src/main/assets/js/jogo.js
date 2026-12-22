@@ -4383,16 +4383,31 @@ MOB_BUILD.puma = function (m) {
   const t = mkPart(m, m.root, 2, 2, 13, C, 0, 13.5, 8.5, 0, 0, 6.5); mkPart(m, t, 2.2, 2.2, 3.5, [44, 32, 26], 0, 0, 12.5); m.tail2 = t;
 };
 function crocBuild(m, o) {
-  const C = o.C, D = shade(C, 0.78), B = o.B, K = [22, 22, 20];
-  for (const [x, z] of [[-5.4, -5], [5.4, -5], [-5.4, 5], [5.4, 5]]) { const l = mkPart(m, m.root, 3, 5, 3, D, x, 5, z, 0, -2.5, 0); mkPart(m, l, 3.5, 1, 3.5, shade(D, 0.65), 0, -4.5, 0); m.legs.push(l); }
-  const b = mkPart(m, m.root, 9, 5, 15, C, 0, 6.5, 0); mkPart(m, b, 9.2, 1.6, 14.6, B, 0, -2.3, 0); for (let i = 0; i < 6; i++) mkPart(m, b, 2.2, 1.2, 2, D, 0, 3, -5.5 + i * 2.2);
-  const t1 = mkPart(m, m.root, 6, 4, 9, C, 0, 6, 7.5, 0, 0, 4.5); const t2 = mkPart(m, t1, 3.6, 2.8, 10, D, 0, -0.4, 9, 0, 0, 5); for (let i = 0; i < 3; i++) mkPart(m, t1, 1.6, 1, 2, D, 0, 2.4 - i * 0.2, 2 + i * 3); m.tail2 = t1;
-  const h = mkPart(m, m.root, 7, 4, 6, C, 0, 6.8, -8, 0, 0, -3); m.head = h;
-  mkPart(m, h, 5, 2.6, 9, C, 0, -0.3, -9); mkPart(m, h, 5.2, 1.4, 9, B, 0, -2.3, -8.4); mkPart(m, h, 1, 0.8, 1, K, -1.2, 1.2, -13.2); mkPart(m, h, 1, 0.8, 1, K, 1.2, 1.2, -13.2);
-  for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) mkPart(m, h, 0.6, 1, 0.6, [244, 244, 232], s * 2.65, -1.4, -7 - i * 2.4); mkPart(m, h, 1.8, 1.6, 1.8, C, s * 2.6, 2.6, -2.4); mkPart(m, h, 1, 1, 0.6, [232, 204, 44], s * 2.6, 2.8, -3.4); }
+  const C = o.C, D = shade(C, 0.72), B = o.B, K = [20, 20, 18], W = [244, 242, 228], Y = [226, 196, 40], sw = o.sw || 1; // sw: largura do focinho
+  for (const [sx, z] of [[-1, -5.5], [1, -5.5], [-1, 5.5], [1, 5.5]]) {
+    const l = mkPart(m, m.root, 3, 2, 3, C, sx * 6.4, 3.7, z, 0, -1, 0);
+    mkPart(m, l, 3, 2.4, 3, D, sx * 2, -2.7, 0); mkPart(m, l, 5.6, 1, 5.8, shade(D, 0.7), sx * 3, -3.9, -1);
+    for (const t of [-1.8, 0, 1.8]) mkPart(m, l, 0.8, 0.8, 1.2, W, sx * 2.6 + t * 0.0, -5.4, -4.1 + 0 * t + (t + 1.8) * 0.0);
+    m.legs.push(l);
+  }
+  const b = mkPart(m, m.root, 10.4, 4.6, 17, C, 0, 4.9, 0);
+  mkPart(m, b, 9.4, 1.4, 16.4, B, 0, -2.5, 0);
+  for (const z of [-5.5, -1.5, 2.5, 6]) mkPart(m, b, 10.3, 4.7, 1.3, D, 0, 0, z);
+  for (let k = 0; k < 6; k++) for (const x of [-2.6, 0, 2.6]) mkPart(m, b, 2.1, 1.3, 2, shade(C, 0.6), x, 2.9, -7 + k * 2.8);
+  const t1 = mkPart(m, m.root, 7, 4.2, 10, C, 0, 4.6, 8, 0, 0, 5);
+  mkPart(m, t1, 6.6, 1.2, 9.6, B, 0, -2.1, 5); for (let k = 0; k < 3; k++) { mkPart(m, t1, 1.8, 1.4, 1.8, shade(C, 0.6), -1.6, 2.7, 1.5 + k * 3); mkPart(m, t1, 1.8, 1.4, 1.8, shade(C, 0.6), 1.6, 2.7, 1.5 + k * 3); }
+  const t2 = mkPart(m, t1, 4.6, 3.2, 10, D, 0, -0.4, 10, 0, 0, 5); mkPart(m, t2, 1.8, 1.3, 8, shade(C, 0.6), 0, 2.2, 5);
+  const t3 = mkPart(m, t2, 2.6, 2.2, 8, C, 0, -0.3, 10, 0, 0, 4); mkPart(m, t3, 1.4, 1, 6, shade(C, 0.6), 0, 1.6, 4); m.tail2 = t1;
+  const h = mkPart(m, m.root, 8, 4.2, 6.5, C, 0, 5, -9.6, 0, 0, -3); m.head = h;
+  mkPart(m, h, 8.2, 1, 5.2, shade(C, 0.6), 0, 2.5, -0.6);
+  mkPart(m, h, 5.8 * sw, 2.6, 6.5, C, 0, -0.6, -6.2); mkPart(m, h, 4.6 * sw, 2.4, 5.5, C, 0, -0.8, -11.4); mkPart(m, h, 5.6 * sw, 2.6, 2.6, C, 0, -0.5, -14.6);
+  mkPart(m, h, 1.1, 0.9, 1, K, -1.3 * sw, 1.1, -15.8); mkPart(m, h, 1.1, 0.9, 1, K, 1.3 * sw, 1.1, -15.8);
+  mkPart(m, h, 5.2 * sw, 1.3, 13.4, B, 0, -2.4, -8.6); mkPart(m, h, 5.6 * sw, 1.1, 12.8, shade(B, 0.85), 0, -3.2, -8.2);
+  for (const s of [-1, 1]) { for (let k = 0; k < 6; k++) { mkPart(m, h, 0.6, 1.5, 0.7, W, s * (2.7 * sw + 0.1), -1.9, -4 - k * 2.4); mkPart(m, h, 0.6, 1.2, 0.7, W, s * (2.8 * sw), -3.0, -4.9 - k * 2.4); }
+    mkPart(m, h, 2.2, 2, 2.2, C, s * 3, 3.1, -1.8); mkPart(m, h, 1.5, 1.5, 0.5, Y, s * 3, 3.2, -2.95); mkPart(m, h, 0.5, 1.4, 0.4, K, s * 3, 3.2, -3.25); }
 }
-MOB_BUILD.alligator = function (m) { crocBuild(m, { C: [70, 98, 52], B: [186, 188, 124] }); };
-MOB_BUILD.crocodile = function (m) { crocBuild(m, { C: [92, 88, 58], B: [206, 196, 150] }); m.root.scale.setScalar(1.3); };
+MOB_BUILD.alligator = function (m) { crocBuild(m, { C: [86, 122, 58], B: [208, 210, 140], sw: 1.15 }); };
+MOB_BUILD.crocodile = function (m) { crocBuild(m, { C: [116, 112, 66], B: [222, 210, 160], sw: 0.8 }); m.root.scale.setScalar(1.35); };
 function cetBuild(m, o) { // baleias e golfinhos: corpo, cabeça, nadadeiras e cauda com nadadeira horizontal
   const C = o.C, B = o.B, D = o.D || shade(C, 0.75), w = o.w, hh = o.h, l = o.l;
   m.body = mkPart(m, m.root, w, hh, l, C, 0, hh / 2 + 1, 0); mkPart(m, m.body, w - 0.4, hh * 0.42, l - 2, B, 0, -hh * 0.36, -0.5);
