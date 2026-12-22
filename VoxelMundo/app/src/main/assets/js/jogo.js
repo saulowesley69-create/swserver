@@ -2151,7 +2151,7 @@ class World {
   }
   newBiome2(x, z, t, w, h) { // gen 9: biomas autorais novos (raros). p2/q2 = ruído regional de escala grande
     const p2 = this.nR.n2(x * 0.0039 + 4100, z * 0.0039 - 2300), q2 = this.nW.n2(x * 0.0037 - 5200, z * 0.0037 + 3100);
-    if (this.gen >= 10 && t > 0.2 && t < 0.5 && w > 0.1 && w < 0.4 && q2 < -0.42 && h > SEA + 1) return 43;                  // Bananal
+    if (false && this.gen >= 10 && t > 0.2 && t < 0.5 && w > 0.1 && w < 0.4 && q2 < -0.42 && h > SEA + 1) return 43;                  // Bananal
     if (t > 0.3 && w < -0.12) { if (p2 > 0.46) return 34; if (q2 < -0.5) return 36; return 0; }      // Dunas / Terra Devastada (dentro do deserto)
     if (t > 0.14 && w > 0.2 && h <= SEA + 7 && q2 > 0.4) return 38;                                  // Mangue (perto do mar)
     if (t > -0.1 && t < 0.2 && w > 0.3 && p2 < -0.45) return 39;                                      // Pântano Morto
@@ -11655,9 +11655,10 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
   const PLANTS = { tomato: 1400, corn: 1404, onion: 1408, lettuce: 1412, pepper: 1420 };
   FOOD.forEach((f, i) => { const id = 1450 + i; const it = defItem(id, f[0], f[1], { food: f[3], sat: f[4], cat: 'food', stack: f[5] || 64, icon: (ROWSI[f[0]] || f[0] === 'cooked_corn') ? (() => fromRows(ROWSI[f[0] === 'cooked_corn' ? 'corn' : f[0]], PLI2[f[0]] || PLI)) : ico(ICO[f[0]]) }); if (PLANTS[f[0]]) it.plant = PLANTS[f[0]]; EN[f[0]] = f[2]; MINE.push(id); });
   // ---------- receitas, forno, aldeão ----------
-  shapeless(['bowl', 'tomato', 'lettuce', 'onion'], 'salad'); shapeless(['bowl', 'tomato', 'tomato', 'onion'], 'tomato_soup'); shaped(['BBB', 'WWW'], { B: 'banana', W: 'wheat' }, 'banana_bread');
+  shapeless(['bowl', 'tomato', 'lettuce', 'onion'], 'salad'); shapeless(['bowl', 'tomato', 'tomato', 'onion'], 'tomato_soup');
   smelt('corn', 'cooked_corn');
-  { const f = PROFS.find(p => p.name === 'Fazendeiro'); if (f) for (const k of ['tomato', 'corn', 'onion', 'lettuce', 'pepper']) f.offers.push(['emerald', 1, k, 4]); if (f) f.offers.push(['banana', 12, 'emerald', 1]); }
+  for (const k of ['banana_log', 'banana_leaves', 'banana_sapling', 'banana_bunch_green', 'banana_bunch', 'banana', 'banana_bread']) { const i = IID[k]; if (i !== undefined && IT[i]) IT[i].creative = false; } // bananeira saiu do jogo (blocos ficam só para mundos antigos carregarem)
+  { const f = PROFS.find(p => p.name === 'Fazendeiro'); if (f) for (const k of ['tomato', 'corn', 'onion', 'lettuce', 'pepper']) f.offers.push(['emerald', 1, k, 4]);  }
   for (const k in EN) if (IID[k] !== undefined && IT[IID[k]]) IT[IID[k]].en = EN[k];
   // ---------- colheita ----------
   { const df = G.dropsFor; const KINDS = {}; for (const c of CROPS) KINDS[c.k] = c; const GREEN = 1433, RIPE = 1434;
