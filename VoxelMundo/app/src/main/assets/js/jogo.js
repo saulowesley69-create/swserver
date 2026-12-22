@@ -5039,7 +5039,7 @@ const UI = {
 const dayU = { value: 1 }, minU = { value: 0.08 };
 // ---- shaders (efeitos visuais): folhas e plantas balançando, água com ondas e brilho, cores mais vivas e luz que muda com a hora ----
 const fxU = { value: 0 }, timeU = { value: 0 }, tintU = { value: new THREE.Vector3(1, 1, 1) }, satU = { value: 1.15 };
-const waveU = { value: Array.from({ length: 64 }, () => new THREE.Vector4()) };
+const waveU = { value: Array.from({ length: 128 }, () => new THREE.Vector4()) };
 // sombras do sol (mapa de sombra) e reflexo da água
 const shMapU = { value: null }, shMU = { value: new THREE.Matrix4() }, shOnU = { value: 0 }, shDarkU = { value: 0.55 }, shTexU = { value: 1 / 1024 };
 const sunDirU = { value: new THREE.Vector3(0, 1, 0) }, sunVisU = { value: 0 }, skyColU = { value: new THREE.Color(0.6, 0.75, 1) }, reflU = { value: 0 }, wAnimU = { value: 0 };
@@ -5047,18 +5047,18 @@ function terrainMat(opts, isWater) {
   const m = new THREE.MeshBasicMaterial(Object.assign({ map: G.atlasTex, vertexColors: true }, opts));
   m.onBeforeCompile = sh => { sh.uniforms.uDay = dayU; sh.uniforms.uMin = minU; sh.uniforms.uFx = fxU; sh.uniforms.uTime = timeU; sh.uniforms.uTint = tintU; sh.uniforms.uSat = satU; sh.uniforms.uWave = waveU; sh.uniforms.uWater = { value: isWater ? 1 : 0 }; sh.uniforms.uShMap = shMapU; sh.uniforms.uShM = shMU; sh.uniforms.uShOn = shOnU; sh.uniforms.uShDark = shDarkU; sh.uniforms.uShTex = shTexU; sh.uniforms.uSunDir = sunDirU; sh.uniforms.uSunVis = sunVisU; sh.uniforms.uSkyCol = skyColU; sh.uniforms.uRefl = reflU; sh.uniforms.uWAnim = wAnimU;
     const GL2 = !!(G.renderer && G.renderer.capabilities && G.renderer.capabilities.isWebGL2);
-    sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[64];\nuniform mat4 uShM;\nuniform vec3 uSunDir;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
+    sh.vertexShader = 'attribute vec2 aLight;\nuniform float uDay;\nuniform float uMin;\nuniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec4 uWave[128];\nuniform mat4 uShM;\nuniform vec3 uSunDir;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n  float lt = max(max(aLight.x * uDay, aLight.y), uMin);\n  vColor *= lt;\n  vColor.r *= 1.0 + aLight.y * 0.12 * step(aLight.x * uDay, aLight.y);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
   vWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vec3 vmN = mat3(modelMatrix) * normal; vec3 vmNn = dot(vmN, vmN) > 0.01 ? normalize(vmN) : vec3(0.0); float vmNl = clamp(dot(vmNn, uSunDir), 0.0, 1.0); vShC = uShM * vec4(vWp + vmNn * (0.05 + 0.16 * (1.0 - vmNl)) + uSunDir * 0.04, 1.0); vSky = aLight.x;
   if (uFx > 0.5) {
     float ph = uTime * 1.7 + vWp.x * 0.55 + vWp.z * 0.43;
     if (uWater < 0.5) {
-      float tx = floor(uv.x * 16.0), ty = floor((1.0 - uv.y) * 16.0), ti = clamp(ty * 16.0 + tx, 0.0, 255.0);
+      float tx = floor(uv.x * 16.0), ty = floor((1.0 - uv.y) * 32.0), ti = clamp(ty * 16.0 + tx, 0.0, 511.0);
       vec4 wv = uWave[int(ti / 4.0)]; float c = ti - floor(ti / 4.0) * 4.0;
       float f = c < 0.5 ? wv.x : (c < 1.5 ? wv.y : (c < 2.5 ? wv.z : wv.w));
       float gust = 0.75 + 0.25 * sin(uTime * 0.35 + vWp.x * 0.05);
       if (f > 0.5 && f < 1.5) { transformed.x += sin(ph) * 0.03 * gust; transformed.z += cos(ph * 0.83) * 0.03 * gust; transformed.y += sin(ph * 1.3) * 0.012; }
-      else if (f > 1.5) { float top = step(0.5, fract(uv.y * 16.0)); transformed.x += sin(ph) * 0.09 * top * gust; transformed.z += cos(ph * 0.9) * 0.07 * top * gust; }
+      else if (f > 1.5) { float top = step(0.5, fract(uv.y * 32.0)); transformed.x += sin(ph) * 0.09 * top * gust; transformed.z += cos(ph * 0.9) * 0.07 * top * gust; }
     }
   }`);
     sh.fragmentShader = 'uniform float uFx;\nuniform float uTime;\nuniform float uWater;\nuniform vec3 uTint;\nuniform float uSat;\nvarying vec3 vWp;\nvarying vec4 vShC;\nvarying float vSky;\nuniform sampler2D uShMap;\nuniform float uShOn;\nuniform float uShDark;\nuniform float uShTex;\nuniform vec3 uSunDir;\nuniform float uSunVis;\nuniform vec3 uSkyCol;\nuniform float uRefl;\nuniform float uWAnim;\n' + (GL2 ? '#define VM_DERIV 1\n' : '') + `float vmUnpack(vec4 v) { return dot(v, vec4(1.0 / (256.0 * 256.0 * 256.0), 1.0 / (256.0 * 256.0), 1.0 / 256.0, 1.0) * (255.0 / 256.0)); }
@@ -10676,11 +10676,13 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
 // ===== SHADERS: liga os efeitos e muda a luz conforme a hora do dia =====
 (function () {
   // quais texturas balançam: 1 = folhas (balanço leve no bloco todo), 2 = plantas (só a ponta mexe)
-  const flags = new Array(256).fill(0);
-  for (const k in T) { const i = T[k]; if (i === undefined || i > 255) continue;
-    if (/leaves|^vine$/.test(k)) flags[i] = 1;
-    else if (/^(dandelion|poppy|tallgrass|deadbush|cornflower|allium|orange_tulip|oxeye_daisy|wheat_\d|carrots_\d|potatoes_\d|crimson_roots|warped_roots|coral_plant|coral_flower|sunflower_low|sunflower_head|.*sapling)$/.test(k)) flags[i] = 2; }
-  for (let i = 0; i < 64; i++) waveU.value[i].set(flags[i * 4], flags[i * 4 + 1], flags[i * 4 + 2], flags[i * 4 + 3]);
+  const flags = new Array(512).fill(0);
+  const calcWave = () => { flags.fill(0);
+    for (const k in T) { const i = T[k]; if (i === undefined || i > 511) continue;
+      if (/leaves|^vine$/.test(k)) flags[i] = 1;
+      else if (/^(dandelion|poppy|tallgrass|deadbush|cornflower|allium|orange_tulip|oxeye_daisy|wheat_\d|carrots_\d|potatoes_\d|crimson_roots|warped_roots|coral_plant|coral_flower|sunflower_low|sunflower_head|cosmos|marigold|bluebell|shrub|dry_grass|seagrass|kelp|.*sapling)$/.test(k)) flags[i] = 2; }
+    for (let i = 0; i < 128; i++) waveU.value[i].set(flags[i * 4], flags[i * 4 + 1], flags[i * 4 + 2], flags[i * 4 + 3]); };
+  calcWave(); window.VM_calcWave = calcWave; setTimeout(calcWave, 1500); setTimeout(calcWave, 5000);
   const vig = document.createElement('div'); vig.id = 'vmVignette';
   vig.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%);opacity:0;transition:opacity .4s';
   const cv = document.getElementById('cv'); if (cv && cv.parentNode) cv.after(vig);
@@ -10725,9 +10727,9 @@ function mushShadeOk(w, x, y, z) { const b = w.getBlock(x, y - 1, z); if (b === 
   const chunkDepth = new THREE.ShaderMaterial({ uniforms: { map: { value: G.atlasTex }, uWave: waveU }, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `#include <packing>
-uniform sampler2D map; uniform vec4 uWave[64]; varying vec2 vUv;
+uniform sampler2D map; uniform vec4 uWave[128]; varying vec2 vUv;
 void main(){ if (texture2D(map, vUv).a < 0.5) discard;
-  float tx = floor(vUv.x * 16.0), ty = floor((1.0 - vUv.y) * 16.0), ti = clamp(ty * 16.0 + tx, 0.0, 255.0);
+  float tx = floor(vUv.x * 16.0), ty = floor((1.0 - vUv.y) * 32.0), ti = clamp(ty * 16.0 + tx, 0.0, 511.0);
   vec4 wv = uWave[int(ti / 4.0)]; float c = ti - floor(ti / 4.0) * 4.0; float f = c < 0.5 ? wv.x : (c < 1.5 ? wv.y : (c < 2.5 ? wv.z : wv.w));
   if (f > 1.5) discard;
   gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }` });
