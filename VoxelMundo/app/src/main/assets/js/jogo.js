@@ -4600,7 +4600,7 @@ class Player extends Entity {
     speed *= effMul;
     if (feetW && !this.flying) speed *= feetL ? 0.35 : Math.min(1, 0.55 + 0.15 * enchLvl(this.armor[3], 'depth_strider'));
     if ((G.bowStart || G.eat) && !this.flying) { speed *= 0.35; this.sprinting = false; }
-    if (under === BID.soul_sand && this.onGround && !this.flying) speed *= 0.45;
+    if (under === BID.soul_sand && this.onGround && !this.flying) speed *= 0.45; else if (under === BID.mud && this.onGround && !this.flying) speed *= 0.7;
     const ice = (under === BID.ice || under === BID.packed_ice) && this.onGround && !this.flying; if (ice) speed *= 1.3;
     let f = inp.f, s = inp.s; const l = Math.hypot(f, s); if (l > 1) { f /= l; s /= l; }
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
@@ -4837,7 +4837,7 @@ const UI = {
     if (left) s.c = left; else ref.arr[ref.idx] = null;
   },
   updateCraft() { const r = matchRecipe(this.craftGrid, this.craftW); this.craftOut = r ? { id: r.out, c: r.n } : null; },
-  consumeCraft() { for (let i = 0; i < this.craftGrid.length; i++) { const s = this.craftGrid[i]; if (s) { if (s.id === IID.mushroom_stew) { } s.c--; if (!s.c) this.craftGrid[i] = null; } } this.updateCraft(); Snd.play('pop', 0.3); },
+  consumeCraft() { for (let i = 0; i < this.craftGrid.length; i++) { const s = this.craftGrid[i]; if (s) { if (s.id === IID.water_bucket && this.craftOut && this.craftOut.id === IID.mud) { this.craftGrid[i] = { id: IID.bucket, c: 1 }; continue; } s.c--; if (!s.c) this.craftGrid[i] = null; } } this.updateCraft(); Snd.play('pop', 0.3); },
   // ---------- JANELAS ----------
   openWindow(kind, data) {
     const p = G.player; this.open = kind; this.slots = []; this.container = null; const panel = $('#invpanel'); panel.innerHTML = ''; panel.className = 'panel win-' + kind;
@@ -5789,7 +5789,7 @@ const G = {
       if (y < 0 || y >= WH) return; const cur = w.getBlock(x, y, z); if (cur && !BL[cur].liquid && !BL[cur].replace) return;
       const nb = BL[it.block];
       if (nb.shape === 'panel') { if (t.n[1] !== 0 || BL[t.id].replace) { if (it.block === BID.vine && t.n[1] === -1 && BL[t.id].key.includes('leaves')) { } else return; } else if (!SOLID[t.id] || BL[t.id].shape) return; }
-      if (nb.cross) { const below = w.getBlock(x, y - 1, z); const nearW = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => LIQT[w.getBlock(x + dx, y - 1, z + dz)] === 1); const ok = it.block === BID.sugarcane ? (below === BID.sugarcane || ([BID.grass, BID.dirt, BID.sand, BID.red_sand].includes(below) && nearW)) : [BID.grass, BID.dirt, BID.farmland, BID.snow_grass].includes(below) || ((it.block === BID.deadbush) && below === BID.sand) || ((it.block === BID.brown_mushroom || it.block === BID.red_mushroom) && SOLID[below]); if (!ok) return; if ((it.block === BID.brown_mushroom || it.block === BID.red_mushroom) && !mushShadeOk(w, x, y, z)) { UI.toast(S.lang === 'en' ? 'Mushrooms only grow in the shade' : 'Cogumelo só cresce na sombra'); return; } }
+      if (nb.cross) { const below = w.getBlock(x, y - 1, z); const nearW = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => LIQT[w.getBlock(x + dx, y - 1, z + dz)] === 1); const ok = it.block === BID.sugarcane ? (below === BID.sugarcane || ([BID.grass, BID.dirt, BID.sand, BID.red_sand].includes(below) && nearW)) : [BID.grass, BID.dirt, BID.farmland, BID.snow_grass, BID.flower_pot].includes(below) || ((it.block === BID.deadbush) && below === BID.sand) || ((it.block === BID.brown_mushroom || it.block === BID.red_mushroom) && SOLID[below]); if (!ok) return; if ((it.block === BID.brown_mushroom || it.block === BID.red_mushroom) && !mushShadeOk(w, x, y, z)) { UI.toast(S.lang === 'en' ? 'Mushrooms only grow in the shade' : 'Cogumelo só cresce na sombra'); return; } }
       if (nb.torch && !SOLID[w.getBlock(x, y - 1, z)] && !SOLID[w.getBlock(t.x, t.y, t.z)]) return;
       if (nb.solid) { const bb = { min: { x, y, z }, max: { x: x + 1, y: y + 1, z: z + 1 } }; const ov = e => { const a = e.aabb(); return a.min.x < bb.max.x && a.max.x > bb.min.x && a.min.y < bb.max.y && a.max.y > bb.min.y && a.min.z < bb.max.z && a.max.z > bb.min.z; }; if (p.mode !== 'spectator' && ov(p)) return; for (const e of this.entities) if (e instanceof Mob && !e.dying && ov(e)) return; if (window.NET && NET.bodyIn && NET.bodyIn(x, y, z)) return; }
       if (nb.shape === 'door' && (y + 1 >= WH || w.getBlock(x, y + 1, z))) return;
@@ -11453,4 +11453,94 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     if (kind === 'olive') { const h = 3 + rnd(2), ty = y + h - 1; for (let i = 0; i < h; i++) set(x, y + i, z, L, true); set(x + 1, ty, z, L, true); set(x - 1, ty + 1, z, L, true);
       for (let dy = 0; dy <= 1; dy++) { const rad = dy ? 2 : 3; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) if (dx * dx + dz * dz <= rad * rad + 1) set(x + dx, ty + 1 + dy, z + dz, F); } return; }
   };
+})();
+
+// ================= USOS PARA OS BLOCOS SOLTOS (5.6.0): lama, travertino, argila, terra seca, coral, plantas e blocos antigos =================
+(function () {
+  const TK = [], EN = {}, MINE = [];
+  const rt = (k, f) => { retile(k, f); TK.push(k); };
+  const add = (id, key, name, o) => { const b = defBlock(id, key, name, o); OPAQ[id] = b.opaque ? 1 : 0; SOLID[id] = b.solid ? 1 : 0; defItem(id, key, name, { block: id, creative: b.creative !== false, cat: 'blocks' }); MINE.push(id); return b; };
+  const jit = (c, r, a) => { const d = (r() - 0.5) * a; return [c[0] + d, c[1] + d, c[2] + d].map(v => Math.max(0, Math.min(255, v | 0))); };
+  const bricksT = (base, mortar, a) => (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const row = y >> 2, off = (row % 2) * 4; const m = (y % 4 === 3) || ((x + off) % 8 === 7); px(x, y, m ? jit(mortar, r, 8) : jit(base, r, a || 14)); } };
+  // ---- texturas
+  rt('packed_mud', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([104, 76, 54], r, 20); if (r() < 0.07) c = [84, 60, 42]; px(x, y, c); } });
+  rt('mud_bricks', bricksT([122, 90, 64], [84, 60, 42], 16));
+  rt('muddy_roots_top', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([86, 64, 46], r, 16); if ((x + y * 2) % 7 === 0 || (x * 2 - y + 16) % 9 === 0) c = jit([136, 64, 56], r, 14); px(x, y, c); } });
+  rt('muddy_roots_side', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([86, 64, 46], r, 16); if (x % 5 === 1 || (x + (y >> 2)) % 7 === 3) c = jit([136, 64, 56], r, 14); px(x, y, c); } });
+  rt('travertine_polished', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([234, 224, 200], r, 6); if (y % 5 === 2) c = jit([226, 214, 188], r, 4); if (x === 0 || y === 0) c = [244, 236, 214]; else if (x === 15 || y === 15) c = [208, 196, 166]; px(x, y, c); } });
+  rt('travertine_bricks', bricksT([232, 221, 194], [196, 182, 150], 10));
+  rt('travertine_pillar_side', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([234, 224, 200], r, 6); if (x === 3 || x === 12) c = [204, 191, 160]; else if (x === 4 || x === 13) c = [244, 236, 214]; if (y < 2) c = [246, 238, 218]; else if (y > 13) c = [206, 194, 164]; px(x, y, c); } });
+  rt('travertine_pillar_top', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); let c = jit([236, 226, 202], r, 6); if (d > 5.5) c = [208, 196, 166]; else if (d > 3.5 && d < 4.6) c = [214, 202, 172]; px(x, y, c); } });
+  rt('dry_bricks', bricksT([178, 122, 84], [132, 88, 60], 16));
+  rt('coral_dead', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([154, 150, 144], r, 16); if (r() < 0.12) c = [98, 94, 90]; else if (r() < 0.08) c = [190, 186, 180]; px(x, y, c); } });
+  rt('flower_pot_side', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([168, 84, 60], r, 10); if (y < 2) c = [190, 102, 76]; else if (y === 2) c = [134, 64, 46]; if (x === 0 || x === 15) c = [140, 68, 48]; px(x, y, c); } });
+  rt('flower_pot_top', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const rim = x < 3 || x > 12 || y < 3 || y > 12; px(x, y, rim ? jit([190, 102, 76], r, 8) : jit([96, 66, 44], r, 14)); } });
+  rt('flower_pot_bottom', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) px(x, y, jit([150, 74, 54], r, 8)); });
+  rt('dried_kelp_side', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([52, 64, 36], r, 12); if (y % 4 === 0) c = jit([40, 50, 28], r, 8); if (x % 8 === 0) c = jit([36, 44, 24], r, 6); px(x, y, c); } });
+  rt('dried_kelp_top', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([72, 86, 46], r, 12); if ((x + y) % 4 === 0) c = jit([56, 68, 36], r, 8); if (x === 0 || y === 0 || x === 15 || y === 15) c = [44, 54, 30]; px(x, y, c); } });
+  rt('emerald_block', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([40, 198, 98], r, 10); if ((x + y) % 6 === 0) c = [122, 240, 162]; if (x === 0 || y === 0 || x === 15 || y === 15) c = [24, 150, 72]; px(x, y, c); } });
+  rt('basalt_polished_side', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([60, 60, 68], r, 8); if (x % 4 === 0) c = jit([50, 50, 58], r, 6); px(x, y, c); } });
+  rt('basalt_polished_top', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let c = jit([78, 78, 88], r, 8); if (x === 0 || y === 0 || x === 15 || y === 15) c = [56, 56, 64]; px(x, y, c); } });
+  // ---- blocos
+  let id = 1300;
+  const cube = (key, pt, en, t, o) => { const i = id++; add(i, key, pt, Object.assign({ t, hard: 1.5, tool: 'pickaxe', tier: 0, snd: 'stone' }, o || {})); EN[key] = en; return i; };
+  const fam = (base, pt, en, o) => { o = o || {}; const bid = BID[base], bb = BL[bid]; const t = { top: bb.tex.top, bottom: bb.tex.bottom, side: bb.tex.side, front: bb.tex.side };
+    const opts = { opaque: false, shape: 'box', hard: bb.hard, tool: bb.tool || 'pickaxe', tier: bb.tier, snd: bb.snd || 'stone', t: 'stone' };
+    if (o.slab !== false) { const i = id++; const sl = add(i, base + '_slab', 'Laje de ' + pt, Object.assign({ boxes: 'slab' }, opts)); sl.tex = t; sl.base = bid; SLAB_BASE[i] = bid; EN[base + '_slab'] = en + ' Slab'; shaped(['XXX'], { X: base }, base + '_slab', 6);
+      const j = id++; const st = add(j, base + '_stairs', 'Escada de ' + pt, Object.assign({ boxes: 'stairs' }, opts)); st.tex = t; EN[base + '_stairs'] = en + ' Stairs'; shaped(['X  ', 'XX ', 'XXX'], { X: base }, base + '_stairs', 4); }
+    if (o.wall) { const k = id++; const wl = add(k, base + '_wall', 'Muro de ' + pt, Object.assign({ boxes: 'wall' }, opts)); wl.tex = t; EN[base + '_wall'] = en + ' Wall'; shaped(['XXX', 'XXX'], { X: base }, base + '_wall', 6); } };
+  // lama
+  cube('packed_mud', 'Lama Compactada', 'Packed Mud', 'packed_mud', { hard: 1, tool: 'shovel', tier: 0, snd: 'dirt' });
+  cube('mud_bricks', 'Tijolos de Lama', 'Mud Bricks', 'mud_bricks');
+  cube('muddy_roots', 'Raízes Enlameadas', 'Muddy Mangrove Roots', { top: 'muddy_roots_top', bottom: 'mud', side: 'muddy_roots_side' }, { hard: 1, tool: 'axe', snd: 'wood' });
+  shapeless(['mud', 'wheat'], 'packed_mud'); shaped(['XX', 'XX'], { X: 'packed_mud' }, 'mud_bricks', 4); shapeless(['mud', 'mangrove_roots'], 'muddy_roots');
+  shapeless(['dirt', 'dirt', 'dirt', 'dirt', 'water_bucket'], 'mud', 4);
+  fam('mud_bricks', 'Tijolos de Lama', 'Mud Brick', { wall: true });
+  // travertino
+  cube('travertine_polished', 'Travertino Polido', 'Polished Travertine', 'travertine_polished');
+  cube('travertine_bricks', 'Tijolos de Travertino', 'Travertine Bricks', 'travertine_bricks');
+  const pil = cube('travertine_pillar', 'Pilar de Travertino', 'Travertine Pillar', { top: 'travertine_pillar_top', bottom: 'travertine_pillar_top', side: 'travertine_pillar_side' }); AXIAL[pil] = LOGAX[pil] = 1;
+  shaped(['XX', 'XX'], { X: 'travertine' }, 'travertine_polished', 4); shaped(['XX', 'XX'], { X: 'travertine_polished' }, 'travertine_bricks', 4); shaped(['X', 'X'], { X: 'travertine_polished' }, 'travertine_pillar', 2);
+  fam('travertine', 'Travertino', 'Travertine', { wall: true }); fam('travertine_polished', 'Travertino Polido', 'Polished Travertine'); fam('travertine_bricks', 'Tijolos de Travertino', 'Travertine Brick', { wall: true });
+  // terra rachada seca
+  cube('dry_bricks', 'Tijolos de Terra Seca', 'Dried Earth Bricks', 'dry_bricks');
+  shaped(['XX', 'XX'], { X: 'cracked_earth' }, 'dry_bricks', 4); fam('dry_bricks', 'Tijolos de Terra Seca', 'Dried Earth Brick');
+  // argila / tijolos: muros que faltavam
+  fam('bricks', 'Tijolos', 'Brick', { slab: false, wall: true }); fam('stone_bricks', 'Pedra Lavrada', 'Stone Brick', { slab: false, wall: true });
+  // corais
+  const DEAD = cube('coral_dead', 'Bloco de Coral Morto', 'Dead Coral Block', 'coral_dead', { hard: 1.2 });
+  fam('coral_pink', 'Coral Rosa', 'Pink Coral'); fam('coral_yellow', 'Coral Amarelo', 'Yellow Coral'); fam('coral_blue', 'Coral Azul', 'Blue Coral');
+  // vaso, alga seca, esmeralda, basalto, cerca de raízes
+  cube('flower_pot', 'Vaso de Flor', 'Flower Pot', { top: 'flower_pot_top', bottom: 'flower_pot_bottom', side: 'flower_pot_side' }, { hard: 0.6, tool: 'pickaxe', snd: 'stone' });
+  shaped(['B B', ' B '], { B: 'brick' }, 'flower_pot');
+  cube('dried_kelp_block', 'Bloco de Alga Seca', 'Dried Kelp Block', { top: 'dried_kelp_top', bottom: 'dried_kelp_top', side: 'dried_kelp_side' }, { hard: 0.5, tool: 'hoe', snd: 'grass' }); FLAMMABLE[id - 1] = 1;
+  cube('emerald_block', 'Bloco de Esmeralda', 'Block of Emerald', 'emerald_block', { hard: 5, tier: 3 });
+  shaped(['EEE', 'EEE', 'EEE'], { E: 'emerald' }, 'emerald_block'); shapeless(['emerald_block'], 'emerald', 9);
+  cube('polished_basalt', 'Basalto Polido', 'Polished Basalt', { top: 'basalt_polished_top', bottom: 'basalt_polished_top', side: 'basalt_polished_side' }, { hard: 1.5 });
+  shaped(['XX', 'XX'], { X: 'basalt' }, 'polished_basalt', 4);
+  { const rb = BL[BID.mangrove_roots], i = id++; add(i, 'roots_fence', 'Cerca de Raízes', { opaque: false, shape: 'box', boxes: 'fence', hard: 1, tool: 'axe', snd: 'wood', t: 'stone' }).tex = rb.tex; FLAMMABLE[i] = 1; EN.roots_fence = 'Root Fence'; shaped(['RSR', 'RSR'], { R: 'mangrove_roots', S: 'stick' }, 'roots_fence', 3); }
+  // ---- receitas de itens soltos
+  shapeless(['mangrove_roots'], 'stick', 2); shapeless(['shrub'], 'stick', 2); shaped(['DDD', 'DDD', 'DDD'], { D: 'dry_grass' }, 'hay');
+  shapeless(['cobweb'], 'string', 2); shapeless(['fern'], 'bone_meal'); shapeless(['lavender'], 'purple_dye'); shapeless(['red_mushroom_block'], 'red_mushroom', 2); shapeless(['brown_mushroom_block'], 'brown_mushroom', 2);
+  shapeless(['coral_pink'], 'pink_dye'); shapeless(['coral_yellow'], 'yellow_dye'); shapeless(['coral_blue'], 'cyan_dye');
+  shapeless(['cosmos'], 'magenta_dye'); shapeless(['marigold'], 'orange_dye'); shapeless(['bluebell'], 'blue_dye');
+  for (const c of ['white', 'gray', 'brown', 'red', 'orange', 'yellow']) if (IID['terracotta_' + c] !== undefined && IID[c + '_dye'] !== undefined) shaped(['TTT', 'TDT', 'TTT'], { T: 'terracotta', D: c + '_dye' }, 'terracotta_' + c, 8);
+  smelt('kelp', 'dried_kelp_block');
+  FUEL[IID.kelp] = 4; FUEL[IID.dried_kelp_block] = 90; FUEL[IID.dry_grass] = 4; FUEL[IID.mangrove_roots] = 6; FUEL[IID.shrub] = 4; FUEL[IID.muddy_roots] = 6; FUEL[IID.roots_fence] = 8;
+  for (const k in EN) if (IID[k] !== undefined && IT[IID[k]]) IT[IID[k]].en = EN[k];
+  // ---- coral colocado fora d'água seca depois de um tempo
+  { const CORALS = ['coral_pink', 'coral_yellow', 'coral_blue'].map(k => BID[k]); const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    const bc = G.blockChanged; G.blockChanged = function (x, y, z, o, n) { const r = bc.apply(this, arguments); const w = this.world;
+      if (w && window._placing && CORALS.includes(n)) { const wet = () => N6.some(([a, b, c]) => LIQT[w.getBlock(x + a, y + b, z + c)] === 1);
+        if (!wet()) setTimeout(() => { try { if (G.world === w && CORALS.includes(w.getBlock(x, y, z)) && !wet()) w.setBlock(x, y, z, DEAD); } catch (e) {} }, 20000 + Math.random() * 20000); }
+      return r; }; }
+  // ---- ícones e texturas (a imagem de texturas do arquivo apaga as pintadas por código, então repinta)
+  const mkIcons = () => { for (const i of MINE) { const it = IT[i], b = BL[i]; if (!it || it.canvas || !b) continue; let c = null;
+      try { if (b.boxes) c = render3DIcon(heldBlockGeo(i, 1), G.matSolid, b.boxes === 'fence' ? -1.5 : 1.5); else c = isoBlockIcon(b.tex.top, b.tex.side, b.tex.side, false); } catch (e) { c = null; }
+      if (c) { it.canvas = c; ICONS[i] = c.toDataURL(); } } };
+  { const tiles = TK.map(k => T[k]).map(i => [i, actx.getImageData((i % 16) * 16, Math.floor(i / 16) * 16, 16, 16)]);
+    const back = () => { for (const [i, d] of tiles) { actx.clearRect((i % 16) * 16, Math.floor(i / 16) * 16, 16, 16); actx.putImageData(d, (i % 16) * 16, Math.floor(i / 16) * 16); } if (G.atlasTex) G.atlasTex.needsUpdate = true; };
+    let tries = 0; const iv = setInterval(() => { if (window._atlasFromFile) { back(); clearInterval(iv); setTimeout(back, 1500); } else if (++tries > 240) clearInterval(iv); }, 250); }
+  mkIcons(); const ow = UI.openWindow; UI.openWindow = function () { mkIcons(); return ow.apply(this, arguments); };
+  if (window.VM_calcWave) { setTimeout(window.VM_calcWave, 1600); }
 })();

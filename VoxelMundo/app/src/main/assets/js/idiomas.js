@@ -74,3 +74,24 @@ it:{"Stargazer":"Osservatore di Stelle","Comet Hunter":"Cacciatore di Comete","U
     if (L === 'de') for (const k in out) out[k] = out[k].charAt(0).toUpperCase() + out[k].slice(1);
     Object.assign(VM_LANGS[L], out); }
 })();
+
+(function () {
+  const BASE = { // inglês: [es, fr, de, it]
+    'Packed Mud': ['Barro compactado', 'Boue compactée', 'Gepresster Schlamm', 'Fango compattato'], 'Mud Bricks': ['Ladrillos de barro', 'Briques de boue', 'Schlammziegel', 'Mattoni di fango'],
+    'Muddy Mangrove Roots': ['Raíces de manglar con barro', 'Racines de palétuvier boueuses', 'Schlammige Mangrovenwurzeln', 'Radici di mangrovia fangose'], 'Polished Travertine': ['Travertino pulido', 'Travertin poli', 'Polierter Travertin', 'Travertino levigato'],
+    'Travertine Bricks': ['Ladrillos de travertino', 'Briques de travertin', 'Travertinziegel', 'Mattoni di travertino'], 'Travertine Pillar': ['Pilar de travertino', 'Pilier de travertin', 'Travertinsäule', 'Pilastro di travertino'],
+    'Dried Earth Bricks': ['Ladrillos de tierra seca', 'Briques de terre séchée', 'Trockenlehmziegel', 'Mattoni di terra secca'], 'Dead Coral Block': ['Bloque de coral muerto', 'Bloc de corail mort', 'Toter Korallenblock', 'Blocco di corallo morto'],
+    'Flower Pot': ['Maceta', 'Pot de fleurs', 'Blumentopf', 'Vaso da fiori'], 'Dried Kelp Block': ['Bloque de algas secas', 'Bloc d’algues séchées', 'Getrockneter Algenblock', 'Blocco di alghe essiccate'],
+    'Block of Emerald': ['Bloque de esmeralda', 'Bloc d’émeraude', 'Smaragdblock', 'Blocco di smeraldo'], 'Polished Basalt': ['Basalto pulido', 'Basalte poli', 'Polierter Basalt', 'Basalto levigato'], 'Root Fence': ['Valla de raíces', 'Barrière de racines', 'Wurzelzaun', 'Recinto di radici'] };
+  const MAT = { // material (para laje/escada/muro): [es, fr, de, it]
+    'Mud Brick': ['ladrillos de barro', 'briques de boue', 'Schlammziegel', 'mattoni di fango'], 'Travertine': ['travertino', 'travertin', 'Travertin', 'travertino'], 'Polished Travertine': ['travertino pulido', 'travertin poli', 'polierter Travertin', 'travertino levigato'],
+    'Travertine Brick': ['ladrillos de travertino', 'briques de travertin', 'Travertinziegel', 'mattoni di travertino'], 'Dried Earth Brick': ['ladrillos de tierra seca', 'briques de terre séchée', 'Trockenlehmziegel', 'mattoni di terra secca'],
+    'Brick': ['ladrillos', 'briques', 'Ziegel', 'mattoni'], 'Stone Brick': ['ladrillos de piedra', 'briques de pierre', 'Steinziegel', 'mattoni di pietra'],
+    'Pink Coral': ['coral rosa', 'corail rose', 'Rosa Koralle', 'corallo rosa'], 'Yellow Coral': ['coral amarillo', 'corail jaune', 'Gelbe Koralle', 'corallo giallo'], 'Blue Coral': ['coral azul', 'corail bleu', 'Blaue Koralle', 'corallo blu'] };
+  const SUF = { es: { Slab: 'Losa de ', Stairs: 'Escaleras de ', Wall: 'Muro de ' }, fr: { Slab: 'Dalle en ', Stairs: 'Escalier en ', Wall: 'Muret en ' }, de: { Slab: '', Stairs: '', Wall: '' }, it: { Slab: 'Lastra di ', Stairs: 'Scale di ', Wall: 'Muro di ' } };
+  const DES = { Slab: 'stufe', Stairs: 'treppe', Wall: 'mauer' };
+  ['es', 'fr', 'de', 'it'].forEach((L, li) => { if (!(window.VM_LANGS && VM_LANGS[L])) return; const out = {};
+    for (const k in BASE) out[k] = BASE[k][li];
+    for (const m in MAT) for (const s of ['Slab', 'Stairs', 'Wall']) { const n = MAT[m][li]; out[m + ' ' + s] = L === 'de' ? n.charAt(0).toUpperCase() + n.slice(1) + '-' + DES[s].charAt(0).toUpperCase() + DES[s].slice(1) : SUF[L][s] + n; }
+    Object.assign(VM_LANGS[L], out); });
+})();
