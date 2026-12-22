@@ -1991,7 +1991,7 @@ const Climate = {
     const d = (G.day || 0) + (G.time || 0) / 24000 + len * 0.5, yr = d / (len * 4), y = yr - Math.floor(yr), s4 = y * 4, idx = Math.floor(s4) % 4;
     return { y, idx, f: s4 - Math.floor(s4), day: Math.floor((s4 - Math.floor(s4)) * len) + 1, len };
   },
-  setLen(n) { const bl = BL.find(x => x && x.key === 'birch_leaves'); if (bl) bl.seasonal = true; n = n | 0; SEAS.len = n >= 7 && n <= 32 ? n : 0; SEAS.key = -1; SEAS.cache = []; SEAS.t = [1, 1, 1]; if (!SEAS.len) { this.apply(true); } },
+  setLen(n) { const bl = BL.find(x => x && x.key === 'birch_leaves'); if (bl) bl.seasonal = true; n = n | 0; SEAS.len = 0; /* estações desligadas */ SEAS.key = -1; SEAS.cache = []; SEAS.t = [1, 1, 1]; if (!SEAS.len) { this.apply(true); } },
   seasonTick(force) { // atualiza a cor das folhas/grama aos poucos (32 passos por ano)
     const I = this.info(); if (!I) return; SEAS.y = I.y; SEAS.idx = I.idx; SEAS.f = I.f; SEAS.day = I.day;
     const k = Math.round(I.y * 32) % 32; if (k === SEAS.key && !force) return; SEAS.key = k;
@@ -2005,6 +2005,7 @@ const Climate = {
   },
   weatherMul() { return SEAS.len ? [0.7, 1.6, 0.75, 1.0][SEAS.idx] : 1; }, // duração do tempo bom (primavera/outono chovem mais, verão é seco)
   tempAt(x, y, z, ctx) { // temperatura do ar neste ponto (graus)
+    return null; // temperatura desligada
     const w = G.world; if (!w || w.dim !== 'overworld') return null; const I = this.info();
     const fx = Math.floor(x), fz = Math.floor(z), t = w.climate(fx, fz)[0]; let bio = 0; const key = (fx >> 3) + ',' + (fz >> 3);
     if (this._bk !== key || performance.now() - (this._bt || 0) > 4000) { this._bk = key; this._bt = performance.now(); this._bio = w.biomeAt(fx, fz, w.heightAt(fx, fz)); } bio = this._bio;
@@ -2031,6 +2032,7 @@ const Climate = {
       const c = [[0.95, 0.5, 0.1], [0.85, 0.3, 0.08], [0.9, 0.72, 0.15], [0.62, 0.34, 0.1]][Math.random() * 4 | 0]; Particles.spawn(fx + 0.5, fy - 0.1, fz + 0.5, c, 1, 0.9, 14, 0.9, 0.35); }
   },
   tick(p, dt) {
+    this.stage = 0; this.setFx(0, 0); return; // temperatura e estações desligadas
     this.leafFall(p, dt);
     if (!G.world || G.world.dim !== 'overworld' || p.dead) { this.stage = 0; this.setFx(0, 0); return; }
     this.seasonTick(false);
