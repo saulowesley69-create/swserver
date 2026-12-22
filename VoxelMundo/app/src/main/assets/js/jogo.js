@@ -4345,6 +4345,7 @@ class Javardo extends Mob {
 }
 MOB_CLASS.javardo = Javardo;
 
+const BIG_HAB = { brown_bear: [1, 28, 21], polar_bear: [3, 17], panda: [29], puma: [6, 1], alligator: [9, 8], crocodile: [7, 8, 9], dolphin: [4, 18, 19, 20], orca: [4, 18, 20], whale: [18, 19, 20, 4], sperm_whale: [18, 4, 19] };
 // ---------- ANIMAIS NOVOS: ursos, onça, jacaré, crocodilo, golfinho, orca e baleias ----------
 Object.assign(MOB_TYPES, {
   brown_bear: { name: 'Urso-Pardo', hp: 30, w: 0.5, h: 1.35, speed: 2.7, snd: 'cow', hostile: 'neutral', dmg: [4, 6, 9], drops: [['fur', 2, 4], ['beef', 1, 2]], xp: 5 },
@@ -5777,7 +5778,7 @@ const G = {
   // ---------- SPAWN DE MOBS ----------
   spawnTick(dt) {
     this.spawnT -= dt; if (this.spawnT > 0) return; this.spawnT = 1.2; const p = this.player, w = this.world; if (p.mode === 'spectator') return;
-    let pas = 0, hos = 0; for (const e of this.entities) if (e instanceof Mob) { if (e.T.hostile) hos++; else pas++; }
+    let pas = 0, hos = 0; for (const e of this.entities) if (e instanceof Mob) { if (BIG_HAB[e.type]) continue; if (e.T.hostile) hos++; else pas++; }
     if (w.dim === 'end') { let n = 0; for (const e of this.entities) if (e instanceof Wanderer) n++; if (n < 7 && Math.random() < 0.5) { const a = Math.random() * 6.28, dd = 14 + Math.random() * 30, x = Math.floor(p.pos.x + Math.cos(a) * dd), z = Math.floor(p.pos.z + Math.sin(a) * dd); if (w.chunks.has(ckey(x >> 4, z >> 4))) for (let y = Math.min(WH - 4, Math.floor(p.pos.y) + 20); y > 20; y--) { if (w.getBlock(x, y - 1, z) === BID.end_stone && !w.getBlock(x, y, z) && !w.getBlock(x, y + 1, z) && !w.getBlock(x, y + 2, z)) { this.entities.push(new Wanderer(x + 0.5, y, z + 0.5)); break; } } } return; }
     if (w.dim === 'overworld') {
       for (const s of w.structsNear(p.pos.x, p.pos.z, 70, 'village')) { let n = 0; for (const e of this.entities) if (e instanceof Villager && Math.hypot(e.home.x - s.x, e.home.z - s.z) < 40) n++; if (n < 4 && w.chunks.has(ckey(s.x >> 4, s.z >> 4))) { const a = Math.random() * 6.28, x = Math.floor(s.x + Math.cos(a) * (4 + Math.random() * 5)), z = Math.floor(s.z + Math.sin(a) * (4 + Math.random() * 5)), y = w.topAt(x, z) + 1; if (SOLID[w.getBlock(x, y - 1, z)] && !w.getBlock(x, y, z) && !w.getBlock(x, y + 1, z)) this.entities.push(new Villager(x + 0.5, y, z + 0.5, n % 4, s.seed + n)); } }
@@ -5800,15 +5801,20 @@ const G = {
     }
     if (fish < 8 && Math.random() < 0.5) { const [x, z] = tryPos(8, 30); if (w.chunks.has(ckey(x >> 4, z >> 4)) && LIQT[w.getBlock(x, SEA, z)] === 1 && LIQT[w.getBlock(x, SEA - 3, z)] === 1) { const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const fx = x + 0.3 + Math.random() * 0.4, fz = z + 0.3 + Math.random() * 0.4, fy = SEA - 0.9 - Math.random() * 1.8; if (LIQT[w.getBlock(Math.floor(fx), Math.floor(fy), Math.floor(fz))] === 1 && LIQT[w.getBlock(Math.floor(fx), Math.floor(fy + 0.4), Math.floor(fz))] === 1) this.entities.push(new Fish(fx, fy, fz)); } } }
     // animais grandes: ursos, panda, onça, jacaré/crocodilo e baleias (spawn por bioma)
+    // cada animal grande só vive no bioma dele: se saiu do habitat (ou o jacaré longe da água) some quando ninguém está vendo
+    for (const e of this.entities.slice()) { const hab = BIG_HAB[e.type]; if (!hab || !(e instanceof Mob) || e.dying) continue; const dp = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z); if (dp < 20) continue;
+      const bx = Math.floor(e.pos.x), bz = Math.floor(e.pos.z); let bad = !hab.includes(w.biomeAt(bx, bz, w.heightAt(bx, bz)));
+      if (!bad && (e.type === 'alligator' || e.type === 'crocodile')) { let wet = false; const by = Math.floor(e.pos.y); for (let dx = -9; dx <= 9 && !wet; dx += 3) for (let dz = -9; dz <= 9 && !wet; dz += 3) for (let dy = -2; dy <= 1; dy++) if (LIQT[w.getBlock(bx + dx, by + dy, bz + dz)] === 1) { wet = true; break; } bad = !wet; }
+      if (bad || dp > 120) e.remove(); }
     { let big = 0, semi = 0, ceta = 0; for (const e of this.entities) { if (e instanceof Cetacean) ceta++; else if (e.type === 'alligator' || e.type === 'crocodile') semi++; else if (e.type === 'brown_bear' || e.type === 'polar_bear' || e.type === 'panda' || e.type === 'puma') big++; }
       const okGround = (x, y, z) => { const g = w.getBlock(x, y, z); return g && SOLID[g] && !LIQT[g] && !BL[g].key.includes('leaves') && !w.getBlock(x, y + 1, z) && !w.getBlock(x, y + 2, z); };
-      if (big < 4 && Math.random() < 0.14) { const [x, z] = tryPos(28, 58); if (w.chunks.has(ckey(x >> 4, z >> 4))) { const y = w.topAt(x, z), bio = w.biomeAt(x, z, w.heightAt(x, z)); const BP = { 1: ['brown_bear', 'brown_bear', 'puma'], 28: ['brown_bear'], 21: ['brown_bear'], 3: ['polar_bear'], 17: ['polar_bear'], 29: ['panda', 'panda'], 6: ['puma', 'puma'], 13: ['puma'] }[bio];
+      if (big < 5 && Math.random() < 0.3) { const [x, z] = tryPos(28, 58); if (w.chunks.has(ckey(x >> 4, z >> 4))) { const y = w.topAt(x, z), bio = w.biomeAt(x, z, w.heightAt(x, z)); const BP = { 1: ['brown_bear', 'brown_bear', 'puma'], 28: ['brown_bear'], 21: ['brown_bear'], 3: ['polar_bear'], 17: ['polar_bear'], 29: ['panda', 'panda'], 6: ['puma', 'puma'] }[bio];
         if (BP && okGround(x, y, z)) { const tp = BP[Math.floor(Math.random() * BP.length)], n = tp === 'panda' ? 1 + Math.floor(Math.random() * 2) : 1; for (let i = 0; i < n; i++) this.entities.push(makeMob(tp, x + 0.5 + i, y + 1, z + 0.5)); } } }
-      if (semi < 3 && Math.random() < 0.12) { const [x, z] = tryPos(22, 48); if (w.chunks.has(ckey(x >> 4, z >> 4))) { const y = w.topAt(x, z), bio = w.biomeAt(x, z, w.heightAt(x, z)); const SP = { 9: ['alligator', 'alligator', 'crocodile'], 8: ['crocodile', 'alligator'], 7: ['crocodile'], 5: ['crocodile'] }[bio];
+      if (semi < 4 && Math.random() < 0.3) { const [x, z] = tryPos(22, 48); if (w.chunks.has(ckey(x >> 4, z >> 4))) { const y = w.topAt(x, z), bio = w.biomeAt(x, z, w.heightAt(x, z)); const SP = { 9: ['alligator', 'alligator', 'crocodile'], 8: ['crocodile', 'alligator'], 7: ['crocodile'] }[bio];
         if (SP && okGround(x, y, z)) { let wet = false; for (let dx = -3; dx <= 3 && !wet; dx++) for (let dz = -3; dz <= 3 && !wet; dz++) if (LIQT[w.getBlock(x + dx, y, z + dz)] === 1 || LIQT[w.getBlock(x + dx, y - 1, z + dz)] === 1) wet = true;
           if (wet) { const tp = SP[Math.floor(Math.random() * SP.length)]; for (let i = 0, n = 1 + Math.floor(Math.random() * 2); i < n; i++) this.entities.push(makeMob(tp, x + 0.5 + i * 1.5, y + 1, z + 0.5)); } } } }
-      if (ceta < 5 && Math.random() < 0.15) { const [x, z] = tryPos(30, 70); if (w.chunks.has(ckey(x >> 4, z >> 4))) { const hgt = w.heightAt(x, z), bio = w.biomeAt(x, z, hgt);
-        if (hgt < SEA - 9 && [4, 18, 19, 20].includes(bio) && LIQT[w.getBlock(x, SEA - 1, z)] === 1) { const deep = hgt < SEA - 17; let opts = ['dolphin', 'dolphin']; if (bio === 20) opts = deep ? ['orca', 'whale', 'orca'] : ['orca']; else if (bio !== 19 && deep) opts = ['dolphin', 'orca', 'whale', 'sperm_whale']; else if (bio === 19) opts = deep ? ['dolphin', 'dolphin', 'whale'] : ['dolphin'];
+      if (ceta < 6 && Math.random() < 0.3) { const [x, z] = tryPos(30, 70); if (w.chunks.has(ckey(x >> 4, z >> 4))) { const hgt = w.heightAt(x, z), bio = w.biomeAt(x, z, hgt);
+        if (hgt < SEA - 6 && [4, 18, 19, 20].includes(bio) && LIQT[w.getBlock(x, SEA - 1, z)] === 1) { const deep = hgt < SEA - 17; let opts = ['dolphin', 'dolphin']; if (bio === 20) opts = deep ? ['orca', 'whale', 'orca'] : ['orca']; else if (bio !== 19 && deep) opts = ['dolphin', 'orca', 'whale', 'sperm_whale']; else if (bio === 19) opts = deep ? ['dolphin', 'dolphin', 'whale'] : ['dolphin'];
           const tp = opts[Math.floor(Math.random() * opts.length)], n = tp === 'dolphin' ? 2 + Math.floor(Math.random() * 3) : tp === 'orca' ? 1 + Math.floor(Math.random() * 2) : 1;
           for (let i = 0; i < n; i++) { const fx = x + 0.5 + (Math.random() - 0.5) * 6, fz = z + 0.5 + (Math.random() - 0.5) * 6, fy = tp === 'dolphin' ? SEA - 2.5 : SEA - 6 - Math.random() * Math.min(8, hgt ? SEA - hgt - 8 : 4); if (inWaterAt(fx, fy, fz) && inWaterAt(fx, fy + 1.5, fz) && inWaterAt(fx, fy - 1.2, fz)) this.entities.push(makeMob(tp, fx, fy, fz)); } } } }
     }
