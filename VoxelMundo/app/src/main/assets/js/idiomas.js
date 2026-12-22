@@ -55,3 +55,22 @@ it:{"Stargazer":"Osservatore di Stelle","Comet Hunter":"Cacciatore di Comete","U
  de: {"Prairie":"Prärie","Flower Meadow":"Blumenwiese","Shrubland":"Buschland","Mediterranean Woods":"Mittelmeerwald","Dunes":"Dünen","Cold Desert":"Kalte Wüste","Wasteland":"Ödland","Hot Springs":"Heiße Quellen","Mangrove Swamp":"Mangrovensumpf","Dead Marsh":"Toter Sumpf","Frozen Forest":"Gefrorener Wald","Coral Reef":"Korallenriff","Kelp Forest":"Algenwald","Mud":"Schlamm","Mangrove Roots":"Mangrovenwurzeln","Kelp":"Tang","Seagrass":"Seegras","Pink Coral Block":"Rosa Korallenblock","Yellow Coral Block":"Gelber Korallenblock","Blue Coral Block":"Blauer Korallenblock","Cosmos":"Kosmee","Marigold":"Ringelblume","Bluebell":"Glockenblume","Shrub":"Strauch","Dry Grass":"Trockenes Gras","Travertine":"Travertin","Cracked Earth":"Rissige Erde"},
  it: {"Prairie":"Prateria","Flower Meadow":"Prato fiorito","Shrubland":"Macchia","Mediterranean Woods":"Bosco mediterraneo","Dunes":"Dune","Cold Desert":"Deserto freddo","Wasteland":"Terra desolata","Hot Springs":"Sorgenti termali","Mangrove Swamp":"Mangrovie","Dead Marsh":"Palude morta","Frozen Forest":"Foresta ghiacciata","Coral Reef":"Barriera corallina","Kelp Forest":"Foresta di alghe","Mud":"Fango","Mangrove Roots":"Radici di mangrovia","Kelp":"Alga","Seagrass":"Posidonia","Pink Coral Block":"Blocco di corallo rosa","Yellow Coral Block":"Blocco di corallo giallo","Blue Coral Block":"Blocco di corallo blu","Cosmos":"Cosmea","Marigold":"Calendula","Bluebell":"Campanula","Shrub":"Arbusto","Dry Grass":"Erba secca","Travertine":"Travertino","Cracked Earth":"Terra screpolata"}
 }; for (const k in A) if (window.VM_LANGS && VM_LANGS[k]) Object.assign(VM_LANGS[k], A[k]); })();
+
+(function () {
+  const SPN = { es: { Mangrove: 'Manglar', Palm: 'Palmera', Maple: 'Arce', Olive: 'Olivo', Oak: 'Roble', Spruce: 'Abeto', Birch: 'Abedul', Jungle: 'Jungla', Acacia: 'Acacia', Cherry: 'Cerezo', 'Dark Oak': 'Roble oscuro', Crimson: 'Carmesí', Warped: 'Distorsionado' },
+    fr: { Mangrove: 'Palétuvier', Palm: 'Palmier', Maple: 'Érable', Olive: 'Olivier', Oak: 'Chêne', Spruce: 'Épicéa', Birch: 'Bouleau', Jungle: 'Jungle', Acacia: 'Acacia', Cherry: 'Cerisier', 'Dark Oak': 'Chêne noir', Crimson: 'Carmin', Warped: 'Biscornu' },
+    de: { Mangrove: 'Mangrove', Palm: 'Palme', Maple: 'Ahorn', Olive: 'Olive', Oak: 'Eiche', Spruce: 'Fichte', Birch: 'Birke', Jungle: 'Dschungel', Acacia: 'Akazie', Cherry: 'Kirsche', 'Dark Oak': 'Schwarzeiche', Crimson: 'Karmesin', Warped: 'Wirr' },
+    it: { Mangrove: 'Mangrovia', Palm: 'Palma', Maple: 'Acero', Olive: 'Ulivo', Oak: 'Quercia', Spruce: 'Abete', Birch: 'Betulla', Jungle: 'Giungla', Acacia: 'Acacia', Cherry: 'Ciliegio', 'Dark Oak': 'Quercia scura', Crimson: 'Cremisi', Warped: 'Distorto' } };
+  const TPL = { es: { Log: 'Tronco de ', Planks: 'Tablones de ', Leaves: 'Hojas de ', Sapling: 'Brote de ', Slab: 'Losa de ', Stairs: 'Escaleras de ', Fence: 'Valla de ', 'Fence Gate': 'Puerta de valla de ', Door: 'Puerta de ', Trapdoor: 'Trampilla de ' },
+    fr: { Log: 'Bûche de ', Planks: 'Planches de ', Leaves: 'Feuilles de ', Sapling: 'Pousse de ', Slab: 'Dalle de ', Stairs: 'Escalier en ', Fence: 'Barrière en ', 'Fence Gate': 'Portillon en ', Door: 'Porte en ', Trapdoor: 'Trappe en ' },
+    de: { Log: '', Planks: '', Leaves: '', Sapling: '', Slab: '', Stairs: '', Fence: '', 'Fence Gate': '', Door: '', Trapdoor: '' },
+    it: { Log: 'Tronco di ', Planks: 'Assi di ', Leaves: 'Foglie di ', Sapling: 'Germoglio di ', Slab: 'Lastra di ', Stairs: 'Scale di ', Fence: 'Recinto di ', 'Fence Gate': 'Cancello di ', Door: 'Porta di ', Trapdoor: 'Botola di ' } };
+  const DE = { Log: 'stamm', Planks: 'bretter', Leaves: 'laub', Sapling: 'setzling', Slab: 'stufe', Stairs: 'treppe', Fence: 'zaun', 'Fence Gate': 'zauntor', Door: 'tür', Trapdoor: 'falltür' };
+  const NEWS = ['Mangrove', 'Palm', 'Maple', 'Olive'], OLDS = ['Oak', 'Spruce', 'Birch', 'Jungle', 'Acacia', 'Cherry', 'Dark Oak', 'Crimson', 'Warped'];
+  for (const L of ['es', 'fr', 'de', 'it']) { if (!(window.VM_LANGS && VM_LANGS[L])) continue; const out = {};
+    const put = (sp, kind) => { const n = SPN[L][sp]; out[sp + ' ' + kind] = L === 'de' ? n + DE[kind] : TPL[L][kind] + n; };
+    for (const sp of NEWS) for (const k of Object.keys(DE)) put(sp, k);
+    for (const sp of OLDS) { if (sp !== 'Oak') put(sp, 'Door'); put(sp, 'Trapdoor'); }
+    if (L === 'de') for (const k in out) out[k] = out[k].charAt(0).toUpperCase() + out[k].slice(1);
+    Object.assign(VM_LANGS[L], out); }
+})();
