@@ -95,3 +95,12 @@ it:{"Stargazer":"Osservatore di Stelle","Comet Hunter":"Cacciatore di Comete","U
     for (const m in MAT) for (const s of ['Slab', 'Stairs', 'Wall']) { const n = MAT[m][li]; out[m + ' ' + s] = L === 'de' ? n.charAt(0).toUpperCase() + n.slice(1) + '-' + DES[s].charAt(0).toUpperCase() + DES[s].slice(1) : SUF[L][s] + n; }
     Object.assign(VM_LANGS[L], out); });
 })();
+
+(function () {
+  const A = {
+    es: { 'Tomato': 'Tomate', 'Corn': 'Maíz', 'Cooked Corn': 'Maíz cocido', 'Onion': 'Cebolla', 'Lettuce': 'Lechuga', 'Strawberry': 'Fresa', 'Bell Pepper': 'Pimiento', 'Banana': 'Plátano', 'Salad': 'Ensalada', 'Tomato Soup': 'Sopa de tomate', 'Banana Bread': 'Pan de plátano', 'Banana Stem': 'Tronco de bananera', 'Banana Leaves': 'Hojas de bananera', 'Banana Sapling': 'Brote de bananera', 'Green Banana Bunch': 'Racimo de plátanos verdes', 'Banana Bunch': 'Racimo de plátanos', 'Banana Grove': 'Platanal' },
+    fr: { 'Tomato': 'Tomate', 'Corn': 'Maïs', 'Cooked Corn': 'Maïs cuit', 'Onion': 'Oignon', 'Lettuce': 'Laitue', 'Strawberry': 'Fraise', 'Bell Pepper': 'Poivron', 'Banana': 'Banane', 'Salad': 'Salade', 'Tomato Soup': 'Soupe de tomate', 'Banana Bread': 'Pain à la banane', 'Banana Stem': 'Tronc de bananier', 'Banana Leaves': 'Feuilles de bananier', 'Banana Sapling': 'Pousse de bananier', 'Green Banana Bunch': 'Régime de bananes vertes', 'Banana Bunch': 'Régime de bananes', 'Banana Grove': 'Bananeraie' },
+    de: { 'Tomato': 'Tomate', 'Corn': 'Mais', 'Cooked Corn': 'Gekochter Mais', 'Onion': 'Zwiebel', 'Lettuce': 'Salat', 'Strawberry': 'Erdbeere', 'Bell Pepper': 'Paprika', 'Banana': 'Banane', 'Salad': 'Gemischter Salat', 'Tomato Soup': 'Tomatensuppe', 'Banana Bread': 'Bananenbrot', 'Banana Stem': 'Bananenstamm', 'Banana Leaves': 'Bananenblätter', 'Banana Sapling': 'Bananensetzling', 'Green Banana Bunch': 'Grüne Bananenstaude', 'Banana Bunch': 'Bananenstaude', 'Banana Grove': 'Bananenhain' },
+    it: { 'Tomato': 'Pomodoro', 'Corn': 'Mais', 'Cooked Corn': 'Mais cotto', 'Onion': 'Cipolla', 'Lettuce': 'Lattuga', 'Strawberry': 'Fragola', 'Bell Pepper': 'Peperone', 'Banana': 'Banana', 'Salad': 'Insalata', 'Tomato Soup': 'Zuppa di pomodoro', 'Banana Bread': 'Pane alla banana', 'Banana Stem': 'Fusto di banano', 'Banana Leaves': 'Foglie di banano', 'Banana Sapling': 'Germoglio di banano', 'Green Banana Bunch': 'Casco di banane verdi', 'Banana Bunch': 'Casco di banane', 'Banana Grove': 'Bananeto' } };
+  for (const k in A) if (window.VM_LANGS && VM_LANGS[k]) Object.assign(VM_LANGS[k], A[k]);
+})();
