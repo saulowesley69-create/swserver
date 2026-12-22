@@ -11564,32 +11564,55 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     { k: 'strawberry', pt: 'Morango', en: 'Strawberry', base: 1416, style: 'berry', food: [2, 1.2], drop: [2, 3] },
     { k: 'pepper', pt: 'Pimentão', en: 'Bell Pepper', base: 1420, style: 'pepper', leaf: [52, 128, 50], green: [96, 170, 60], ripe: [210, 44, 30], food: [2, 1.2], drop: [2, 3] }
   ];
-  const stem = (px, h, a, b) => { for (let y = 15; y > 15 - h; y--) { px(7, y, a); px(8, y, b); } };
-  const PAINT = {
-    bush: (c, s) => (px, r) => { clr(px); const h = [3, 7, 10, 12][s]; stem(px, h, [84, 120, 48], [70, 104, 40]); const nb = [2, 5, 8, 11][s];
-      for (let i = 0; i < nb; i++) { const cy = 15 - Math.max(1, Math.floor(r() * h)), cx = 8 + Math.round((r() - 0.5) * (2 + s * 2.4)); disc(px, cx, cy, 1.6 + s * 0.35, 1.5 + s * 0.3, c.leaf, r, true); }
-      if (s >= 2) for (let i = 0; i < (s === 2 ? 3 : 5); i++) { const cy = 15 - Math.floor(r() * Math.max(3, h - 1)), cx = 8 + Math.round((r() - 0.5) * (3 + s * 2)); disc(px, cx, cy, 1.4, 1.4, s === 2 ? c.green : c.ripe, r, true); } },
-    pepper: (c, s) => (px, r) => { clr(px); const h = [3, 7, 10, 12][s]; stem(px, h, [84, 120, 48], [70, 104, 40]); const nb = [2, 5, 8, 10][s];
-      for (let i = 0; i < nb; i++) { const cy = 15 - Math.max(1, Math.floor(r() * h)), cx = 8 + Math.round((r() - 0.5) * (2 + s * 2.2)); disc(px, cx, cy, 1.6 + s * 0.3, 1.5 + s * 0.3, c.leaf, r, true); }
-      if (s >= 2) for (let i = 0; i < (s === 2 ? 3 : 4); i++) { const cy = 15 - Math.floor(r() * Math.max(4, h - 2)) - 1, cx = 8 + Math.round((r() - 0.5) * (3 + s * 2)); disc(px, cx, cy, 0.95, 1.8, s === 2 ? c.green : c.ripe, r, true); } },
-    corn: (c, s) => (px, r) => { clr(px); const h = [4, 8, 12, 15][s]; for (let y = 15; y > 15 - h; y--) { px(8, y, [96, 156, 52]); px(7, y, [76, 128, 42]); }
-      for (let k = 0; 3 * k + 2 < h; k++) { const y = 14 - 3 * k, d = k % 2 ? 1 : -1, L = 2 + Math.min(2, s); for (let i = 1; i <= L; i++) px(8 + d * i, y + (i > 1 ? 1 : 0), [92 + i * 6, 160 - i * 4, 50]); }
-      if (s === 3) { for (const [ex, ey] of [[9, 6], [5, 9]]) { for (let y = 0; y < 5; y++) { px(ex, ey + y, [232, 190, 58]); px(ex + 1, ey + y, [214, 168, 44]); } px(ex - 1, ey + 1, [100, 160, 56]); px(ex + 2, ey + 2, [100, 160, 56]); } for (const x of [7, 8, 9]) px(x, 0, [190, 150, 70]); } },
-    tuft: (c, s) => (px, r) => { clr(px); const n = [3, 5, 7, 9][s], hh = [3, 6, 9, 11][s]; for (let i = 0; i < n; i++) { const x = 3 + Math.floor(i * 10 / Math.max(1, n - 1)), h = Math.max(2, Math.round(hh * (0.75 + r() * 0.3))); for (let y = 15; y > 15 - h; y--) px(x + (y < 15 - h / 2 ? (i % 2 ? 1 : -1) * (i > n / 2 ? 0 : 0) : 0), y, sh2([96, 170, 70], 0.85 + r() * 0.3)); }
-      if (s >= 2) disc(px, 8, 14.2, s === 2 ? 1.6 : 2.6, s === 2 ? 1.2 : 1.8, [190, 120, 152], r, true); },
-    rosette: (c, s) => (px, r) => { clr(px); const rad = [2, 3.5, 5, 6.5][s]; disc(px, 8, 15 - rad * 0.55, rad, rad * 0.62, [70, 150, 60], r, false); disc(px, 8, 15 - rad * 0.6, rad * 0.62, rad * 0.4, [126, 200, 86], r, true); if (s >= 2) disc(px, 8, 15 - rad * 0.65, rad * 0.3, rad * 0.22, [170, 220, 110], r, true); },
-    berry: (c, s) => (px, r) => { clr(px); const w = [3, 5, 6, 7][s]; for (let i = 0; i < 4 + s * 2; i++) { const cx = 8 + Math.round((r() - 0.5) * w * 2), cy = 14 - Math.floor(r() * (2 + s)); disc(px, cx, cy, 1.7, 1.2, [62, 140, 50], r, true); }
-      if (s === 2) for (let i = 0; i < 4; i++) px(5 + Math.floor(r() * 7), 10 + Math.floor(r() * 4), [250, 250, 240]);
-      if (s === 3) for (let i = 0; i < 5; i++) { const cx = 4 + Math.floor(r() * 9), cy = 11 + Math.floor(r() * 4); disc(px, cx, cy, 1.3, 1.5, [220, 36, 58], r, true); px(cx, cy - 1, [250, 220, 90]); } }
-  };
+  // paleta única dos sprites das plantas (cores lisas, luz em cima e sombra embaixo, sem ruído)
+  const PL = { a: [40, 104, 44], b: [64, 144, 52], c: [108, 184, 72], d: [150, 214, 100], s: [100, 146, 58], t: [70, 106, 42], R: [218, 52, 40], r: [158, 32, 32], h: [255, 166, 136], T: [156, 204, 88], u: [108, 156, 60], Y: [246, 206, 66], y: [210, 156, 40], H: [252, 238, 154], w: [250, 250, 242], p: [198, 100, 150], q: [140, 66, 104], n: [240, 222, 206], e: [120, 86, 52], k: [112, 168, 60], j: [80, 130, 46], A: [206, 174, 92], B: [180, 40, 44] };
+  const stamp = (px, rows, x, y) => rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch !== '.' && PL[ch]) px(x + i, y + j, PL[ch]); } });
+  const mirror = rows => rows.map(r => r.split('').reverse().join(''));
+  const stemv = (px, x, y0, y1) => { for (let y = y0; y <= y1; y++) { px(x, y, PL.s); px(x + 1, y, PL.t); } };
+  const LEAF = ['.cb.', 'bccb', '.abb'], FR = ['hRR', 'RRr', 'Rrr'], FG = ['TTT', 'TTu', 'Tuu'], PR = ['bb', 'Rr', 'Rr', '.r'], PG = ['bb', 'Tu', 'Tu', '.u'];
+  const BERRY = ['hRR', 'RyR', '.rr'], FLOWER = ['.w.', 'wyw', '.w.'];
+  const BLL = ['cb...', '.bcb.', '..abj'], BLR = mirror(BLL), EAR = ['bkb', 'YHY', 'YYy', 'YHy', '.by'];
+  const TOM = [
+    px => { stemv(px, 7, 13, 15); stamp(px, LEAF, 3, 11); stamp(px, LEAF, 9, 11); },
+    px => { stemv(px, 7, 8, 15); stamp(px, LEAF, 3, 12); stamp(px, LEAF, 9, 10); stamp(px, LEAF, 3, 8); stamp(px, LEAF, 6, 5); },
+    px => { stemv(px, 7, 3, 15); for (const [x, y] of [[3, 12], [9, 11], [3, 8], [9, 7], [3, 4]]) stamp(px, LEAF, x, y); stamp(px, LEAF, 6, 1); for (const [x, y] of [[10, 13], [1, 10], [11, 9]]) stamp(px, FG, x, y); },
+    px => { stemv(px, 7, 3, 15); for (const [x, y] of [[3, 12], [9, 11], [3, 8], [9, 7], [3, 4]]) stamp(px, LEAF, x, y); stamp(px, LEAF, 6, 1); for (const [x, y] of [[10, 13], [1, 10], [11, 9], [2, 13], [11, 5]]) stamp(px, FR, x, y); }];
+  const PEP = [
+    px => { stemv(px, 7, 13, 15); stamp(px, LEAF, 3, 11); stamp(px, LEAF, 9, 11); },
+    px => { stemv(px, 7, 8, 15); stamp(px, LEAF, 3, 12); stamp(px, LEAF, 9, 10); stamp(px, LEAF, 3, 8); stamp(px, LEAF, 6, 5); },
+    px => { stemv(px, 7, 3, 15); for (const [x, y] of [[3, 12], [9, 11], [3, 8], [9, 7], [3, 4]]) stamp(px, LEAF, x, y); stamp(px, LEAF, 6, 1); for (const [x, y] of [[10, 12], [2, 9], [11, 6]]) stamp(px, PG, x, y); },
+    px => { stemv(px, 7, 3, 15); for (const [x, y] of [[3, 12], [9, 11], [3, 8], [9, 7], [3, 4]]) stamp(px, LEAF, x, y); stamp(px, LEAF, 6, 1); for (const [x, y] of [[10, 12], [2, 9], [11, 6], [3, 12]]) stamp(px, PR, x, y); }];
+  const STR = [
+    px => { stamp(px, LEAF, 4, 13); stamp(px, LEAF, 8, 13); },
+    px => { for (const [x, y] of [[2, 12], [6, 11], [10, 12], [4, 13], [8, 13]]) stamp(px, LEAF, x, y); },
+    px => { for (const [x, y] of [[1, 12], [5, 10], [10, 11], [3, 13], [8, 13], [12, 13]]) stamp(px, LEAF, x, y); stamp(px, FLOWER, 3, 8); stamp(px, FLOWER, 10, 8); },
+    px => { for (const [x, y] of [[1, 11], [5, 9], [10, 10], [3, 13], [8, 13], [12, 13]]) stamp(px, LEAF, x, y); for (const [x, y] of [[2, 12], [6, 11], [10, 12], [12, 8], [4, 8]]) stamp(px, BERRY, x, y); }];
+  const CRN = [
+    px => { stemv(px, 7, 12, 15); stamp(px, LEAF, 3, 12); stamp(px, LEAF, 9, 12); },
+    px => { stemv(px, 7, 8, 15); stamp(px, BLL, 3, 11); stamp(px, BLR, 8, 8); },
+    px => { stemv(px, 7, 3, 15); stamp(px, BLL, 3, 12); stamp(px, BLR, 8, 9); stamp(px, BLL, 3, 6); stamp(px, BLR, 8, 3); },
+    px => { stemv(px, 7, 1, 15); stamp(px, BLL, 3, 12); stamp(px, BLR, 8, 9); stamp(px, BLL, 3, 6); stamp(px, BLR, 8, 3); stamp(px, EAR, 9, 6); stamp(px, mirror(EAR), 4, 9); stamp(px, ['.A.', 'AeA'], 6, 0); }];
+  const tubes = (px, xs, hs, bulb, bx, by) => { xs.forEach((x, i) => { const h = hs[i]; for (let y = 15; y > 15 - h; y--) { const bend = y < 15 - h + 2 && i % 2 ? 1 : 0; px(x + bend, y, y > 15 - h + 1 ? PL.c : PL.d); px(x + bend + 1, y, y > 15 - h + 1 ? PL.b : PL.c); } }); if (bulb) stamp(px, bulb, bx, by); };
+  const ONI = [
+    px => tubes(px, [5, 8, 10], [3, 5, 4]),
+    px => tubes(px, [3, 6, 9, 11], [5, 8, 7, 5]),
+    px => tubes(px, [2, 5, 8, 11], [9, 11, 10, 8], ['..pp..', '.ppppq', 'pppppq'], 5, 13),
+    px => tubes(px, [1, 4, 8, 11], [10, 12, 11, 9], ['..npp..', '.nppppq.', 'ppppppqq', 'ppppppqq', '.qqqqqq.'], 4, 11)];
+  const rosette = (px, rad, layers) => { const cx = 7.5, cy = 15 - rad * 0.62; const cols = [PL.a, PL.b, PL.c, PL.d];
+    for (let L = 0; L < layers; L++) { const rr = rad * (1 - L * 0.26); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) * 1.5, ang = Math.atan2(dy, dx), lim = rr * (0.92 + 0.12 * Math.sin(ang * 5 + L)); if (Math.hypot(dx, dy) <= lim && y <= 15) px(x, y, cols[Math.min(3, L + (dy < -rr * 0.3 ? 1 : 0))]); } }
+    for (let L = 0; L < layers; L++) for (let k = 0; k < 6; k++) { const ang = k * Math.PI / 3 + L * 0.5, rr = rad * (1 - L * 0.26) * 0.7; const x = Math.round(cx + Math.cos(ang) * rr * 0.6), y = Math.round(cy + Math.sin(ang) * rr * 0.4); px(x, y, PL.d); } };
+  const LET = [px => rosette(px, 2.6, 1), px => rosette(px, 4.2, 2), px => rosette(px, 5.8, 3), px => rosette(px, 7, 4)];
+  const SPR = { tomato: TOM, corn: CRN, onion: ONI, lettuce: LET, strawberry: STR, pepper: PEP };
+  const PAINT = { spr: (c, s) => (px, r) => { clr(px); SPR[c.k][s](px); } };
+  for (const c of CROPS) c.style = 'spr';
   for (const c of CROPS) for (let s = 0; s < 4; s++) rt(c.k + '_' + s, PAINT[c.style](c, s));
   // ---------- tiles da bananeira ----------
   rt('banana_log', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { let col = [146, 164, 84]; if (x % 4 === 0) col = [118, 138, 66]; else if (x % 4 === 2) col = [166, 184, 100]; if (y % 7 === 6) col = [104, 120, 60]; px(x, y, sh2(col, 0.94 + r() * 0.12)); } });
   rt('banana_top', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); let col = [190, 206, 120]; if (d > 6.6) col = [118, 138, 66]; else if (d > 4.2 && d < 5.2) col = [150, 170, 88]; else if (d < 1.8) col = [226, 232, 160]; px(x, y, sh2(col, 0.94 + r() * 0.1)); } });
   rt('banana_leaves', (px, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const k = r(); let col = k < 0.35 ? [52, 138, 50] : k < 0.8 ? [72, 164, 60] : [104, 190, 76]; if (y % 5 === 2) col = [128, 200, 92]; px(x, y, k < 0.1 ? T0 : col); } });
-  const bunch = (col, tip) => (px, r) => { clr(px); for (let y = 0; y < 4; y++) { px(7, y, [92, 110, 52]); px(8, y, [78, 94, 44]); }
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) { const x0 = 3 + row * 2 + i * 2, y0 = 4 + row * 3; for (let t = 0; t < 6; t++) { const yy = y0 + t, xx = x0 + (t > 3 ? 1 : 0); px(xx, yy, sh2(col, 0.92 + r() * 0.16)); px(xx + 1, yy, sh2(col, 0.8)); } px(x0 + 1, y0 + 6, tip); } };
-  rt('banana_bunch_green', bunch([150, 196, 70], [80, 70, 36])); rt('banana_bunch', bunch([244, 212, 58], [96, 70, 30]));
+  const BUNCH = ['.......ee.......', '.......ee.......', '......eeee......', '..yY..eYy..Yy...', '..YYy.YYYy.YYy..', '..YHy.YHYy.YHy..', '..YHy.YYYy.YHy..', '..YYy.YHYy.YYy..', '..YYy.YYYy.YYy..', '..YYy.YYYy.YYy..', '...Yy.yYy..Yy...', '...ee..ee..ee...'];
+  const bunch = pal => (px, r) => { clr(px); BUNCH.forEach((row, j) => { for (let i = 0; i < 16; i++) { const ch = row[i]; if (ch !== '.' && pal[ch]) px(i, j + 1, pal[ch]); } }); };
+  rt('banana_bunch_green', bunch({ Y: [140, 190, 70], y: [96, 146, 50], H: [190, 226, 120], e: [86, 92, 44] })); rt('banana_bunch', bunch({ Y: [246, 208, 64], y: [208, 158, 40], H: [255, 240, 150], e: [96, 70, 34] }));
   rt('banana_sapling', (px, r) => { clr(px); for (let y = 8; y < 16; y++) { px(7, y, [120, 150, 70]); px(8, y, [100, 130, 60]); } disc(px, 5, 8, 3.2, 1.6, [64, 152, 56], r, true); disc(px, 11, 7, 3.2, 1.6, [84, 172, 64], r, true); disc(px, 8, 4, 1.8, 3, [100, 184, 72], r, true); });
   // ---------- blocos ----------
   const add = (id, key, name, o) => { const b = defBlock(id, key, name, o); OPAQ[id] = b.opaque ? 1 : 0; SOLID[id] = b.solid ? 1 : 0; defItem(id, key, name, { block: id, creative: b.creative !== false, cat: 'blocks' }); MINE.push(id); return b; };
@@ -11619,10 +11642,13 @@ void main(){ if (texture2D(map, vUv).a < 0.5) discard;
     tomato_soup: (px, r) => { for (let y = 8; y < 14; y++) { const hw = 6.4 - (y - 8) * 0.8; for (let x = Math.round(8 - hw); x <= Math.round(8 + hw - 1); x++) px(x, y, sh2([166, 112, 66], 0.9 + r() * 0.15)); } disc(px, 8, 8, 6.2, 2.6, [214, 70, 44], r, true); px(7, 8, [250, 230, 190]); px(9, 7, G2); for (const x of [6, 9]) for (let y = 2; y < 6; y++) px(x + (y % 2), y, [230, 230, 230, 150]); },
     banana_bread: (px, r) => { for (let y = 5; y < 13; y++) for (let x = 2; x < 14; x++) px(x, y, sh2(y < 7 ? [196, 140, 70] : [226, 190, 120], 0.92 + r() * 0.14)); for (let x = 2; x < 14; x++) { px(x, 5, [150, 96, 44]); px(x, 12, [170, 120, 60]); } for (const x of [4, 7, 10]) { px(x, 8, [250, 226, 120]); px(x + 1, 9, [250, 226, 120]); } }
   };
+  const ROWSI = {"tomato": ["................", ".......e........", "....bb.be.bb....", ".....bbbbbbb....", "...RRRbbbbRRR...", "..hhRRRRRRRRRr..", ".hhRRRRRRRRRRRr.", ".hRRRRRRRRRRRRr.", ".RRRRRRRRRRRRRr.", ".RRRRRRRRRRRRRr.", ".RRRRRRRRRRRRrr.", "..RRRRRRRRRRrr..", "...RRRRRRRrrr...", "....rrRRrrrr....", "................", "................"], "corn": ["......eAe.......", "......YHYy......", ".....YHYYYy.....", ".....YYyYYy.....", ".....YHYYYy.....", ".....YYyYYy.....", ".....YHYYYy.....", ".....YYyYYy.....", "....bYHYYYyj....", "...bkbYYYyjkj...", "...bkkbYYjkkj...", "...ckkkbbkkkj...", "....ckkkkkkj....", ".....ckkkkj.....", "......jeej......", "................"], "onion": ["................", "........n.......", ".......nn.......", "......nnp.......", ".....npppp......", "....nhpppppq....", "...nhppppppqq...", "...hpppppppqq...", "..nppppppppppq..", "..ppppppppppqq..", "..pppppppppqqq..", "...ppppppppqq...", "....qpppppqq....", ".....qqqqq......", "......w.w.......", ".......w........"], "lettuce": ["................", "................", "....cccddcc.....", "..ccddccccddcc..", ".cddccbbbbccddc.", ".cdccbbddbbccdc.", "cdccbbddddbbccdc", "cdcbbddccddbbcdc", "cdcbddcbbcddbcdc", "cdcbdcbbbbcdbcdc", ".cdcbdcbbcdbcdc.", ".cdcbbddddbbcdc.", "..cdccbbbbccdc..", "...aaccddccaa...", ".....aaaaaa.....", "................"], "strawberry": ["................", ".....b.bb.b.....", "....bbbccbbb....", ".....bbbbbb.....", "..hRRRRRRRRRr...", "..hRyRRRyRRRr...", "..RRRRRRRRRRr...", "..RyRRyRRRyRr...", "...RRRRyRRRr....", "...RyRRRRyRr....", "....RRRyRRr.....", "....RyRRRRr.....", ".....RRRyr......", "......RRr.......", ".......r........", "................"], "pepper": ["........e.......", ".......ee.......", "....bbbbbbb.....", "...bcbbbbbbb....", "...hRRRRRRRRr...", "..hhRRRRRRRRr...", "..hRRRRRRRRRRr..", "..hRRRRRRRRRRr..", "..RRRRRRRRRRRr..", "..RRRRRRRRRRrr..", "...RRRRRRRRrr...", "...RRRRRRRrr....", "....RRRRRrr.....", ".....RR.rr......", "......R.r.......", "................"], "banana": ["................", "............ee..", "...........eYy..", "..........YYYy..", ".........YHYYy..", "........YHYYyy..", ".......YHYYyy...", "..e....YYYyy....", ".eYY..YYYyy.....", ".YHYYYYYYyy.....", ".YYYYYYYyy......", "..yYYYyyy.......", "...yyyy.........", "................", "................", "................"], "salad": ["................", "................", "....cc.bb.cc....", "..bbccbbccbbb...", ".bRRbbddbbRRbb..", ".bbbwwbbbbwwbb..", ".cbbbbRRbbbbbc..", "EEEEEEEEEEEEEEEE", ".eEEEEEEEEEEEEe.", "..eEEEEEEEEEEe..", "...eEEEEEEEEe...", "....eeEEEEee....", ".....eeeeee.....", "................", "................", "................"], "tomato_soup": ["................", "....w..w........", ".....w..w.......", "................", "..eeeeeeeeeeee..", ".eRRRRRhRRRRRRe.", ".eRRrRRRRRrRRRe.", ".eeRRRRRRRRRRee.", "..eEEEEEEEEEEe..", "..eEEEEEEEEEEe..", "...eEEEEEEEEe...", "....eeEEEEee....", ".....eeeeee.....", "................", "................", "................"], "banana_bread": ["................", "................", "................", "..eeeeeeeeeeee..", ".eNNNNNNNNNNNNe.", ".eNNhNNNNhNNNNe.", ".eNNNNNNNNNNNNe.", ".eMMMMMMMMMMMMe.", ".eMMyMMMMyMMMMe.", ".eMMMMMMMMMMMMe.", "..eeeeeeeeeeee..", "................", "................", "................", "................", "................"]};
+  const PLI = Object.assign({}, PL, { E: [198, 142, 90], N: [168, 108, 52], M: [232, 196, 124], w: [236, 236, 230] });
+  const PLI2 = { cooked_corn: Object.assign({}, PLI, { Y: [236, 160, 44], y: [180, 98, 28], H: [252, 206, 104] }) };
   const FOOD = [['tomato', 'Tomate', 'Tomato', 2, 1.2], ['corn', 'Milho', 'Corn', 2, 1.2], ['cooked_corn', 'Milho Cozido', 'Cooked Corn', 5, 5.5], ['onion', 'Cebola', 'Onion', 1, 0.6], ['lettuce', 'Alface', 'Lettuce', 2, 1.2], ['strawberry', 'Morango', 'Strawberry', 2, 1.2], ['pepper', 'Pimentão', 'Bell Pepper', 2, 1.2],
     ['banana', 'Banana', 'Banana', 4, 3.2], ['salad', 'Salada', 'Salad', 8, 9.6, 1], ['tomato_soup', 'Sopa de Tomate', 'Tomato Soup', 8, 10, 1], ['banana_bread', 'Pão de Banana', 'Banana Bread', 7, 8]];
   const PLANTS = { tomato: 1400, corn: 1404, onion: 1408, lettuce: 1412, strawberry: 1416, pepper: 1420 };
-  FOOD.forEach((f, i) => { const id = 1450 + i; const it = defItem(id, f[0], f[1], { food: f[3], sat: f[4], cat: 'food', stack: f[5] || 64, icon: ico(ICO[f[0]]) }); if (PLANTS[f[0]]) it.plant = PLANTS[f[0]]; EN[f[0]] = f[2]; MINE.push(id); });
+  FOOD.forEach((f, i) => { const id = 1450 + i; const it = defItem(id, f[0], f[1], { food: f[3], sat: f[4], cat: 'food', stack: f[5] || 64, icon: (ROWSI[f[0]] || f[0] === 'cooked_corn') ? (() => fromRows(ROWSI[f[0] === 'cooked_corn' ? 'corn' : f[0]], PLI2[f[0]] || PLI)) : ico(ICO[f[0]]) }); if (PLANTS[f[0]]) it.plant = PLANTS[f[0]]; EN[f[0]] = f[2]; MINE.push(id); });
   // ---------- receitas, forno, aldeão ----------
   shapeless(['bowl', 'tomato', 'lettuce', 'onion'], 'salad'); shapeless(['bowl', 'tomato', 'tomato', 'onion'], 'tomato_soup'); shaped(['BBB', 'WWW'], { B: 'banana', W: 'wheat' }, 'banana_bread');
   smelt('corn', 'cooked_corn');
