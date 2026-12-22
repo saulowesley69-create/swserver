@@ -2138,6 +2138,14 @@ class World {
   }
   newBiome(x, z, t, w) { // biomas autorais (mundos gen 7+): manchas grandes escolhidas por clima + ruído regional
     const p = this.nM.n2(x * 0.0042 + 1234, z * 0.0042 - 777), q = this.nC.n2(x * 0.0034 - 2100, z * 0.0034 + 640);
+    if (this.gen >= 8) { // mundos novos: biomas autorais bem mais raros (vulcão ultra raro)
+      if (t > 0.3 && w < 0.05 && p < -0.66 && q > 0.12) return 25;           // Terras Vulcânicas (ultra raro)
+      if (t > 0.08 && t < 0.4 && w > 0.1 && q < -0.5) return 29;             // Bambuzal
+      if (t > -0.02 && t < 0.3 && w < 0.08 && p > 0.56) return 23;           // Campos de Lavanda
+      if (t > -0.16 && t < 0.1 && w > -0.02 && w < 0.34 && q > 0.5) return 24; // Floresta de Outono
+      if (t > -0.22 && t < 0.0 && w > 0.06 && p > 0.52) return 28;           // Floresta de Sequoias
+      if (t > -0.2 && t < 0.06 && w < 0.02 && p < -0.5) return 27;           // Charneca
+      return 0; }
     if (t > 0.3 && w < 0.05 && p < -0.42) return 25;                       // Terras Vulcânicas
     if (t > 0.08 && t < 0.4 && w > 0.1 && q < -0.3) return 29;             // Bambuzal
     if (t > -0.02 && t < 0.3 && w < 0.08 && p > 0.34) return 23;           // Campos de Lavanda
@@ -5138,7 +5146,7 @@ const G = {
   },
   newWorld(o) {
     const id = 'w' + Date.now().toString(36); let seed = o.seed.trim(); let s = seed === '' ? (Math.random() * 2e9) | 0 : (/^-?\d+$/.test(seed) ? parseInt(seed) | 0 : hashStr(seed) | 0);
-    const meta = { id, name: o.name || 'New World', seed: s, mode: o.mode, last: Date.now(), difficulty: o.difficulty, cheats: o.cheats, keepInv: o.keepInv || o.type === 'arena' || o.type === 'kitpvp', gen: 7, seasonLen: o.seasonLen === undefined ? 10 : o.seasonLen, type: o.type || 'normal' };
+    const meta = { id, name: o.name || 'New World', seed: s, mode: o.mode, last: Date.now(), difficulty: o.difficulty, cheats: o.cheats, keepInv: o.keepInv || o.type === 'arena' || o.type === 'kitpvp', gen: 8, seasonLen: o.seasonLen === undefined ? 10 : o.seasonLen, type: o.type || 'normal' };
     const ws = this.listWorlds(); ws.push(meta); this.setWorlds(ws); this.startGame(meta, null);
   },
   readWorldData(meta) { try { return JSON.parse(localStorage.getItem('vm_w_' + meta.id)); } catch (e) { return null; } },
