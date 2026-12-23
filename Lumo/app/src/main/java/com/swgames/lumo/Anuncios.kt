@@ -74,6 +74,12 @@ class Anuncios(private val act: Activity, private val banner: FrameLayout, priva
         })
     }
 
+    @JavascriptInterface fun privacyRequired(): Boolean =
+        UserMessagingPlatform.getConsentInformation(act).privacyOptionsRequirementStatus ==
+            com.google.android.ump.ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+    @JavascriptInterface fun privacyOptions() {
+        h.post { UserMessagingPlatform.showPrivacyOptionsForm(act) { _ -> } }
+    }
     @JavascriptInterface fun isReady(): Boolean = inter != null
     @JavascriptInterface fun rewardReady(): Boolean = rec != null
 

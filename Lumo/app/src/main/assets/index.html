@@ -55,6 +55,10 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .sw{display:flex;align-items:center;justify-content:space-between;margin:8px 0;font-size:17px}
 .pill{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#eaf2ff;border-radius:20px;padding:8px 16px;font:inherit;font-weight:700;min-width:84px}
+.setb{width:min(300px,78vw);height:50px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#eaf2ff;font:inherit;font-size:17px;font-weight:700;margin:6px 0}
+.setb:active{background:rgba(255,255,255,.18)}
+.setb.danger{border-color:rgba(255,110,110,.5);color:#ffb3b3}
+.ver{opacity:.55;font-size:13px;margin:10px 0 6px}
 </style>
 </head>
 <body>
@@ -77,7 +81,7 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
   <p class="sub" id="tSub">Guie a luz. Acenda os cristais.</p>
   <button class="big" id="bPlay">Jogar</button>
   <button class="big alt" id="bLevels">Fases</button>
-  <div class="row"><button class="pill" id="bSound">Som: ligado</button><button class="pill" id="bLang">PT</button></div>
+  <div class="row"><button class="pill" id="bSettings">Configuracoes</button></div>
 </div>
 
 <div class="screen" id="lv"><h2 id="tLevels">Fases</h2><div id="lvgrid"></div><button class="big alt" id="lvback">Voltar</button></div>
@@ -93,9 +97,20 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
   <h2 id="tPause">Pausa</h2>
   <button class="big" id="bResume">Continuar</button>
   <button class="big alt" id="bToLevels">Fases</button>
+  <button class="big alt" id="bToSet" style="height:48px;font-size:17px">Configuracoes</button>
   <button class="big alt" id="bToTitle" style="height:48px;font-size:17px">Menu inicial</button>
 </div></div>
 
+<div class="screen" id="sSet">
+  <h2 id="tSet">Configuracoes</h2>
+  <button class="setb" id="bSound"></button>
+  <button class="setb" id="bVibr"></button>
+  <button class="setb" id="bLang"></button>
+  <button class="setb" id="bPriv" style="display:none"></button>
+  <button class="setb danger" id="bWipe"></button>
+  <p class="ver" id="tVer"></p>
+  <button class="big alt" id="setback">Voltar</button>
+</div>
 <div id="toast"></div>
 <script src="js/levels.js"></script>
 <script src="js/game.js"></script>

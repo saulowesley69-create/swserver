@@ -3,10 +3,10 @@
   const LV = window.LumoLevels, $ = id => document.getElementById(id);
   const PER_WORLD = 15, PAL = [['#35e6ff', '#7af0ff'], ['#ff4fd8', '#ff9bea'], ['#9dff5a', '#d2ffa8'], ['#ffc93c', '#ffe59a'], ['#ff6a5a', '#ffb0a6'], ['#c8a6ff', '#e6d8ff']];
   const TXT = {
-    pt: { sub: 'Guie a luz. Acenda os cristais.', play: 'Jogar', cont: 'Continuar', levels: 'Fases', back: 'Voltar', level: 'Fase', world: 'Mundo', undo: 'Desfazer', reset: 'Reiniciar', hint: 'Dica', win: 'Fase completa!', next: 'Proxima', again: 'Jogar de novo', pause: 'Pausa', resume: 'Continuar', title: 'Menu inicial', sndOn: 'Som: ligado', sndOff: 'Som: desligado', mirrors: 'Espelhos',
+    pt: { sub: 'Guie a luz. Acenda os cristais.', play: 'Jogar', cont: 'Continuar', levels: 'Fases', back: 'Voltar', level: 'Fase', world: 'Mundo', undo: 'Desfazer', reset: 'Reiniciar', hint: 'Dica', win: 'Fase completa!', next: 'Proxima', again: 'Jogar de novo', pause: 'Pausa', resume: 'Continuar', title: 'Menu inicial', sndOn: 'Som: ligado', sndOff: 'Som: desligado', mirrors: 'Espelhos', settings: 'Configuracoes', vibOn: 'Vibracao: ligada', vibOff: 'Vibracao: desligada', langBtn: 'Idioma: Portugues', priv: 'Opcoes de privacidade', wipe: 'Apagar progresso', wipeAsk: 'Toque de novo para confirmar', wiped: 'Progresso apagado.', ver: 'Lumo versao 1.0.0',
       tip1: 'Toque numa casa vazia para colocar um espelho. Leve a luz ate o cristal.', tipFixed: 'Espelhos cinza sao fixos. Use-os a seu favor.', tipRot: 'Espelhos dourados giram quando voce toca neles.', tipOrb: 'Evite os orbes vermelhos: a luz nao pode toca-los.',
       noMore: 'Acabaram os espelhos. Toque num espelho seu para tirar.', fixedMsg: 'Esse espelho e fixo.', watch: 'Assista o anuncio ate o fim para ganhar a dica.', hintRot: 'Dica: gire o espelho dourado marcado.', hintPlace: 'Dica: coloque um espelho na casa marcada.', hintNone: 'Voce ja esta no caminho certo!', stars: 'estrelas' },
-    en: { sub: 'Guide the light. Wake the crystals.', play: 'Play', cont: 'Continue', levels: 'Levels', back: 'Back', level: 'Level', world: 'World', undo: 'Undo', reset: 'Restart', hint: 'Hint', win: 'Level complete!', next: 'Next', again: 'Play again', pause: 'Paused', resume: 'Resume', title: 'Main menu', sndOn: 'Sound: on', sndOff: 'Sound: off', mirrors: 'Mirrors',
+    en: { sub: 'Guide the light. Wake the crystals.', play: 'Play', cont: 'Continue', levels: 'Levels', back: 'Back', level: 'Level', world: 'World', undo: 'Undo', reset: 'Restart', hint: 'Hint', win: 'Level complete!', next: 'Next', again: 'Play again', pause: 'Paused', resume: 'Resume', title: 'Main menu', sndOn: 'Sound: on', sndOff: 'Sound: off', mirrors: 'Mirrors', settings: 'Settings', vibOn: 'Vibration: on', vibOff: 'Vibration: off', langBtn: 'Language: English', priv: 'Privacy options', wipe: 'Erase progress', wipeAsk: 'Tap again to confirm', wiped: 'Progress erased.', ver: 'Lumo version 1.0.0',
       tip1: 'Tap an empty tile to place a mirror. Guide the light to the crystal.', tipFixed: 'Gray mirrors are fixed. Use them to your advantage.', tipRot: 'Golden mirrors turn when you tap them.', tipOrb: 'Avoid the red orbs: the light must not touch them.',
       noMore: 'Out of mirrors. Tap one of yours to remove it.', fixedMsg: 'That mirror is fixed.', watch: 'Watch the whole ad to get the hint.', hintRot: 'Hint: turn the marked golden mirror.', hintPlace: 'Hint: place a mirror on the marked tile.', hintNone: 'You are on the right track!', stars: 'stars' }
   };
@@ -30,13 +30,14 @@
   const world = i => Math.min(PAL.length - 1, Math.floor(i / PER_WORLD)), unlocked = () => { let n = 0; while (n < LV.TOTAL && (save.stars[n] || 0) > 0) n++; return Math.min(n, LV.TOTAL - 1); };
   const starsOf = i => save.stars[i] || 0;
 
-  function show(id) { ['sTitle', 'lv', 'sWin', 'sPause'].forEach(s => $(s).classList.toggle('on', s === id)); }
+  function show(id) { ['sTitle', 'lv', 'sWin', 'sPause', 'sSet'].forEach(s => $(s).classList.toggle('on', s === id)); }
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
+  let wipeArmed = false, setFrom = 'title';
   function applyLang() {
     $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
-    $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); $('bLang').textContent = save.lang.toUpperCase(); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
+    $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
   }
 
   // ---------- fases ----------
@@ -111,7 +112,9 @@
     show('lv'); screen = 'levels'; const c = g.querySelector('.cur'); if (c) setTimeout(() => c.scrollIntoView({ block: 'center' }), 30);
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { buildLevels(); return true; } if (screen === 'levels') { toTitle(); return true; } return false; };
+  window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { buildLevels(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); show('sSet'); }
+  function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
   function openPause() { screen = 'pause'; show('sPause'); }
   function closePause() { screen = 'game'; show(null); }
 
@@ -119,6 +122,12 @@
   $('bLevels').onclick = () => { ac(); sfx.click(); buildLevels(); };
   $('lvback').onclick = () => { sfx.click(); toTitle(); };
   $('bSound').onclick = () => { save.sound = !save.sound; persist(); ac(); sfx.click(); applyLang(); };
+  $('bSettings').onclick = () => { sfx.click(); openSet('title'); };
+  $('bToSet').onclick = () => { sfx.click(); openSet('pause'); };
+  $('setback').onclick = () => { sfx.click(); closeSet(); };
+  $('bVibr').onclick = () => { save.vibr = save.vibr === false; persist(); sfx.click(); buzz(30); applyLang(); };
+  $('bPriv').onclick = () => { try { window.LumoAds.privacyOptions(); } catch (e) { } };
+  $('bWipe').onclick = () => { if (!wipeArmed) { wipeArmed = true; applyLang(); setTimeout(() => { wipeArmed = false; if (screen === 'settings') applyLang(); }, 4000); return; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; persist(); wipeArmed = false; sfx.click(); applyLang(); toast(T('wiped')); };
   $('bLang').onclick = () => { save.lang = save.lang === 'pt' ? 'en' : 'pt'; persist(); sfx.click(); applyLang(); };
   $('bMenu').onclick = () => { sfx.click(); openPause(); };
   $('bResume').onclick = () => { sfx.click(); closePause(); };
