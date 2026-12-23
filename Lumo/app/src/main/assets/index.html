@@ -59,6 +59,25 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
 .setb:active{background:rgba(255,255,255,.18)}
 .setb.danger{border-color:rgba(255,110,110,.5);color:#ffb3b3}
 .ver{opacity:.55;font-size:13px;margin:10px 0 6px}
+#myList{width:min(340px,92vw);max-height:56vh;overflow:auto;margin:6px 0 10px}
+.mi{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px 10px;margin:6px 0;text-align:left}
+.mi .nm{flex:1;min-width:0;font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mi .nm small{display:block;font-weight:600;opacity:.7;font-size:12px}
+.mi button{border:0;border-radius:10px;height:36px;min-width:38px;padding:0 10px;font:inherit;font-weight:800;background:#35c8ff;color:#06101e}
+.mi button.g{background:#a9b8e6}.mi button.x{background:#3a2330;color:#ffb3b3}
+.emp{opacity:.6;font-size:14px;padding:18px 0}
+#sEd{justify-content:flex-start;padding:10px 8px 8px;gap:6px}
+#edName{width:min(300px,86vw);height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:16px;font-weight:700;text-align:center;outline:0}
+.szrow{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;opacity:.95}
+.sq{width:30px;height:30px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-weight:900;font-size:17px;padding:0}
+#edGrid{display:grid;gap:2px;background:#0a0e1f;padding:3px;border-radius:10px;touch-action:manipulation}
+.ec{position:relative;background:url(img/tile.png) center/100% 100%;image-rendering:pixelated}
+.ec img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+.ec .ea{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;text-shadow:0 0 4px #000;pointer-events:none}
+#edTools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(340px,94vw)}
+.tl{height:46px;border-radius:12px;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);padding:3px;display:flex;align-items:center;justify-content:center}
+.tl img{height:100%;image-rendering:pixelated}.tl.on{border-color:#7cf0ff;background:rgba(124,240,255,.18)}
+.pill.hot{background:#35c8ff;color:#06101e;border-color:#35c8ff}
+#codeTxt{width:100%;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:#cfe;font:12px monospace;padding:8px;margin:6px 0;resize:none}
 </style>
 </head>
 <body>
@@ -81,6 +100,7 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
   <p class="sub" id="tSub">Guie a luz. Acenda os cristais.</p>
   <button class="big" id="bPlay">Jogar</button>
   <button class="big alt" id="bLevels">Fases</button>
+  <button class="big alt" id="bCreate">Criar fases</button>
   <div class="row"><button class="pill" id="bSettings">Configuracoes</button></div>
 </div>
 
@@ -91,6 +111,7 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
   <div class="stars" id="wStars"></div>
   <button class="big" id="bNext">Proxima</button>
   <button class="big alt" id="bAgain" style="height:48px;font-size:17px">Jogar de novo</button>
+  <button class="big alt" id="bWinBack" style="height:48px;font-size:17px;display:none">Voltar</button>
 </div></div>
 
 <div class="screen over" id="sPause"><div class="card">
@@ -101,6 +122,27 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
   <button class="big alt" id="bToTitle" style="height:48px;font-size:17px">Menu inicial</button>
 </div></div>
 
+<div class="screen" id="sMy">
+  <h2 id="tMy">Minhas fases</h2>
+  <div id="myList"></div>
+  <button class="big" id="bNew" style="height:52px;font-size:18px;margin:6px 0">Nova fase</button>
+  <button class="big alt" id="bImport" style="height:48px;font-size:17px;margin:4px 0">Importar codigo</button>
+  <button class="big alt" id="myback" style="height:48px;font-size:17px;margin:4px 0">Voltar</button>
+</div>
+<div class="screen" id="sEd">
+  <input id="edName" maxlength="20" autocomplete="off" placeholder="Nome da fase">
+  <div class="szrow"><span id="tW">Largura</span><button class="sq" id="wMinus">-</button><b id="vW">5</b><button class="sq" id="wPlus">+</button><span id="tH" style="margin-left:10px">Altura</span><button class="sq" id="hMinus">-</button><b id="vH">6</b><button class="sq" id="hPlus">+</button></div>
+  <div id="edGrid"></div>
+  <div id="edTools"></div>
+  <div class="row" style="margin-top:8px"><button class="pill" id="bEdClear">Limpar</button><button class="pill" id="bEdBack">Voltar</button><button class="pill hot" id="bEdTest">Testar</button></div>
+</div>
+<div class="screen over" id="sCode" style="z-index:7"><div class="card">
+  <h2 id="tCode">Codigo</h2>
+  <textarea id="codeTxt" rows="5" spellcheck="false"></textarea>
+  <button class="big" id="bCodeOk" style="height:50px;font-size:18px">OK</button>
+  <button class="big alt" id="bCodePaste" style="height:44px;font-size:16px">Colar</button>
+  <button class="big alt" id="bCodeCancel" style="height:44px;font-size:16px">Cancelar</button>
+</div></div>
 <div class="screen" id="sSet">
   <h2 id="tSet">Configuracoes</h2>
   <button class="setb" id="bSound"></button>

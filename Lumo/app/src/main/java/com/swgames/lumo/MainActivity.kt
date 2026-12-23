@@ -59,6 +59,7 @@ class MainActivity : Activity() {
             { ganhou -> runOnUiThread { web.evaluateJavascript("window.RewardDone&&RewardDone(" + ganhou + ")", null) } })
         anuncios = ads
         web.addJavascriptInterface(ads, "LumoAds")
+        web.addJavascriptInterface(Nativo(this), "LumoNative")
 
         if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         ads.iniciar()
@@ -72,5 +73,20 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         web.evaluateJavascript("(window.lumoBack&&lumoBack())?'1':'0'") { r -> if (r == null || !r.contains("1")) finish() }
+    }
+}
+
+
+// ponte simples: compartilhar texto (WhatsApp etc.) e colar da area de transferencia
+class Nativo(private val act: Activity) {
+    @android.webkit.JavascriptInterface fun share(text: String) {
+        act.runOnUiThread {
+            val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }
+            act.startActivity(Intent.createChooser(i, null))
+        }
+    }
+    @android.webkit.JavascriptInterface fun paste(): String {
+        val cm = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(act)?.toString() ?: ""
     }
 }
