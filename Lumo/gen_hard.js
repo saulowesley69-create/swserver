@@ -1,8 +1,8 @@
 // gera 90 fases dificeis offline: rejeita atalhos com um resolvedor e usa orbes como armadilhas
 const LV=require('./js/levels.js');const {DX,DY,reflect,simulate,initialM,solutionM}=LV;
-const target=i=>i<3?1+i:i<10?3:i<22?4:i<38?5:i<58?6:i<75?7:8;
+const target=i=>i<3?2+i:i<10?5:i<22?6:i<38?7:i<58?8:i<75?9:10;
 LV.tryGen.P=i=>{const size=i<6?[5,6]:i<15?[6,7]:i<30?[6,8]:i<50?[7,9]:[8,10];
- return {w:size[0],h:size[1],nm:Math.min(13,target(i)+1+Math.floor(i/15)),orbs:0,walls:i<10?0.04:0.07,fixed:i>=4,rot:i>=8,crystals:Math.min(7,2+Math.floor(i/10))};};
+ return {w:size[0],h:size[1],nm:Math.min(15,target(i)+2+Math.floor(i/20)),orbs:0,walls:i<10?0.06:0.10,fixed:i>=4,rot:i>=8,crystals:Math.min(7,2+Math.floor(i/10))};};
 function trace(L,m){const v=new Set();let x=L.src.x,y=L.src.y,d=L.src.d;const seen={};v.add(y*L.w+x);
  for(let n=0;n<400;n++){const nx=x+DX[d],ny=y+DY[d];if(nx<0||ny<0||nx>=L.w||ny>=L.h)break;const c=L.cells[ny][nx];if(c==='#')break;x=nx;y=ny;v.add(y*L.w+x);if(c==='o')break;const t=m[y][x];if(t){const k=x+','+y+','+d;if(seen[k])break;seen[k]=1;d=reflect(t,d);}}return v;}
 // menor numero de toques ate bound; devolve matriz da solucao ou null. budget estourado => trata como "sem solucao ate aqui"
@@ -26,7 +26,7 @@ function solveUpTo(L,bound){
   else{for(const v of [0,1,2]){if(v&&placed>=L.cap)continue;dec[i]=v;rec(nx,ny,v?reflect(v,d):d,cost+(v?1:0),placed+(v?1:0),g);dec[i]=-1;if(found)break;}}
   if(c==='c')lit[i]--;seen[sk]=0;
  }
- for(B=0;B<=bound;B++){rec(L.src.x,L.src.y,L.src.d,0,0,0);if(found){const m=initialM(L);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=found[y*w+x];if(v>=0&&!(x===L.src.x&&y===L.src.y))m[y][x]=v;}return {cost:B,m};}if(nodes>3e6)return {budget:true};}
+ for(B=0;B<=bound;B++){rec(L.src.x,L.src.y,L.src.d,0,0,0);if(found){const m=initialM(L);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=found[y*w+x];if(v>=0&&!(x===L.src.x&&y===L.src.y))m[y][x]=v;}return {cost:B,m};}if(nodes>3e6)return {budget:true,B};}
  return null;
 }
 function make(i){
@@ -35,11 +35,11 @@ function make(i){
   L.cells=L.cells.map(r=>typeof r==='string'?r:r.join(''));
   L.rot=L.rotSol.map(r=>({x:r.x,y:r.y,t:3-r.t}));
   L.par=L.sol.length;L.cap=L.par+(i<15?1:0);
-  const T=target(i);if(L.par+L.rot.length<T)continue;
+  const T=target(i);if(L.par<T-(L.rot.length?1:0))continue;
   const main=trace(L,solutionM(L));let orbs=0,ok=false;
   for(let k=0;k<40;k++){
    if(simulate(L,initialM(L)).win||!simulate(L,solutionM(L)).win)break;
-   const r=solveUpTo(L,T-1);if(r&&r.budget)break;
+   const r=solveUpTo(L,T-1);if(r&&r.budget){ok=true;break;}
    if(!r){ok=true;break;}
    const alt=[...trace(L,r.m)].filter(c=>!main.has(c)&&L.cells[Math.floor(c/L.w)][c%L.w]===' ');
    if(!alt.length)break;
