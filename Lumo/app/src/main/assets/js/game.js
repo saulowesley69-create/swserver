@@ -179,6 +179,8 @@
       else if (ch === 'c') { const lit = !!sim.lit[x + ',' + y], p = .5 + .5 * Math.sin(timeT * 4 + x * 2); ctx.beginPath(); ctx.moveTo(.5, .12); ctx.lineTo(.82, .5); ctx.lineTo(.5, .88); ctx.lineTo(.18, .5); ctx.closePath(); if (lit) { ctx.shadowColor = pal[0]; ctx.shadowBlur = 20 + 8 * p; const g = ctx.createLinearGradient(.2, .1, .8, .9); g.addColorStop(0, '#ffffff'); g.addColorStop(1, pal[0]); ctx.fillStyle = g; } else { ctx.fillStyle = '#2a3560'; } ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = .04; ctx.strokeStyle = lit ? '#fff' : '#58679c'; ctx.stroke(); ctx.beginPath(); ctx.moveTo(.5, .12); ctx.lineTo(.5, .88); ctx.moveTo(.18, .5); ctx.lineTo(.82, .5); ctx.lineWidth = .02; ctx.strokeStyle = lit ? 'rgba(255,255,255,.7)' : 'rgba(120,140,200,.5)'; ctx.stroke(); }
       ctx.restore();
     }
+    // espelhos
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const t = M[y][x]; if (!t) continue; let sx = 0; const sh = shake[x + ',' + y]; if (sh && now - sh < 300) sx = Math.sin((now - sh) / 18) * .06; ctx.save(); ctx.translate(x + sx, y); mirror(ctx, t, MASK[y][x], 1); ctx.restore(); }
     // raio
     const pts = sim.pts;
     if (pix && pts.length > 1) {
@@ -197,10 +199,10 @@
       ctx.fillStyle = '#fff'; for (let d = (timeT * 2.6) % .8; d < tot; d += .8) { let r = d, k2 = 0; while (k2 < seg.length && r > seg[k2]) { r -= seg[k2]; k2++; } if (k2 >= seg.length) break; const f = r / (seg[k2] || 1), px = pts[k2][0] + (pts[k2 + 1][0] - pts[k2][0]) * f, py = pts[k2][1] + (pts[k2 + 1][1] - pts[k2][1]) * f; ctx.globalAlpha = .85; ctx.beginPath(); ctx.arc(px, py, .045, 0, 6.283); ctx.fill(); }
       ctx.restore();
     }
+    // espelho de vidro: por cima do raio, um pouco transparente (o raio aparece por baixo)
+    if (pix) for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const t = M[y][x]; if (!t) continue; ctx.save(); ctx.translate(x, y); mirror(ctx, t, MASK[y][x], .62); ctx.restore(); }
     // fonte de luz
     if (artOk) { const s0 = L.src; spr(ctx, TINT.emitter[world(cur)], s0.x + .5, s0.y + .5, 1, s0.d * Math.PI / 2); arrowPx(ctx, s0.x + .5, s0.y + .5, s0.d * Math.PI / 2, pal[1]); } else { const s = L.src, ang = s.d * Math.PI / 2; ctx.save(); ctx.translate(s.x + .5, s.y + .5); ctx.rotate(ang); ctx.shadowColor = pal[0]; ctx.shadowBlur = 16; const g = ctx.createRadialGradient(0, 0, .02, 0, 0, .36); g.addColorStop(0, '#fff'); g.addColorStop(1, pal[0]); ctx.fillStyle = g; rr(ctx, -.32, -.32, .64, .64, .16); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#0a0e1f'; ctx.beginPath(); ctx.moveTo(.05, -.17); ctx.lineTo(.27, 0); ctx.lineTo(.05, .17); ctx.closePath(); ctx.fill(); ctx.restore(); }
-    // espelhos
-    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const t = M[y][x]; if (!t) continue; let sx = 0; const sh = shake[x + ',' + y]; if (sh && now - sh < 300) sx = Math.sin((now - sh) / 18) * .06; ctx.save(); ctx.translate(x + sx, y); mirror(ctx, t, MASK[y][x], 1); ctx.restore(); }
     // dica
     if (hint && !won) { const p = .5 + .5 * Math.sin(timeT * 5); ctx.save(); ctx.translate(hint.x, hint.y); ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = .06; ctx.shadowColor = '#ffd36a'; ctx.shadowBlur = 14; ctx.globalAlpha = .5 + .5 * p; rr(ctx, .05, .05, .9, .9, .16); ctx.stroke(); ctx.shadowBlur = 0; mirror(ctx, hint.t, 0, .3 + .4 * p); ctx.restore(); }
     // particulas
