@@ -78,6 +78,12 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
 .tl img{height:100%;image-rendering:pixelated}.tl.on{border-color:#7cf0ff;background:rgba(124,240,255,.18)}
 .pill.hot{background:#35c8ff;color:#06101e;border-color:#35c8ff}
 #codeTxt{width:100%;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.35);color:#cfe;font:12px monospace;padding:8px;margin:6px 0;resize:none}
+#tutHand{position:fixed;width:56px;image-rendering:pixelated;z-index:4;pointer-events:none;display:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6));animation:tap 1s ease-in-out infinite}
+#tutHand.dn{transform:scaleY(-1);animation:tapd 1s ease-in-out infinite}
+@keyframes tap{0%,100%{translate:0 10px}50%{translate:0 0}}
+@keyframes tapd{0%,100%{translate:0 -10px}50%{translate:0 0}}
+#tutB{position:fixed;z-index:4;display:none;background:#fff8e6;color:#1b1f3a;border:3px solid #141830;border-radius:14px;padding:10px 12px;font-size:15px;font-weight:700;line-height:1.35;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+#tutOk{display:block;margin:8px auto 0;border:0;border-radius:10px;background:#35c8ff;color:#06101e;font:inherit;font-weight:800;padding:7px 18px}
 </style>
 </head>
 <body>
@@ -148,11 +154,13 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
   <button class="setb" id="bSound"></button>
   <button class="setb" id="bVibr"></button>
   <button class="setb" id="bLang"></button>
+  <button class="setb" id="bTut"></button>
   <button class="setb" id="bPriv" style="display:none"></button>
   <button class="setb danger" id="bWipe"></button>
   <p class="ver" id="tVer"></p>
   <button class="big alt" id="setback">Voltar</button>
 </div>
+<img id="tutHand" src="img/hand.png" alt=""><div id="tutB"><span id="tutT"></span><button id="tutOk">Entendi</button></div>
 <div id="toast"></div>
 <script src="js/data.js"></script>
 <script src="js/levels.js"></script>
