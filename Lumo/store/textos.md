@@ -1,37 +1,37 @@
 # Textos da loja
 
-## Portugues (Brasil)
-**Nome (max 30):** Lumo: Puzzle de Luz
-**Descricao curta (max 80):** Guie o raio de luz com espelhos e acenda todos os cristais!
-**Descricao completa:**
-Lumo e um puzzle relaxante e desafiador de luz e espelhos.
+## Português (Brasil)
+**Nome (máx. 30):** Lumo: Puzzle de Luz
+**Descrição curta (máx. 80):** Guie a luz com espelhos, acenda os cristais e crie suas próprias fases!
+**Descrição completa:**
+Lumo é um puzzle de luz e espelhos que começa tranquilo e fica desafiador de verdade.
 
-Coloque espelhos no tabuleiro, guie o raio de luz e acenda todos os cristais. Parece simples, mas cada fase pede um pouco mais de cabeca!
+Coloque espelhos no tabuleiro, guie o raio de luz e acenda todos os cristais. Cada fase foi testada por um resolvedor: não tem atalho fácil, só a resposta certa!
 
 - 90 fases em 6 mundos com cores diferentes
-- Espelhos que voce coloca, espelhos fixos e espelhos dourados que giram
-- Orbes vermelhos perigosos: a luz nao pode toca-los
-- Ganhe ate 3 estrelas em cada fase usando poucos espelhos
+- Tutorial com mãozinha que ensina tudo passo a passo
+- Espelhos que você coloca, espelhos fixos e espelhos dourados que giram
+- Orbes vermelhos: armadilhas que apagam a luz
+- Até 3 estrelas por fase usando poucos espelhos
+- Editor de fases: crie a sua, teste e mande o código para os amigos jogarem
 - Desfazer, reiniciar e dicas
 - Visual em pixel art e sons suaves
 - Joga offline, sem cadastro
 
-Respire fundo, pense e deixe a luz fluir.
-
 ## English
 **Name:** Lumo: Light Puzzle
-**Short description:** Guide the light beam with mirrors and wake every crystal!
+**Short description:** Guide the light with mirrors, wake the crystals and build your own levels!
 **Full description:**
-Lumo is a relaxing yet challenging puzzle about light and mirrors.
+Lumo is a light-and-mirror puzzle that starts relaxing and gets truly challenging.
 
-Place mirrors on the board, guide the beam and light up every crystal. It sounds easy, but each level asks for a little more thinking!
+Place mirrors on the board, guide the beam and light up every crystal. Every level was checked by a solver: no easy shortcuts, only the right answer!
 
 - 90 levels across 6 colorful worlds
+- Hand-guided tutorial that teaches everything step by step
 - Mirrors you place, fixed mirrors and golden mirrors that rotate
-- Dangerous red orbs: the light must not touch them
-- Earn up to 3 stars per level by using fewer mirrors
+- Red orbs: traps that put the light out
+- Up to 3 stars per level by using fewer mirrors
+- Level editor: build yours, test it and send the code to friends
 - Undo, restart and hints
 - Pixel art look and soft sounds
 - Plays offline, no sign-up
-
-Take a deep breath, think, and let the light flow.
