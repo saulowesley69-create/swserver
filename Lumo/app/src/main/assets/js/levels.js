@@ -15,22 +15,38 @@
   }
 
   // simula o raio. m[y][x] = 0/1/2 (espelhos). retorna caminho, cristais acesos, se bateu em orbe
-  function simulate(L, m) {
-    const pts = [], lit = {}; let hitOrb = false, x = L.src.x, y = L.src.y, d = L.src.d; const seen = {};
-    pts.push([x + 0.5, y + 0.5]);
-    for (let n = 0; n < 400; n++) {
-      const nx = x + DX[d], ny = y + DY[d];
-      if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) { pts.push([nx + 0.5 - DX[d] * 0.5, ny + 0.5 - DY[d] * 0.5]); break; }
-      const c = L.cells[ny][nx];
-      if (c === '#') { pts.push([nx + 0.5 - DX[d] * 0.5, ny + 0.5 - DY[d] * 0.5]); break; }
-      x = nx; y = ny;
-      if (c === 'o') { hitOrb = true; pts.push([x + 0.5, y + 0.5]); break; }
-      if (c === 'c') lit[x + ',' + y] = 1;
-      const t = m[y][x];
-      if (t) { const k = x + ',' + y + ',' + d; if (seen[k]) break; seen[k] = 1; pts.push([x + 0.5, y + 0.5]); d = reflect(t, d); }
+  // pecas especiais: > v < ^ mao unica, S/Z espelho duplo (divide a luz), b botao, D porta (abre se algum botao tiver luz)
+  const ONEWAY = { '>': 0, 'v': 1, '<': 2, '^': 3 };
+  function simOnce(L, m, open) {
+    const beams = [], lit = {}; let hitOrb = false, btn = false; const seen = {};
+    const queue = [[L.src.x, L.src.y, L.src.d, true]];
+    let steps = 0;
+    while (queue.length && beams.length < 40) {
+      let [x, y, d] = queue.shift(); const pts = [[x + 0.5, y + 0.5]]; beams.push(pts);
+      for (let n = 0; n < 400 && steps < 4000; n++, steps++) {
+        const nx = x + DX[d], ny = y + DY[d];
+        const edge = () => pts.push([nx + 0.5 - DX[d] * 0.5, ny + 0.5 - DY[d] * 0.5]);
+        if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) { edge(); break; }
+        const c = L.cells[ny][nx];
+        if (c === '#' || (c === 'D' && !open) || (c in ONEWAY && ONEWAY[c] !== d)) { edge(); break; }
+        x = nx; y = ny;
+        if (c === 'o') { hitOrb = true; pts.push([x + 0.5, y + 0.5]); break; }
+        if (c === 'c') lit[x + ',' + y] = 1;
+        if (c === 'b') btn = true;
+        const k = x + ',' + y + ',' + d; if (seen[k]) { pts.push([x + 0.5, y + 0.5]); break; } seen[k] = 1;
+        if (c === 'S' || c === 'Z') { const t = c === 'S' ? 1 : 2, nd = reflect(t, d); if (!seen[x + ',' + y + ',s' + nd]) { seen[x + ',' + y + ',s' + nd] = 1; queue.push([x, y, nd]); } continue; }
+        if (c === 'R') { pts.push([x + 0.5, y + 0.5]); d = (d + 1) % 4; continue; }
+        const t = m[y][x];
+        if (t) { pts.push([x + 0.5, y + 0.5]); d = reflect(t, d); }
+      }
     }
-    let total = 0, got = 0; for (let yy = 0; yy < L.h; yy++) for (let xx = 0; xx < L.w; xx++) if (L.cells[yy][xx] === 'c') { total++; if (lit[xx + ',' + yy]) got++; }
-    return { pts, lit, hitOrb, total, got, win: total > 0 && got === total && !hitOrb };
+    return { beams, lit, hitOrb, btn };
+  }
+  function simulate(L, m) {
+    let open = false, r = simOnce(L, m, false);
+    if (r.btn && L.cells.some(row => row.indexOf('D') >= 0)) { open = true; r = simOnce(L, m, true); }
+    let total = 0, got = 0; for (let yy = 0; yy < L.h; yy++) for (let xx = 0; xx < L.w; xx++) if (L.cells[yy][xx] === 'c') { total++; if (r.lit[xx + ',' + yy]) got++; }
+    return { pts: r.beams[0] || [], beams: r.beams, lit: r.lit, hitOrb: r.hitOrb, btn: r.btn, open, total, got, win: total > 0 && got === total && !r.hitOrb };
   }
 
   function emptyM(L) { const m = []; for (let y = 0; y < L.h; y++) { m.push(new Array(L.w).fill(0)); } return m; }
@@ -101,7 +117,7 @@
     try {
       code = String(code || '').trim(); const k = code.indexOf('LUMO1:'); if (k < 0) return { err: 'format' }; code = code.slice(k + 6).split(/\s/)[0].replace(/[^A-Za-z0-9_\-]/g, '');
       const o = JSON.parse(b64d(code)); const w = o.w | 0, h = o.h | 0; if (w < MINW || h < MINH || w > MAXW || h > MAXH) return { err: 'size' };
-      const rows = String(o.c).split('|'); if (rows.length !== h) return { err: 'size' }; const cells = rows.map(r => { if (r.length !== w || /[^ #oc]/.test(r)) throw new Error('cells'); return r; });
+      const rows = String(o.c).split('|'); if (rows.length !== h) return { err: 'size' }; const cells = rows.map(r => { if (r.length !== w || /[^ #oc><v^SZbDR]/.test(r)) throw new Error('cells'); return r; });
       const inb = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < w && y < h;
       const lst = a => { if (!Array.isArray(a) || a.length > 80) throw new Error('list'); return a.map(v => { if (!Array.isArray(v) || !inb(v[0], v[1]) || (v[2] !== 1 && v[2] !== 2)) throw new Error('item'); return { x: v[0], y: v[1], t: v[2] }; }); };
       const src = { x: o.s[0], y: o.s[1], d: o.s[2] }; if (!inb(src.x, src.y) || !(src.d >= 0 && src.d <= 3) || !Number.isInteger(src.d)) return { err: 'src' };
@@ -124,6 +140,6 @@
     return (cache[i] = levelFor(i));
   }
 
-  const api = { tryGen, encode, decode, MAXW, MAXH, MINW, MINH, DX, DY, reflect, simulate, initialM, solutionM, emptyM, getLevel, TOTAL, params };
+  const api = { ONEWAY, tryGen, encode, decode, MAXW, MAXH, MINW, MINH, DX, DY, reflect, simulate, initialM, solutionM, emptyM, getLevel, TOTAL, params };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumoLevels = api;
 })(typeof window !== 'undefined' ? window : globalThis);

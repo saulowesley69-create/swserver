@@ -3,10 +3,10 @@
   const LV = window.LumoLevels, $ = id => document.getElementById(id);
   const PER_WORLD = 15, PAL = [['#35e6ff', '#7af0ff'], ['#ff4fd8', '#ff9bea'], ['#9dff5a', '#d2ffa8'], ['#ffc93c', '#ffe59a'], ['#ff6a5a', '#ffb0a6'], ['#c8a6ff', '#e6d8ff']];
   const TXT = {
-    pt: { sub: 'Guie a luz. Acenda os cristais.', play: 'Jogar', cont: 'Continuar', levels: 'Fases', back: 'Voltar', level: 'Fase', world: 'Mundo', undo: 'Desfazer', reset: 'Reiniciar', hint: 'Dica', win: 'Fase completa!', next: 'Próxima', again: 'Jogar de novo', pause: 'Pausa', resume: 'Continuar', title: 'Menu inicial', sndOn: 'Som: ligado', sndOff: 'Som: desligado', mirrors: 'Espelhos', create: 'Criar fases', mine: 'Minhas fases', newLevel: 'Nova fase', importCode: 'Importar código', paste: 'Colar', doImport: 'Importar', cancel: 'Cancelar', share: 'Enviar', play: 'Jogar', edTitle: 'Nome da fase', wLbl: 'Largura', hLbl: 'Altura', clear: 'Limpar', test: 'Testar', testing: 'Teste', editor: 'Editor', saveShare: 'Salvar fase', validated: 'Fase validada!', backTo: 'Voltar', noHintTest: 'Sem dica no modo teste.', emptyList: 'Nenhuma fase ainda. Crie a sua ou importe um código!', codeTitle: 'Código da fase', impTitle: 'Importar fase', saved: 'Fase salva!', imported: 'Fase importada!', dup: 'Você já tem essa fase.', limit: 'Limite de 60 fases.', needCrystal: 'Coloque pelo menos um cristal.', alreadySolved: 'A fase já nasce resolvida. Mude algo.', borderOnly: 'A fonte de luz fica na borda do tabuleiro.', copied: 'Código copiado!', shareMsg: 'Joguei essa fase no Lumo! Em Criar fases > Importar código, cole:', delAsk: 'Apagar?', mineHdr: 'Fase criada', errFormat: 'Código inválido.', errSize: 'Tamanho de fase inválido.', errUnsolvable: 'Essa fase não tem solução.', errSolved: 'Essa fase já nasce resolvida.', errOther: 'Fase inválida.', noName: 'Fase sem nome', byYou: 'Sua fase', tEmit: 'A luz sai daqui, na direção da setinha.', tCrys: 'Seu objetivo: a luz precisa passar por todos os cristais.', tChip: 'Aqui mostra quantos espelhos você já usou e quantos pode usar.', tPlace: 'Toque nesta casa para colocar um espelho.', tFlip: 'Toque de novo para virar o espelho para o outro lado.', tRemove: 'Toque num espelho seu para tirar ele.', tUndo: 'Errou? Desfazer volta a última jogada.', tReset: 'Reiniciar começa a fase do zero.', tHintB: 'Travou? A dica mostra onde vai um espelho.', tStars: 'Use poucos espelhos para ganhar 3 estrelas!', tFixedC: 'Espelho cinza é fixo: não sai do lugar. Use ele a seu favor.', tRotC: 'Espelho dourado gira! Toque nele para virar.', tOrbC: 'Orbe vermelho é armadilha: se a luz encostar, ela apaga e a fase não completa.', ok: 'Entendi', replayTut: 'Rever tutorial', tutOn: 'Tutorial ativado de novo!', settings: 'Configurações', vibOn: 'Vibração: ligada', vibOff: 'Vibração: desligada', langBtn: 'Idioma: Português', priv: 'Opções de privacidade', wipe: 'Apagar progresso', wipeAsk: 'Toque de novo para confirmar', wiped: 'Progresso apagado.', ver: 'Lumo versão 1.0.0',
+    pt: { sub: 'Guie a luz. Acenda os cristais.', play: 'Jogar', cont: 'Continuar', levels: 'Fases', back: 'Voltar', level: 'Fase', world: 'Mundo', undo: 'Desfazer', reset: 'Reiniciar', hint: 'Dica', win: 'Fase completa!', next: 'Próxima', again: 'Jogar de novo', pause: 'Pausa', resume: 'Continuar', title: 'Menu inicial', sndOn: 'Som: ligado', sndOff: 'Som: desligado', mirrors: 'Espelhos', create: 'Criar fases', mine: 'Minhas fases', newLevel: 'Nova fase', importCode: 'Importar código', paste: 'Colar', doImport: 'Importar', cancel: 'Cancelar', share: 'Enviar', play: 'Jogar', edTitle: 'Nome da fase', wLbl: 'Largura', hLbl: 'Altura', clear: 'Limpar', test: 'Testar', testing: 'Teste', editor: 'Editor', saveShare: 'Salvar fase', validated: 'Fase validada!', backTo: 'Voltar', noHintTest: 'Sem dica no modo teste.', emptyList: 'Nenhuma fase ainda. Crie a sua ou importe um código!', codeTitle: 'Código da fase', impTitle: 'Importar fase', saved: 'Fase salva!', imported: 'Fase importada!', dup: 'Você já tem essa fase.', limit: 'Limite de 60 fases.', needCrystal: 'Coloque pelo menos um cristal.', alreadySolved: 'A fase já nasce resolvida. Mude algo.', borderOnly: 'A fonte de luz fica na borda do tabuleiro.', copied: 'Código copiado!', shareMsg: 'Joguei essa fase no Lumo! Em Criar fases > Importar código, cole:', delAsk: 'Apagar?', mineHdr: 'Fase criada', errFormat: 'Código inválido.', errSize: 'Tamanho de fase inválido.', errUnsolvable: 'Essa fase não tem solução.', errSolved: 'Essa fase já nasce resolvida.', errOther: 'Fase inválida.', noName: 'Fase sem nome', byYou: 'Sua fase', tTurnC: 'Girador: vira a luz 90° sempre para a direita (sentido horário), venha de onde vier.', tOneC: 'Passagem de mão única: a luz só passa no sentido das setas.', tSplitC: 'Espelho duplo: divide a luz em duas. Uma parte segue reto e a outra vira.', tBtnC: 'Botão: quando a luz acerta ele, a porta abre.', tDoorC: 'Porta: fica fechada até a luz acertar o botão.', tEmit: 'A luz sai daqui, na direção da setinha.', tCrys: 'Seu objetivo: a luz precisa passar por todos os cristais.', tChip: 'Aqui mostra quantos espelhos você já usou e quantos pode usar.', tPlace: 'Toque nesta casa para colocar um espelho.', tFlip: 'Toque de novo para virar o espelho para o outro lado.', tRemove: 'Toque num espelho seu para tirar ele.', tUndo: 'Errou? Desfazer volta a última jogada.', tReset: 'Reiniciar começa a fase do zero.', tHintB: 'Travou? A dica mostra onde vai um espelho.', tStars: 'Use poucos espelhos para ganhar 3 estrelas!', tFixedC: 'Espelho cinza é fixo: não sai do lugar. Use ele a seu favor.', tRotC: 'Espelho dourado gira! Toque nele para virar.', tOrbC: 'Orbe vermelho é armadilha: se a luz encostar, ela apaga e a fase não completa.', ok: 'Entendi', replayTut: 'Rever tutorial', tutOn: 'Tutorial ativado de novo!', settings: 'Configurações', vibOn: 'Vibração: ligada', vibOff: 'Vibração: desligada', langBtn: 'Idioma: Português', priv: 'Opções de privacidade', wipe: 'Apagar progresso', wipeAsk: 'Toque de novo para confirmar', wiped: 'Progresso apagado.', ver: 'Lumo versão 1.0.0',
       tip1: 'Toque numa casa vazia para colocar um espelho. Leve a luz até o cristal.', tipFixed: 'Espelhos cinza são fixos. Use-os a seu favor.', tipRot: 'Espelhos dourados giram quando você toca neles.', tipOrb: 'Orbe vermelho é armadilha! Se a luz encostar nele, ela apaga e a fase não completa. Desvie a luz dele.', orbHit: 'A luz bateu no orbe vermelho e apagou! Desvie dela.',
       noMore: 'Acabaram os espelhos. Toque num espelho seu para tirar.', fixedMsg: 'Esse espelho é fixo.', watch: 'Assista o anúncio até o fim para ganhar a dica.', hintRot: 'Dica: gire o espelho dourado marcado.', hintPlace: 'Dica: coloque um espelho na casa marcada.', hintNone: 'Você já está no caminho certo!', stars: 'estrelas' },
-    en: { sub: 'Guide the light. Wake the crystals.', play: 'Play', cont: 'Continue', levels: 'Levels', back: 'Back', level: 'Level', world: 'World', undo: 'Undo', reset: 'Restart', hint: 'Hint', win: 'Level complete!', next: 'Next', again: 'Play again', pause: 'Paused', resume: 'Resume', title: 'Main menu', sndOn: 'Sound: on', sndOff: 'Sound: off', mirrors: 'Mirrors', create: 'Create levels', mine: 'My levels', newLevel: 'New level', importCode: 'Import code', paste: 'Paste', doImport: 'Import', cancel: 'Cancel', share: 'Send', play: 'Play', edTitle: 'Level name', wLbl: 'Width', hLbl: 'Height', clear: 'Clear', test: 'Test', testing: 'Test', editor: 'Editor', saveShare: 'Save level', validated: 'Level validated!', backTo: 'Back', noHintTest: 'No hints in test mode.', emptyList: 'No levels yet. Create yours or import a code!', codeTitle: 'Level code', impTitle: 'Import level', saved: 'Level saved!', imported: 'Level imported!', dup: 'You already have this level.', limit: 'Limit of 60 levels.', needCrystal: 'Place at least one crystal.', alreadySolved: 'The level starts solved. Change something.', borderOnly: 'The light source goes on the board edge.', copied: 'Code copied!', shareMsg: 'I played this Lumo level! Go to Create levels > Import code and paste:', delAsk: 'Delete?', mineHdr: 'Custom level', errFormat: 'Invalid code.', errSize: 'Invalid level size.', errUnsolvable: 'This level has no solution.', errSolved: 'This level starts solved.', errOther: 'Invalid level.', noName: 'Unnamed level', byYou: 'Your level', tEmit: 'The light comes out here, in the arrow direction.', tCrys: 'Your goal: the light must pass through every crystal.', tChip: 'This shows how many mirrors you used and how many you can use.', tPlace: 'Tap this tile to place a mirror.', tFlip: 'Tap again to turn the mirror the other way.', tRemove: 'Tap one of your mirrors to remove it.', tUndo: 'Made a mistake? Undo takes back your last move.', tReset: 'Restart starts the level over.', tHintB: 'Stuck? The hint shows where a mirror goes.', tStars: 'Use few mirrors to earn 3 stars!', tFixedC: 'Gray mirrors are fixed: they never move. Use them to your advantage.', tRotC: 'Golden mirrors turn! Tap one to flip it.', tOrbC: 'Red orbs are traps: if the light touches one, it goes out and the level fails.', ok: 'Got it', replayTut: 'Replay tutorial', tutOn: 'Tutorial turned back on!', settings: 'Settings', vibOn: 'Vibration: on', vibOff: 'Vibration: off', langBtn: 'Language: English', priv: 'Privacy options', wipe: 'Erase progress', wipeAsk: 'Tap again to confirm', wiped: 'Progress erased.', ver: 'Lumo version 1.0.0',
+    en: { sub: 'Guide the light. Wake the crystals.', play: 'Play', cont: 'Continue', levels: 'Levels', back: 'Back', level: 'Level', world: 'World', undo: 'Undo', reset: 'Restart', hint: 'Hint', win: 'Level complete!', next: 'Next', again: 'Play again', pause: 'Paused', resume: 'Resume', title: 'Main menu', sndOn: 'Sound: on', sndOff: 'Sound: off', mirrors: 'Mirrors', create: 'Create levels', mine: 'My levels', newLevel: 'New level', importCode: 'Import code', paste: 'Paste', doImport: 'Import', cancel: 'Cancel', share: 'Send', play: 'Play', edTitle: 'Level name', wLbl: 'Width', hLbl: 'Height', clear: 'Clear', test: 'Test', testing: 'Test', editor: 'Editor', saveShare: 'Save level', validated: 'Level validated!', backTo: 'Back', noHintTest: 'No hints in test mode.', emptyList: 'No levels yet. Create yours or import a code!', codeTitle: 'Level code', impTitle: 'Import level', saved: 'Level saved!', imported: 'Level imported!', dup: 'You already have this level.', limit: 'Limit of 60 levels.', needCrystal: 'Place at least one crystal.', alreadySolved: 'The level starts solved. Change something.', borderOnly: 'The light source goes on the board edge.', copied: 'Code copied!', shareMsg: 'I played this Lumo level! Go to Create levels > Import code and paste:', delAsk: 'Delete?', mineHdr: 'Custom level', errFormat: 'Invalid code.', errSize: 'Invalid level size.', errUnsolvable: 'This level has no solution.', errSolved: 'This level starts solved.', errOther: 'Invalid level.', noName: 'Unnamed level', byYou: 'Your level', tTurnC: 'Turner: always turns the light 90° to the right (clockwise), from any side.', tOneC: 'One-way passage: light only goes through in the arrow direction.', tSplitC: 'Double mirror: splits the light in two. One part goes straight and the other turns.', tBtnC: 'Button: when the light hits it, the door opens.', tDoorC: 'Door: stays closed until the light hits the button.', tEmit: 'The light comes out here, in the arrow direction.', tCrys: 'Your goal: the light must pass through every crystal.', tChip: 'This shows how many mirrors you used and how many you can use.', tPlace: 'Tap this tile to place a mirror.', tFlip: 'Tap again to turn the mirror the other way.', tRemove: 'Tap one of your mirrors to remove it.', tUndo: 'Made a mistake? Undo takes back your last move.', tReset: 'Restart starts the level over.', tHintB: 'Stuck? The hint shows where a mirror goes.', tStars: 'Use few mirrors to earn 3 stars!', tFixedC: 'Gray mirrors are fixed: they never move. Use them to your advantage.', tRotC: 'Golden mirrors turn! Tap one to flip it.', tOrbC: 'Red orbs are traps: if the light touches one, it goes out and the level fails.', ok: 'Got it', replayTut: 'Replay tutorial', tutOn: 'Tutorial turned back on!', settings: 'Settings', vibOn: 'Vibration: on', vibOff: 'Vibration: off', langBtn: 'Language: English', priv: 'Privacy options', wipe: 'Erase progress', wipeAsk: 'Tap again to confirm', wiped: 'Progress erased.', ver: 'Lumo version 1.0.0',
       tip1: 'Tap an empty tile to place a mirror. Guide the light to the crystal.', tipFixed: 'Gray mirrors are fixed. Use them to your advantage.', tipRot: 'Golden mirrors turn when you tap them.', tipOrb: 'Red orbs are traps! If the light touches one, it goes out and the level fails. Steer the light away.', orbHit: 'The light hit a red orb and went out! Steer around it.',
       noMore: 'Out of mirrors. Tap one of yours to remove it.', fixedMsg: 'That mirror is fixed.', watch: 'Watch the whole ad to get the hint.', hintRot: 'Hint: turn the marked golden mirror.', hintPlace: 'Hint: place a mirror on the marked tile.', hintNone: 'You are on the right track!', stars: 'stars' }
   };
@@ -63,6 +63,12 @@
     if (L.rot.length) { const r = L.rotSol[0]; add('tR', [{ cell: r, text: 'tRotC', done: () => M[r.y][r.x] === r.t }]); }
     let orb = null; for (let y = 0; y < L.h && !orb; y++) for (let x = 0; x < L.w; x++) if (L.cells[y][x] === 'o') { orb = { x, y }; break; }
     if (orb) add('tO', [{ cell: orb, text: 'tOrbC', ok: 1 }]);
+    const find = chs => { for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (chs.indexOf(L.cells[y][x]) >= 0) return { x, y }; return null; };
+    const tr = find('R'), ow = find('><v^'), sp = find('SZ'), bt = find('b'), dr = find('D');
+    if (tr) add('tT', [{ cell: tr, text: 'tTurnC', ok: 1 }]);
+    if (ow) add('tW', [{ cell: ow, text: 'tOneC', ok: 1 }]);
+    if (sp) add('tS', [{ cell: sp, text: 'tSplitC', ok: 1 }]);
+    if (bt && dr) add('tB', [{ cell: bt, text: 'tBtnC', ok: 1 }, { cell: dr, text: 'tDoorC', ok: 1 }]);
     if (st.length) { tut = { st, i: 0, mark }; }
     tutShow();
   }
@@ -106,7 +112,7 @@
   function cellAt(px, py) { const x = Math.floor((px - lay.ox) / lay.cs), y = Math.floor((py - lay.oy) / lay.cs); return x >= 0 && y >= 0 && x < L.w && y < L.h ? [x, y] : null; }
   function tap(e) {
     if (screen !== 'game' || !L || won) return; ac(); const r = cv.getBoundingClientRect(); const c = cellAt(e.clientX - r.left, e.clientY - r.top); if (!c) return; const [x, y] = c; tipUntil = 0;
-    const ch = L.cells[y][x]; if (ch === '#' || ch === 'o' || (x === L.src.x && y === L.src.y)) { bump(x, y); sfx.err(); return; }
+    const ch = L.cells[y][x]; if ((ch !== ' ' && ch !== 'c') || (x === L.src.x && y === L.src.y)) { bump(x, y); sfx.err(); return; }
     const mk = MASK[y][x], prev = M[y][x];
     if (mk === 1) { bump(x, y); sfx.err(); toast(T('fixedMsg')); return; }
     if (mk === 2) { M[y][x] = 3 - prev; undo.push([x, y, prev]); sfx.rot(); }
@@ -195,7 +201,9 @@
   $('bCodePaste').onclick = () => { sfx.click(); try { if (window.LumoNative && window.LumoNative.paste) { $('codeTxt').value = window.LumoNative.paste() || ''; return; } } catch (e) { } try { navigator.clipboard.readText().then(t => { $('codeTxt').value = t; }, () => { }); } catch (e) { } };
 
   // ---------- editor de fases ----------
-  const TOOLS = [['#', 'wall', 0], ['o', 'orb', 0], ['c', 'crystal_off', 0], ['f1', 'mirror_fixed', 0], ['f2', 'mirror_fixed', 1], ['r1', 'mirror_rot', 0], ['r2', 'mirror_rot', 1], ['emit', 'emitter', 0], ['erase', null, 0]];
+  const TOOLS = [['#', 'wall', 0], ['o', 'orb', 0], ['c', 'crystal_off', 0], ['f1', 'mirror_fixed', 0], ['f2', 'mirror_fixed', 1], ['r1', 'mirror_rot', 0], ['r2', 'mirror_rot', 1], ['>', 'sp:>', 0], ['S', 'sp:S', 0], ['b', 'sp:b', 0], ['D', 'sp:D', 0], ['R', 'sp:R', 0], ['emit', 'emitter', 0], ['erase', null, 0]];
+  const ICON = {};
+  function iconFor(ch) { if (ICON[ch]) return ICON[ch]; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(32, 32); special(g, ch, 0); return (ICON[ch] = c.toDataURL()); }
   function edNew() { ED = { w: 5, h: 6, g: [], src: { x: 0, y: 2, d: 0 }, tool: '#', name: '' }; for (let y = 0; y < 6; y++) ED.g.push(new Array(5).fill('')); }
   function srcOpts(x, y) { const o = []; if (x === 0) o.push(0); if (y === 0) o.push(1); if (x === ED.w - 1) o.push(2); if (y === ED.h - 1) o.push(3); return o; }
   function edResize(dw, dh) {
@@ -211,7 +219,7 @@
     const box = $('edTools'); box.innerHTML = '';
     for (const [k, img, flip] of TOOLS) {
       const b = document.createElement('button'); b.className = 'tl' + (ED.tool === k ? ' on' : '');
-      if (img) { const i = document.createElement('img'); i.src = 'img/' + img + '.png'; if (flip) i.style.transform = 'scaleX(-1)'; b.appendChild(i); } else b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      if (img) { const i = document.createElement('img'); i.src = img.startsWith('sp:') ? iconFor(img.slice(3)) : 'img/' + img + '.png'; if (flip) i.style.transform = 'scaleX(-1)'; b.appendChild(i); } else b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       b.onclick = () => { sfx.click(); ED.tool = k; edTools(); }; box.appendChild(b);
     }
   }
@@ -222,6 +230,7 @@
     for (let y = 0; y < ED.h; y++) for (let x = 0; x < ED.w; x++) {
       const c = document.createElement('div'); c.className = 'ec'; const v = ED.g[y][x];
       if (x === ED.src.x && y === ED.src.y) { const i = document.createElement('img'); i.src = 'img/emitter.png'; c.appendChild(i); const a = document.createElement('span'); a.className = 'ea'; a.textContent = '\u25B6'; a.style.transform = 'rotate(' + ED.src.d * 90 + 'deg) translateX(' + (cs * .22) + 'px)'; c.appendChild(a); }
+      else if (v && '><v^SZbDR'.indexOf(v) >= 0) { const i = document.createElement('img'); i.src = iconFor(v); c.appendChild(i); }
       else if (v) { const i = document.createElement('img'); i.src = 'img/' + SP[v][0] + '.png'; if (SP[v][1]) i.style.transform = 'scaleX(-1)'; c.appendChild(i); }
       c.onclick = () => edTap(x, y); g.appendChild(c);
     }
@@ -230,11 +239,14 @@
     const t = ED.tool, isSrc = x === ED.src.x && y === ED.src.y; sfx.place && sfx.place();
     if (t === 'emit') { const o = srcOpts(x, y); if (!o.length) { toast(T('borderOnly')); sfx.err(); return; } let d = o[0]; if (isSrc) d = o[(o.indexOf(ED.src.d) + 1) % o.length]; ED.src = { x, y, d }; ED.g[y][x] = ''; edRender(); return; }
     if (isSrc) { sfx.err(); return; }
+    const old = ED.g[y][x];
+    if (t === '>' && '><v^'.indexOf(old) >= 0) { ED.g[y][x] = '>v<^'['>v<^'.indexOf(old) + 1] || '>'; edRender(); return; }
+    if (t === 'S' && (old === 'S' || old === 'Z')) { ED.g[y][x] = old === 'S' ? 'Z' : 'S'; edRender(); return; }
     ED.g[y][x] = t === 'erase' ? '' : t; edRender();
   }
   function edBuild() {
     const cells = [], fixed = [], rot = []; let nc = 0;
-    for (let y = 0; y < ED.h; y++) { let row = ''; for (let x = 0; x < ED.w; x++) { const v = ED.g[y][x]; if (v === '#' || v === 'o') row += v; else if (v === 'c') { row += 'c'; nc++; } else { row += ' '; if (v === 'f1' || v === 'f2') fixed.push({ x, y, t: +v[1] }); else if (v === 'r1' || v === 'r2') rot.push({ x, y, t: +v[1] }); } } cells.push(row); }
+    for (let y = 0; y < ED.h; y++) { let row = ''; for (let x = 0; x < ED.w; x++) { const v = ED.g[y][x]; if (v === '#' || v === 'o' || (v && '><v^SZbDR'.indexOf(v) >= 0)) row += v; else if (v === 'c') { row += 'c'; nc++; } else { row += ' '; if (v === 'f1' || v === 'f2') fixed.push({ x, y, t: +v[1] }); else if (v === 'r1' || v === 'r2') rot.push({ x, y, t: +v[1] }); } } cells.push(row); }
     return { nc, L: { w: ED.w, h: ED.h, src: { x: ED.src.x, y: ED.src.y, d: ED.src.d }, cells, fixed, rot, rotSol: [], sol: [], cap: 99, par: 0, index: -1 } };
   }
   function edTest() {
@@ -290,7 +302,7 @@
   $('bVibr').onclick = () => { save.vibr = save.vibr === false; persist(); sfx.click(); buzz(30); applyLang(); };
   $('bPriv').onclick = () => { try { window.LumoAds.privacyOptions(); } catch (e) { } };
   $('bWipe').onclick = () => { if (!wipeArmed) { wipeArmed = true; applyLang(); setTimeout(() => { wipeArmed = false; if (screen === 'settings') applyLang(); }, 4000); return; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; persist(); wipeArmed = false; sfx.click(); applyLang(); toast(T('wiped')); };
-  $('bTut').onclick = () => { sfx.click(); for (const k of ['t0', 't1', 't2', 'tF', 'tR', 'tO']) delete save.tips[k]; persist(); toast(T('tutOn')); };
+  $('bTut').onclick = () => { sfx.click(); for (const k of ['t0', 't1', 't2', 'tF', 'tR', 'tO', 'tW', 'tS', 'tB', 'tT']) delete save.tips[k]; persist(); toast(T('tutOn')); };
   $('bLang').onclick = () => { save.lang = save.lang === 'pt' ? 'en' : 'pt'; persist(); sfx.click(); applyLang(); };
   $('bMenu').onclick = () => { sfx.click(); openPause(); };
   $('bResume').onclick = () => { sfx.click(); closePause(); };
@@ -321,6 +333,39 @@
   const pxr = (c, x, y, w, h) => c.fillRect(x / PX, y / PX, w / PX, h / PX);
   function arrowPx(c, cx, cy, ang, col) { c.save(); c.translate(cx, cy); c.rotate(ang); for (const pass of [0, 1]) { c.fillStyle = pass ? col : '#0a1230'; for (let i = 0; i < 8; i++) { const hh = Math.floor((7 - i) / 2) + (pass ? 0 : 1); pxr(c, 9 + i - (pass ? 0 : 1), -hh, pass ? 1 : 3, 2 * hh + 1); } } c.restore(); }
   function mirrorSprite(c, t, kind, alpha) { const base = kind === 1 ? IMG.mirror_fixed : kind === 2 ? IMG.mirror_rot : (t === 1 ? IMG.mirror_a : IMG.mirror_b); const flip = kind ? t === 2 : false; c.save(); c.globalAlpha = alpha == null ? 1 : alpha; spr(c, base, .5, .5, 1, 0, flip); c.restore(); }
+
+  // pecas novas, desenhadas em pixel (grade 16x16 por casa)
+  function special(c, ch, now) {
+    const u = 1 / 16, R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x * u, y * u, w * u, h * u); };
+    c.save();
+    if (ch in LV.ONEWAY) {
+      R(1, 1, 14, 14, '#16304a'); R(1, 1, 14, 1, '#2c5a80'); R(1, 14, 14, 1, '#0b1a2a');
+      c.translate(.5, .5); c.rotate(LV.ONEWAY[ch] * Math.PI / 2); c.translate(-.5, -.5);
+      const off = Math.floor((now / 160) % 4);
+      for (const bx of [2, 8]) { const x0 = bx + off - 1; for (let k = 0; k < 4; k++) { R(x0 + k, 4 + k, 2, 1, '#59e3ff'); R(x0 + k, 11 - k, 2, 1, '#59e3ff'); } }
+    } else if (ch === 'S' || ch === 'Z') {
+      if (ch === 'Z') { c.translate(1, 0); c.scale(-1, 1); }
+      R(1, 1, 14, 14, 'rgba(120,60,140,.35)');
+      for (let k = 0; k < 14; k++) { R(1 + k, 13 - k, 3, 2, '#ff6fd8'); R(1 + k, 14 - k, 2, 1, '#ffd6f6'); R(3 + k, 14 - k, 1, 1, '#9a2f8a'); }
+      for (let k = 2; k < 14; k += 4) R(k, 15 - k, 1, 1, '#ffffff');
+      R(1, 1, 2, 2, '#ff6fd8'); R(13, 13, 2, 2, '#ff6fd8');
+    } else if (ch === 'R') {
+      R(1, 1, 14, 14, '#1e3a2a'); R(1, 1, 14, 1, '#3e7a52'); R(1, 14, 14, 1, '#0e1e14');
+      c.translate(.5, .5); c.rotate((now / 2400) % 1 * 0); c.translate(-.5, -.5);
+      const G = '#7dffb0', D2 = '#2fae66';
+      R(4, 4, 6, 2, G); R(10, 4, 2, 2, G); R(10, 6, 2, 5, G); R(8, 9, 6, 1, G); R(9, 10, 4, 1, G); R(10, 11, 2, 1, G); R(4, 6, 2, 1, D2); R(12, 6, 1, 4, D2);
+    } else if (ch === 'b') {
+      const on = sim && sim.btn;
+      R(2, 2, 12, 12, '#2a2f48'); R(3, 3, 10, 10, '#4a5278'); R(3, 12, 10, 1, '#1a1e30');
+      R(5, 5, 6, 6, on ? '#5dff8a' : '#ff5a6a'); R(5, 5, 6, 1, on ? '#c6ffd6' : '#ffb3ba'); R(6, 4, 4, 1, on ? '#5dff8a' : '#ff5a6a'); R(6, 11, 4, 1, on ? '#2c9e52' : '#a02c38');
+    } else if (ch === 'D') {
+      const open = sim && sim.open;
+      R(1, 1, 14, 2, '#7a5a2a'); R(1, 13, 14, 2, '#7a5a2a'); R(1, 1, 2, 14, '#7a5a2a'); R(13, 1, 2, 14, '#7a5a2a');
+      if (!open) { R(3, 3, 10, 10, '#3a2a14'); for (const bx of [4, 7, 10]) { R(bx, 3, 2, 10, '#ffb347'); R(bx, 3, 1, 10, '#ffe0a8'); } R(3, 7, 10, 2, '#c97f2a'); }
+      else { R(3, 3, 10, 1, 'rgba(255,179,71,.4)'); R(3, 12, 10, 1, 'rgba(255,179,71,.4)'); }
+    }
+    c.restore();
+  }
   function mirror(c, t, kind, alpha, pulse) {
     if (artOk) { mirrorSprite(c, t, kind, alpha); return; }
     const a = 0.2, b = 0.8; c.save(); c.globalAlpha = alpha == null ? 1 : alpha; c.lineCap = 'round';
@@ -344,7 +389,8 @@
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const ch = L.cells[y][x]; let sx = 0, sy = 0; const sh = shake[x + ',' + y]; if (sh) { const k = now - sh; if (k < 300) { sx = Math.sin(k / 18) * .06 * (1 - k / 300); } else delete shake[x + ',' + y]; }
       ctx.save(); ctx.translate(x + sx, y + sy);
-      if (artOk && ch === '#') { spr(ctx, IMG.wall, .5, .5, 1); }
+      if ('><v^SZbDR'.indexOf(ch) >= 0) special(ctx, ch, now);
+      else if (artOk && ch === '#') { spr(ctx, IMG.wall, .5, .5, 1); }
       else if (artOk && ch === 'o') { const hit = sim.hitOrb, p = .5 + .5 * Math.sin(timeT * 3 + x + y); if (hit) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(.5, .5, .1, .5, .5, .9); g.addColorStop(0, 'rgba(255,60,80,.8)'); g.addColorStop(1, 'rgba(255,60,80,0)'); ctx.fillStyle = g; ctx.fillRect(-.5, -.5, 2, 2); ctx.restore(); } spr(ctx, IMG.orb, .5, .5, 1 + .04 * p + (hit ? .08 : 0)); }
       else if (artOk && ch === 'c') { const lit = !!sim.lit[x + ',' + y], p = .5 + .5 * Math.sin(timeT * 4 + x * 2); if (lit) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(.5, .5, .05, .5, .5, .75 + .1 * p); g.addColorStop(0, pal[0] + 'cc'); g.addColorStop(1, pal[0] + '00'); ctx.fillStyle = g; ctx.fillRect(-.4, -.4, 1.8, 1.8); ctx.restore(); spr(ctx, TINT.crystal_on[world(cur)], .5, .5, 1 + .05 * p); } else spr(ctx, IMG.crystal_off, .5, .5, 1); }
       else if (ch === '#') { const g = ctx.createLinearGradient(0, 0, 0, 1); g.addColorStop(0, '#3a4468'); g.addColorStop(1, '#1f2644'); ctx.fillStyle = g; rr(ctx, .06, .06, .88, .88, .14); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.1)'; rr(ctx, .12, .12, .76, .14, .07); ctx.fill(); }
@@ -355,7 +401,7 @@
     // espelhos
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const t = M[y][x]; if (!t) continue; let sx = 0; const sh = shake[x + ',' + y]; if (sh && now - sh < 300) sx = Math.sin((now - sh) / 18) * .06; ctx.save(); ctx.translate(x + sx, y); mirror(ctx, t, MASK[y][x], 1); ctx.restore(); }
     // raio
-    const pts = sim.pts;
+    for (const pts of (sim.beams || [sim.pts])) {
     if (pix && pts.length > 1) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; const wv = won ? 1 + (Math.sin((now - winAt) / 120) > 0 ? 2 : 0) : 0;
       const seg = (a, b, w, col, al) => { const h = w / 2, x0 = Math.round(Math.min(a[0], b[0]) * PX - h), x1 = Math.round(Math.max(a[0], b[0]) * PX + h), y0 = Math.round(Math.min(a[1], b[1]) * PX - h), y1 = Math.round(Math.max(a[1], b[1]) * PX + h); ctx.globalAlpha = al; ctx.fillStyle = col; ctx.fillRect(x0 / PX, y0 / PX, (x1 - x0) / PX, (y1 - y0) / PX); };
@@ -371,6 +417,7 @@
       let tot = 0; const seg = []; for (let k2 = 1; k2 < pts.length; k2++) { const l = Math.hypot(pts[k2][0] - pts[k2 - 1][0], pts[k2][1] - pts[k2 - 1][1]); seg.push(l); tot += l; }
       ctx.fillStyle = '#fff'; for (let d = (timeT * 2.6) % .8; d < tot; d += .8) { let r = d, k2 = 0; while (k2 < seg.length && r > seg[k2]) { r -= seg[k2]; k2++; } if (k2 >= seg.length) break; const f = r / (seg[k2] || 1), px = pts[k2][0] + (pts[k2 + 1][0] - pts[k2][0]) * f, py = pts[k2][1] + (pts[k2 + 1][1] - pts[k2][1]) * f; ctx.globalAlpha = .85; ctx.beginPath(); ctx.arc(px, py, .045, 0, 6.283); ctx.fill(); }
       ctx.restore();
+    }
     }
     // espelho de vidro: por cima do raio, um pouco transparente (o raio aparece por baixo)
     if (pix) for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { const t = M[y][x]; if (!t) continue; ctx.save(); ctx.translate(x, y); mirror(ctx, t, MASK[y][x], .62); ctx.restore(); }
