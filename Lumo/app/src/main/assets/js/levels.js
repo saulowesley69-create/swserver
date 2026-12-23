@@ -39,7 +39,7 @@
   function solutionM(L) { const m = emptyM(L); for (const f of L.fixed) m[f.y][f.x] = f.t; for (const r of L.rotSol) m[r.y][r.x] = r.t; for (const s of L.sol) m[s.y][s.x] = s.t; return m; }
 
   function tryGen(i, seed, nmAdj) {
-    const R = rng(seed), P = params(i), w = P.w, h = P.h; const nm = Math.max(1, P.nm + nmAdj);
+    const R = rng(seed), P = (tryGen.P || params)(i), w = P.w, h = P.h; const nm = Math.max(1, P.nm + nmAdj);
     const ri = n => Math.floor(R() * n);
     const side = ri(4); let x, y, d;
     if (side === 0) { x = 0; y = ri(h); d = 0; } else if (side === 1) { x = ri(w); y = 0; d = 1; } else if (side === 2) { x = w - 1; y = ri(h); d = 2; } else { x = ri(w); y = h - 1; d = 3; }
@@ -117,8 +117,13 @@
     } catch (e) { if (typeof process !== 'undefined' && process.env.LDEBUG) console.log(e); return { err: 'format' }; }
   }
   const TOTAL = 90, cache = {};
-  function getLevel(i) { return cache[i] || (cache[i] = levelFor(i)); }
+  function getLevel(i) {
+    if (cache[i]) return cache[i];
+    const D = (typeof root !== 'undefined' && root.LUMO_DATA) || null;
+    if (D && D[i]) { const r = decode(D[i]); if (r.L) { r.L.index = i; r.L.cap = r.L.par + (i < 15 ? 1 : 0); return (cache[i] = r.L); } }
+    return (cache[i] = levelFor(i));
+  }
 
-  const api = { encode, decode, MAXW, MAXH, MINW, MINH, DX, DY, reflect, simulate, initialM, solutionM, emptyM, getLevel, TOTAL, params };
+  const api = { tryGen, encode, decode, MAXW, MAXH, MINW, MINH, DX, DY, reflect, simulate, initialM, solutionM, emptyM, getLevel, TOTAL, params };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumoLevels = api;
 })(typeof window !== 'undefined' ? window : globalThis);
