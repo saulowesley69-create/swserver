@@ -8,7 +8,7 @@ Lumo é um puzzle de luz e espelhos que começa tranquilo e fica desafiador de v
 
 Coloque espelhos no tabuleiro, guie o raio de luz e acenda todos os cristais. Cada fase foi testada por um resolvedor: não tem atalho fácil, só a resposta certa!
 
-- 90 fases em 6 mundos com cores diferentes
+- 150 fases em 10 mundos com cores diferentes
 - Tutorial com mãozinha que ensina tudo passo a passo
 - Espelhos que você coloca, espelhos fixos e espelhos dourados que giram
 - Orbes vermelhos: armadilhas que apagam a luz
@@ -27,7 +27,7 @@ Lumo is a light-and-mirror puzzle that starts relaxing and gets truly challengin
 
 Place mirrors on the board, guide the beam and light up every crystal. Every level was checked by a solver: no easy shortcuts, only the right answer!
 
-- 90 levels across 6 colorful worlds
+- 150 levels across 10 worlds
 - Hand-guided tutorial that teaches everything step by step
 - Mirrors you place, fixed mirrors and golden mirrors that rotate
 - Red orbs: traps that put the light out

@@ -22,6 +22,19 @@ function splitter(L){const st=walk(L);const main=new Set(st.map(s=>s.x+','+s.y))
   if(!cand.length)continue;const [cx,cy]=pick(cand);setc(L2,cx,cy,'c');if(ok(L2)){Object.assign(L,L2);return true;}}}return false;}
 function door(L){const st=walk(L);const sts=straight(L,st,1,st.length);if(sts.length<3)return false;
  for(let t=0;t<30;t++){const a=pick(sts),b=pick(sts);if(b.i-a.i<3)continue;const L2=clone(L);setc(L2,a.x,a.y,'b');setc(L2,b.x,b.y,'D');if(ok(L2)){Object.assign(L,L2);return true;}}return false;}
+
+function portal(L){const st=walk(L);
+ for(let t=0;t<40;t++){const a=Math.floor(rnd()*st.length);let c=a;while(c+1<st.length&&st[c+1].din===st[a].din&&st[c+1].dout===st[a].din&&st[c+1].c===' '&&!st[c+1].m&&st[c+1].n===1)c++;
+  const A=st[a];if(!(A.c===' '&&!A.m&&A.n===1&&A.din===A.dout))continue;if(c-a<3)continue;const C=st[c];
+  const L2=clone(L);setc(L2,A.x,A.y,'P');setc(L2,C.x,C.y,'P');for(let k=a+1;k<c;k++)if(rnd()<.6||k===a+1)setc(L2,st[k].x,st[k].y,'#');
+  if(ok(L2)){Object.assign(L,L2);return true;}}return false;}
+function switcher(L){const st=walk(L);const sts=straight(L,st,1,st.length);if(sts.length<3)return false;const main=new Set(st.map(s=>s.x+','+s.y));
+ for(let t=0;t<30;t++){const a=pick(sts),b=pick(sts);if(b.i-a.i<3)continue;const L2=clone(L);setc(L2,a.x,a.y,'T');setc(L2,b.x,b.y,'F');
+  let e=0;for(const s of shuffle(st.slice())){if(e>=2)break;for(const dd of [0,1,2,3]){const x=s.x+DX[dd],y=s.y+DY[dd];if(x<0||y<0||x>=L.w||y>=L.h||main.has(x+','+y)||L2.cells[y][x]!==' ')continue;setc(L2,x,y,'E');e++;break;}}
+  if(ok(L2)){Object.assign(L,L2);return true;}}return false;}
+function playerSplit(L){for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++){const ch=L.cells[y][x];if(ch==='S'||ch==='Z'){const L2=clone(L);setc(L2,x,y,' ');L2.sol.push({x,y,t:ch==='S'?3:4});if(ok(L2)){Object.assign(L,L2);return true;}}}return false;}
+function xcrystal(L){const m=solutionM(L);const c=[];for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++)if(L.cells[y][x]===' '&&!m[y][x]&&!(x===L.src.x&&y===L.src.y))c.push([x,y]);
+ for(const [x,y] of shuffle(c)){const L2=clone(L);setc(L2,x,y,'X');if(ok(L2)){Object.assign(L,L2);return true;}}return false;}
 const out=[];const stats={};
 for(let i=0;i<90;i++){const L=clone(LV.getLevel(i));const w=Math.floor(i/15);const f=[];
  const lv=i%15;

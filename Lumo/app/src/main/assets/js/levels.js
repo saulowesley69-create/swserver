@@ -17,36 +17,45 @@
   // simula o raio. m[y][x] = 0/1/2 (espelhos). retorna caminho, cristais acesos, se bateu em orbe
   // pecas especiais: > v < ^ mao unica, S/Z espelho duplo (divide a luz), b botao, D porta (abre se algum botao tiver luz)
   const ONEWAY = { '>': 0, 'v': 1, '<': 2, '^': 3 };
-  function simOnce(L, m, open) {
-    const beams = [], lit = {}; let hitOrb = false, btn = false; const seen = {};
-    const queue = [[L.src.x, L.src.y, L.src.d, true]];
+  function simOnce(L, m, open, on) {
+    const beams = [], lit = {}, xd = {}; let hitOrb = false, btn = false, sw = false, goal = false; const seen = {};
+    const portal = ch => { const r = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.cells[y][x] === ch) r.push([x, y]); return r; };
+    const PO = { P: portal('P'), Q: portal('Q') };
+    const queue = [[L.src.x, L.src.y, L.src.d]];
     let steps = 0;
-    while (queue.length && beams.length < 40) {
+    while (queue.length && beams.length < 60) {
       let [x, y, d] = queue.shift(); const pts = [[x + 0.5, y + 0.5]]; beams.push(pts);
-      for (let n = 0; n < 400 && steps < 4000; n++, steps++) {
+      for (let n = 0; n < 400 && steps < 6000; n++, steps++) {
         const nx = x + DX[d], ny = y + DY[d];
         const edge = () => pts.push([nx + 0.5 - DX[d] * 0.5, ny + 0.5 - DY[d] * 0.5]);
         if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) { edge(); break; }
         const c = L.cells[ny][nx];
-        if (c === '#' || (c === 'D' && !open) || (c in ONEWAY && ONEWAY[c] !== d)) { edge(); break; }
+        if (c === '#' || (c === 'D' && !open) || (c === 'E' && on) || (c === 'F' && !on) || (c in ONEWAY && ONEWAY[c] !== d)) { edge(); break; }
         x = nx; y = ny;
         if (c === 'o') { hitOrb = true; pts.push([x + 0.5, y + 0.5]); break; }
+        if (c === 'G') { goal = true; pts.push([x + 0.5, y + 0.5]); break; }
         if (c === 'c') lit[x + ',' + y] = 1;
+        if (c === 'X') { const k2 = x + ',' + y; (xd[k2] = xd[k2] || {})[d] = 1; }
         if (c === 'b') btn = true;
+        if (c === 'T') sw = true;
         const k = x + ',' + y + ',' + d; if (seen[k]) { pts.push([x + 0.5, y + 0.5]); break; } seen[k] = 1;
-        if (c === 'S' || c === 'Z') { const t = c === 'S' ? 1 : 2, nd = reflect(t, d); if (!seen[x + ',' + y + ',s' + nd]) { seen[x + ',' + y + ',s' + nd] = 1; queue.push([x, y, nd]); } continue; }
-        if (c === 'R') { pts.push([x + 0.5, y + 0.5]); d = (d + 1) % 4; continue; }
+        if ((c === 'P' || c === 'Q') && PO[c].length === 2) { pts.push([x + 0.5, y + 0.5]); const o = PO[c][0][0] === x && PO[c][0][1] === y ? PO[c][1] : PO[c][0]; const k3 = o[0] + ',' + o[1] + ',' + d; if (!seen[k3]) { seen[k3] = 1; queue.unshift([o[0], o[1], d]); } break; }
         const t = m[y][x];
+        if (c === 'S' || c === 'Z' || t === 3 || t === 4) { const tt = (c === 'S' || t === 3) ? 1 : 2, nd = reflect(tt, d); if (!seen[x + ',' + y + ',s' + nd]) { seen[x + ',' + y + ',s' + nd] = 1; queue.push([x, y, nd]); } continue; }
+        if (c === 'R') { pts.push([x + 0.5, y + 0.5]); d = (d + 1) % 4; continue; }
         if (t) { pts.push([x + 0.5, y + 0.5]); d = reflect(t, d); }
       }
     }
-    return { beams, lit, hitOrb, btn };
+    return { beams, lit, xd, hitOrb, btn, sw, goal };
   }
   function simulate(L, m) {
-    let open = false, r = simOnce(L, m, false);
-    if (r.btn && L.cells.some(row => row.indexOf('D') >= 0)) { open = true; r = simOnce(L, m, true); }
-    let total = 0, got = 0; for (let yy = 0; yy < L.h; yy++) for (let xx = 0; xx < L.w; xx++) if (L.cells[yy][xx] === 'c') { total++; if (r.lit[xx + ',' + yy]) got++; }
-    return { pts: r.beams[0] || [], beams: r.beams, lit: r.lit, hitOrb: r.hitOrb, btn: r.btn, open, total, got, win: total > 0 && got === total && !r.hitOrb };
+    const flat = L.cells.join('');
+    let r = simOnce(L, m, false, false), open = false, on = false;
+    if ((r.btn && flat.indexOf('D') >= 0) || (r.sw && /[EF]/.test(flat))) { open = r.btn; on = r.sw; r = simOnce(L, m, open, on); }
+    let total = 0, got = 0; const xl = {};
+    for (let yy = 0; yy < L.h; yy++) for (let xx = 0; xx < L.w; xx++) { const ch = L.cells[yy][xx], k = xx + ',' + yy; if (ch === 'c') { total++; if (r.lit[k]) got++; } else if (ch === 'X') { total++; const n = r.xd[k] ? Object.keys(r.xd[k]).length : 0; xl[k] = n; if (n >= 2) { got++; r.lit[k] = 1; } } }
+    const needG = flat.indexOf('G') >= 0;
+    return { pts: r.beams[0] || [], beams: r.beams, lit: r.lit, xl, hitOrb: r.hitOrb, btn: r.btn, sw: r.sw, goal: r.goal, needG, open, on, total, got, win: total > 0 && got === total && !r.hitOrb && (!needG || r.goal) };
   }
 
   function emptyM(L) { const m = []; for (let y = 0; y < L.h; y++) { m.push(new Array(L.w).fill(0)); } return m; }
@@ -117,22 +126,23 @@
     try {
       code = String(code || '').trim(); const k = code.indexOf('LUMO1:'); if (k < 0) return { err: 'format' }; code = code.slice(k + 6).split(/\s/)[0].replace(/[^A-Za-z0-9_\-]/g, '');
       const o = JSON.parse(b64d(code)); const w = o.w | 0, h = o.h | 0; if (w < MINW || h < MINH || w > MAXW || h > MAXH) return { err: 'size' };
-      const rows = String(o.c).split('|'); if (rows.length !== h) return { err: 'size' }; const cells = rows.map(r => { if (r.length !== w || /[^ #oc><v^SZbDR]/.test(r)) throw new Error('cells'); return r; });
+      const rows = String(o.c).split('|'); if (rows.length !== h) return { err: 'size' }; const cells = rows.map(r => { if (r.length !== w || /[^ #oc><v^SZbDRPQTEFXG]/.test(r)) throw new Error('cells'); return r; });
       const inb = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < w && y < h;
-      const lst = a => { if (!Array.isArray(a) || a.length > 80) throw new Error('list'); return a.map(v => { if (!Array.isArray(v) || !inb(v[0], v[1]) || (v[2] !== 1 && v[2] !== 2)) throw new Error('item'); return { x: v[0], y: v[1], t: v[2] }; }); };
+      const lst = (a, sp) => { if (!Array.isArray(a) || a.length > 80) throw new Error('list'); return a.map(v => { if (!Array.isArray(v) || !inb(v[0], v[1]) || !(v[2] === 1 || v[2] === 2 || (sp && (v[2] === 3 || v[2] === 4)))) throw new Error('item'); return { x: v[0], y: v[1], t: v[2] }; }); };
       const src = { x: o.s[0], y: o.s[1], d: o.s[2] }; if (!inb(src.x, src.y) || !(src.d >= 0 && src.d <= 3) || !Number.isInteger(src.d)) return { err: 'src' };
-      const L = { w, h, src, cells, fixed: lst(o.f), rot: lst(o.r), rotSol: lst(o.q), sol: lst(o.o), index: -1 };
+      const L = { w, h, src, cells, fixed: lst(o.f), rot: lst(o.r), rotSol: lst(o.q), sol: lst(o.o, 1), index: -1 };
+      for (const ch of 'PQ') { const n = cells.join('').split(ch).length - 1; if (n !== 0 && n !== 2) return { err: 'format' }; }
       const used = {}; for (const a of [L.fixed, L.rot, L.sol]) for (const m of a) { const key = m.x + ',' + m.y; if (used[key] || cells[m.y][m.x] !== ' ' || (m.x === src.x && m.y === src.y)) return { err: 'overlap' }; used[key] = 1; }
       if (L.rot.length !== L.rotSol.length) return { err: 'rot' };
       for (const r of L.rot) if (!L.rotSol.some(q => q.x === r.x && q.y === r.y)) return { err: 'rot' };
       if (cells[src.y][src.x] !== ' ') return { err: 'src' };
-      L.par = L.sol.length; L.cap = L.par + 1;
+      L.parS = L.sol.filter(q => q.t >= 3).length; L.par = L.sol.length - L.parS; L.cap = L.par + 1; L.capS = L.parS;
       if (!simulate(L, solutionM(L)).win) return { err: 'unsolvable' };
       if (simulate(L, initialM(L)).win) return { err: 'solved' };
       return { L, name: String(o.n || '').slice(0, 20) };
     } catch (e) { if (typeof process !== 'undefined' && process.env.LDEBUG) console.log(e); return { err: 'format' }; }
   }
-  const TOTAL = 90, cache = {};
+  const TOTAL = (typeof root !== 'undefined' && root.LUMO_DATA && root.LUMO_DATA.length) || 90, cache = {};
   function getLevel(i) {
     if (cache[i]) return cache[i];
     const D = (typeof root !== 'undefined' && root.LUMO_DATA) || null;
