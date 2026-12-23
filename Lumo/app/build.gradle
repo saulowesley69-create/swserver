@@ -5,10 +5,16 @@ plugins {
 
 // ANUNCIOS: estes sao os IDs de TESTE do Google (seguros para testar, nao rendem dinheiro).
 // Antes de publicar: crie o app "Lumo" no AdMob e troque pelos seus IDs reais (veja LEIA-ME-PLAY-STORE.md).
-def ADMOB_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
-def ADMOB_BANNER = 'ca-app-pub-3940256099942544/9214589741'
-def ADMOB_INTERSTITIAL = 'ca-app-pub-3940256099942544/1033173712'
-def ADMOB_REWARDED = 'ca-app-pub-3940256099942544/5224354917'
+// IDs reais do AdMob (app Lumo: Puzzle de Luz) - usados no .aab da Play Store
+def ADMOB_APP_ID = 'ca-app-pub-1986205285949718~1248270814'
+def ADMOB_BANNER = 'ca-app-pub-1986205285949718/2065694312'
+def ADMOB_INTERSTITIAL = 'ca-app-pub-1986205285949718/3174761852'
+def ADMOB_REWARDED = 'ca-app-pub-1986205285949718/9548598519'
+// IDs de teste do Google - usados no APK de teste (nao clique em anuncio real no seu celular)
+def T_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
+def T_BANNER = 'ca-app-pub-3940256099942544/9214589741'
+def T_INTERSTITIAL = 'ca-app-pub-3940256099942544/1033173712'
+def T_REWARDED = 'ca-app-pub-3940256099942544/5224354917'
 
 android {
     namespace 'com.swgames.lumo'
@@ -46,7 +52,13 @@ android {
 
     buildFeatures { buildConfig true }
     buildTypes {
-        debug { signingConfig signingConfigs.debug }
+        debug {
+            signingConfig signingConfigs.debug
+            manifestPlaceholders = [admobAppId: T_APP_ID]
+            buildConfigField 'String', 'ADMOB_BANNER', "\"${T_BANNER}\""
+            buildConfigField 'String', 'ADMOB_INTERSTITIAL', "\"${T_INTERSTITIAL}\""
+            buildConfigField 'String', 'ADMOB_REWARDED', "\"${T_REWARDED}\""
+        }
         release {
             minifyEnabled false
             signingConfig System.getenv('VM_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
