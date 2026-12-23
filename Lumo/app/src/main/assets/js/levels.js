@@ -91,7 +91,7 @@
   }
 
   // ---------- fases personalizadas: codigo de compartilhamento ----------
-  const MAXW = 8, MAXH = 10, MINW = 4, MINH = 4;
+  const MAXW = 10, MAXH = 14, MINW = 4, MINH = 4;
   function b64e(str) { const u = unescape(encodeURIComponent(str)); const b = (typeof btoa !== 'undefined') ? btoa(u) : Buffer.from(u, 'binary').toString('base64'); return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function b64d(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const u = (typeof atob !== 'undefined') ? atob(t) : Buffer.from(t, 'base64').toString('binary'); return decodeURIComponent(escape(u)); }
   const tri = a => a.map(o => [o.x, o.y, o.t]);
@@ -120,7 +120,7 @@
   function getLevel(i) {
     if (cache[i]) return cache[i];
     const D = (typeof root !== 'undefined' && root.LUMO_DATA) || null;
-    if (D && D[i]) { const r = decode(D[i]); if (r.L) { r.L.index = i; r.L.cap = r.L.par + (i < 15 ? 1 : 0); return (cache[i] = r.L); } }
+    if (D && D[i]) { const r = decode(D[i]); if (r.L) { r.L.index = i; r.L.cap = r.L.par + (i < 3 ? 1 : 0); return (cache[i] = r.L); } }
     return (cache[i] = levelFor(i));
   }
 

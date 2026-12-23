@@ -1,8 +1,8 @@
 // gera 90 fases dificeis offline: rejeita atalhos com um resolvedor e usa orbes como armadilhas
 const LV=require('./js/levels.js');const {DX,DY,reflect,simulate,initialM,solutionM}=LV;
-const target=i=>i<1?2:i<3?3:i<6?4:i<12?5:i<25?6:i<45?7:i<70?8:9;
+const target=i=>i<1?2:i<3?4:i<6?5:i<12?6:i<25?7:i<40?8:i<55?9:i<70?10:11;
 LV.tryGen.P=i=>{const size=i<6?[5,6]:i<15?[6,7]:i<30?[6,8]:i<50?[7,9]:[8,10];
- return {w:size[0],h:size[1],nm:Math.min(15,target(i)+2+Math.floor(i/20)),orbs:0,walls:i<10?0.06:0.10,fixed:i>=4,rot:i>=8,crystals:Math.min(7,2+Math.floor(i/10))};};
+ return {w:size[0],h:size[1],nm:Math.min(16,target(i)+2+Math.floor(i/25)),orbs:0,walls:i<10?0.06:0.10,fixed:i>=4,rot:i>=8,crystals:Math.min(7,2+Math.floor(i/10))};};
 function trace(L,m){const v=new Set();let x=L.src.x,y=L.src.y,d=L.src.d;const seen={};v.add(y*L.w+x);
  for(let n=0;n<400;n++){const nx=x+DX[d],ny=y+DY[d];if(nx<0||ny<0||nx>=L.w||ny>=L.h)break;const c=L.cells[ny][nx];if(c==='#')break;x=nx;y=ny;v.add(y*L.w+x);if(c==='o')break;const t=m[y][x];if(t){const k=x+','+y+','+d;if(seen[k])break;seen[k]=1;d=reflect(t,d);}}return v;}
 // menor numero de toques ate bound; devolve matriz da solucao ou null. budget estourado => trata como "sem solucao ate aqui"
@@ -55,7 +55,7 @@ function make(i){
 function minMoves(L){let lo=0;{const B=14;const r=solveUpTo(L,B,4e7);if(r&&r.budget)return {m:r.B,exact:false};if(r)return {m:r.cost,exact:true,sm:r.m};}return {m:15,exact:false};}
 const POOL=112,pool=[],t0=Date.now();
 for(let k=0;k<POOL;k++){const i=Math.round(k*89/(POOL-1));const {L}=make(i);
- if(L.par>12){continue;}
+ if(L.par>14){continue;}
  const mm=minMoves(L);
  if(mm.exact){const isF=(x,y)=>L.fixed.some(f=>f.x===x&&f.y===y),isR=(x,y)=>L.rot.some(f=>f.x===x&&f.y===y);const sol=[],rs=[];for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++){const v=mm.sm[y][x];if(isR(x,y))rs.push({x,y,t:v});else if(v&&!isF(x,y))sol.push({x,y,t:v});}const L2=Object.assign({},L,{sol,rotSol:rs});if(simulate(L2,solutionM(L2)).win&&!simulate(L2,initialM(L2)).win){L.sol=sol;L.rotSol=rs;L.par=sol.length;}}const orbs=L.cells.join('').split('o').length-1,cry=L.cells.join('').split('c').length-1;
  const score=mm.m+0.35*L.par+0.3*L.rot.length+0.25*cry+0.15*orbs+0.02*L.w*L.h;
