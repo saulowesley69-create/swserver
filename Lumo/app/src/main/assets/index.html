@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1f">
+<title>Lumo - Puzzle de Luz</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Trebuchet MS",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 0%,#1b1f4a 0%,#0a0e1f 62%)}
+#hud{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;padding-top:env(safe-area-inset-top)}
+#hud .mid{text-align:center;line-height:1.1}
+#hud .mid b{font-size:19px;letter-spacing:.5px}
+#hud .mid small{display:block;font-size:12px;opacity:.7;margin-top:2px}
+#stage{flex:1;position:relative;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bar{height:78px;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 10px}
+.ib{width:48px;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#eaf2ff;display:flex;align-items:center;justify-content:center;padding:0}
+.ib:active{transform:scale(.94);background:rgba(255,255,255,.14)}
+.ib svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb{height:48px;min-width:104px;padding:0 16px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#eaf2ff;font:inherit;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.tb:active{transform:scale(.96)}
+.tb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb .ad{font-size:10px;padding:2px 5px;border-radius:6px;background:#ffd36a;color:#2a1b00;font-weight:800}
+.chip{font-size:13px;padding:5px 11px;border-radius:20px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-weight:700}
+.chip.warn{background:rgba(255,90,100,.25);border-color:rgba(255,90,100,.5)}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(120% 80% at 50% 0%,#1d2258 0%,#080b1a 65%);z-index:5;padding:20px;text-align:center}
+.screen.on{display:flex}
+.over{background:rgba(6,9,22,.78);z-index:6}
+.logo{font-size:64px;font-weight:900;letter-spacing:6px;margin:0;background:linear-gradient(90deg,#35e6ff,#c8a6ff,#ff4fd8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(80,200,255,.45))}
+.sub{opacity:.75;margin:6px 0 34px;font-size:16px}
+.big{width:min(300px,78vw);height:58px;border-radius:18px;border:0;font:inherit;font-size:20px;font-weight:800;color:#06101e;background:linear-gradient(180deg,#7cf0ff,#35c8ff);box-shadow:0 6px 0 #1b7fb0,0 12px 30px rgba(53,200,255,.28);margin:9px 0}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #1b7fb0}
+.big.alt{background:linear-gradient(180deg,#d9e3ff,#a9b8e6);box-shadow:0 6px 0 #6a78a8}
+.big.alt:active{box-shadow:0 2px 0 #6a78a8}
+.row{display:flex;gap:12px;margin-top:20px}
+#lv{overflow:auto;justify-content:flex-start;padding-top:calc(16px + env(safe-area-inset-top))}
+#lv h2{margin:6px 0 2px;font-size:26px}
+#lvgrid{width:min(430px,100%);display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:10px 0 90px}
+.wh{grid-column:1/-1;text-align:left;font-weight:800;opacity:.85;margin-top:10px;font-size:15px;letter-spacing:.5px}
+.lb{aspect-ratio:1;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:#eaf2ff;font:inherit;font-weight:800;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+.lb small{font-size:11px;color:#ffd36a;letter-spacing:1px;height:12px}
+.lb.lock{opacity:.35}
+.lb.cur{border-color:#35e6ff;box-shadow:0 0 14px rgba(53,230,255,.55)}
+#lvback{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:7}
+.card{background:linear-gradient(180deg,#1d2350,#12163a);border:1px solid rgba(255,255,255,.14);border-radius:24px;padding:26px 22px;width:min(340px,88vw);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h2{margin:0 0 6px;font-size:28px}
+.stars{display:flex;justify-content:center;gap:8px;margin:12px 0 18px}
+.stars img{width:72px;height:72px;transition:transform .4s cubic-bezier(.2,2,.4,1),opacity .3s;transform:scale(.2);opacity:0}
+.stars img.on{transform:scale(1);opacity:1}
+.stars img.gold.on{filter:drop-shadow(0 0 10px rgba(255,200,80,.7))}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%) translateY(10px);background:rgba(20,26,60,.95);border:1px solid rgba(255,255,255,.2);padding:10px 16px;border-radius:14px;font-size:14px;max-width:86vw;text-align:center;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.sw{display:flex;align-items:center;justify-content:space-between;margin:8px 0;font-size:17px}
+.pill{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#eaf2ff;border-radius:20px;padding:8px 16px;font:inherit;font-weight:700;min-width:84px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <button class="ib" id="bMenu" aria-label="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="mid"><b id="hLevel">1</b><small id="hSub"></small></div>
+    <div class="chip" id="hMir">0/0</div>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="bar">
+    <button class="tb" id="bUndo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg><span id="tUndo">Desfazer</span></button>
+    <button class="tb" id="bReset"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/></svg><span id="tReset">Reiniciar</span></button>
+    <button class="tb" id="bHint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/></svg><span id="tHint">Dica</span><span class="ad" id="hintAd">AD</span></button>
+  </div>
+</div>
+
+<div class="screen on" id="sTitle">
+  <h1 class="logo">LUMO</h1>
+  <p class="sub" id="tSub">Guie a luz. Acenda os cristais.</p>
+  <button class="big" id="bPlay">Jogar</button>
+  <button class="big alt" id="bLevels">Fases</button>
+  <div class="row"><button class="pill" id="bSound">Som: ligado</button><button class="pill" id="bLang">PT</button></div>
+</div>
+
+<div class="screen" id="lv"><h2 id="tLevels">Fases</h2><div id="lvgrid"></div><button class="big alt" id="lvback">Voltar</button></div>
+
+<div class="screen over" id="sWin"><div class="card">
+  <h2 id="tWin">Fase completa!</h2>
+  <div class="stars" id="wStars"></div>
+  <button class="big" id="bNext">Proxima</button>
+  <button class="big alt" id="bAgain" style="height:48px;font-size:17px">Jogar de novo</button>
+</div></div>
+
+<div class="screen over" id="sPause"><div class="card">
+  <h2 id="tPause">Pausa</h2>
+  <button class="big" id="bResume">Continuar</button>
+  <button class="big alt" id="bToLevels">Fases</button>
+  <button class="big alt" id="bToTitle" style="height:48px;font-size:17px">Menu inicial</button>
+</div></div>
+
+<div id="toast"></div>
+<script src="js/levels.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

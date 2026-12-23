@@ -1,0 +1,97 @@
+// Lumo: motor de luz + gerador de fases (cada fase nasce de uma solucao, entao sempre tem resposta)
+(function (root) {
+  'use strict';
+  const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // 0 direita, 1 baixo, 2 esquerda, 3 cima
+  // espelho 1 = "/" , espelho 2 = "\"
+  function reflect(t, d) { const dx = DX[d], dy = DY[d]; const nx = t === 1 ? -dy : dy, ny = t === 1 ? -dx : dx; for (let k = 0; k < 4; k++) if (DX[k] === nx && DY[k] === ny) return k; return d; }
+  function mirrorFor(d, d2) { return reflect(1, d) === d2 ? 1 : 2; }
+  function rng(seed) { let s = (Math.imul(seed + 7, 2654435761) >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+
+  // tamanho e dificuldade de cada fase
+  function params(i) {
+    const size = i < 8 ? [5, 5] : i < 20 ? [5, 6] : i < 35 ? [6, 7] : i < 50 ? [7, 8] : i < 70 ? [7, 9] : [8, 10];
+    return { w: size[0], h: size[1], nm: Math.min(10, 1 + Math.floor(i / 9)), orbs: i >= 15 ? Math.min(5, 1 + Math.floor((i - 15) / 12)) : 0,
+      walls: Math.min(0.2, 0.05 + i * 0.002), fixed: i >= 4, rot: i >= 8, crystals: Math.min(6, 1 + Math.floor(i / 7)) };
+  }
+
+  // simula o raio. m[y][x] = 0/1/2 (espelhos). retorna caminho, cristais acesos, se bateu em orbe
+  function simulate(L, m) {
+    const pts = [], lit = {}; let hitOrb = false, x = L.src.x, y = L.src.y, d = L.src.d; const seen = {};
+    pts.push([x + 0.5, y + 0.5]);
+    for (let n = 0; n < 400; n++) {
+      const nx = x + DX[d], ny = y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= L.w || ny >= L.h) { pts.push([nx + 0.5 - DX[d] * 0.5, ny + 0.5 - DY[d] * 0.5]); break; }
+      const c = L.cells[ny][nx];
+      if (c === '#') { pts.push([nx + 0.5 - DX[d] * 0.5, ny + 0.5 - DY[d] * 0.5]); break; }
+      x = nx; y = ny;
+      if (c === 'o') { hitOrb = true; pts.push([x + 0.5, y + 0.5]); break; }
+      if (c === 'c') lit[x + ',' + y] = 1;
+      const t = m[y][x];
+      if (t) { const k = x + ',' + y + ',' + d; if (seen[k]) break; seen[k] = 1; pts.push([x + 0.5, y + 0.5]); d = reflect(t, d); }
+    }
+    let total = 0, got = 0; for (let yy = 0; yy < L.h; yy++) for (let xx = 0; xx < L.w; xx++) if (L.cells[yy][xx] === 'c') { total++; if (lit[xx + ',' + yy]) got++; }
+    return { pts, lit, hitOrb, total, got, win: total > 0 && got === total && !hitOrb };
+  }
+
+  function emptyM(L) { const m = []; for (let y = 0; y < L.h; y++) { m.push(new Array(L.w).fill(0)); } return m; }
+  // estado inicial: espelhos fixos e giratorios ja no tabuleiro
+  function initialM(L) { const m = emptyM(L); for (const f of L.fixed) m[f.y][f.x] = f.t; for (const r of L.rot) m[r.y][r.x] = r.t; return m; }
+  function solutionM(L) { const m = emptyM(L); for (const f of L.fixed) m[f.y][f.x] = f.t; for (const r of L.rotSol) m[r.y][r.x] = r.t; for (const s of L.sol) m[s.y][s.x] = s.t; return m; }
+
+  function tryGen(i, seed, nmAdj) {
+    const R = rng(seed), P = params(i), w = P.w, h = P.h; const nm = Math.max(1, P.nm + nmAdj);
+    const ri = n => Math.floor(R() * n);
+    const side = ri(4); let x, y, d;
+    if (side === 0) { x = 0; y = ri(h); d = 0; } else if (side === 1) { x = ri(w); y = 0; d = 1; } else if (side === 2) { x = w - 1; y = ri(h); d = 2; } else { x = ri(w); y = h - 1; d = 3; }
+    const src = { x, y, d }, ax = new Array(w * h).fill(0), isMir = {}, mirrors = [], segs = [[]];
+    const mark = (cx, cy, dd) => { ax[cy * w + cx] |= (dd % 2 === 0 ? 1 : 2); };
+    const okPass = (cx, cy, dd) => !isMir[cx + ',' + cy] && !(ax[cy * w + cx] & (dd % 2 === 0 ? 1 : 2));
+    mark(x, y, d); segs[0].push([x, y]);
+    for (let k = 0; k < nm; k++) {
+      // quantas casas andar ate o proximo espelho
+      let maxj = 0; for (let j = 1; ; j++) { const cx = x + DX[d] * j, cy = y + DY[d] * j; if (cx < 0 || cy < 0 || cx >= w || cy >= h) break; if (!okPass(cx, cy, d) && j > 0) { if (isMir[cx + ',' + cy] || (ax[cy * w + cx] & (d % 2 === 0 ? 1 : 2))) break; } maxj = j; }
+      const cand = []; for (let j = 1; j <= maxj; j++) { const cx = x + DX[d] * j, cy = y + DY[d] * j; if (ax[cy * w + cx] === 0 && !(cx === src.x && cy === src.y)) { // casa livre para virar espelho; precisa ter saida perpendicular
+          for (const dd of [(d + 1) % 4, (d + 3) % 4]) { const ex = cx + DX[dd], ey = cy + DY[dd]; if (ex >= 0 && ey >= 0 && ex < w && ey < h && okPass(ex, ey, dd)) cand.push([j, dd]); } } }
+      if (!cand.length) return null;
+      const [j, dd] = cand[ri(cand.length)];
+      for (let s = 1; s < j; s++) { const cx = x + DX[d] * s, cy = y + DY[d] * s; if (!okPass(cx, cy, d)) return null; mark(cx, cy, d); segs[segs.length - 1].push([cx, cy]); }
+      const mx = x + DX[d] * j, my = y + DY[d] * j; isMir[mx + ',' + my] = 1; ax[my * w + mx] |= 4; mirrors.push({ x: mx, y: my, t: mirrorFor(d, dd) });
+      x = mx; y = my; d = dd; segs.push([]);
+    }
+    // ultimo trecho ate a borda
+    for (let s = 1; ; s++) { const cx = x + DX[d] * s, cy = y + DY[d] * s; if (cx < 0 || cy < 0 || cx >= w || cy >= h) break; if (!okPass(cx, cy, d)) return null; mark(cx, cy, d); segs[segs.length - 1].push([cx, cy]); }
+    // cristais: um por trecho depois do primeiro espelho
+    const cells = []; for (let yy = 0; yy < h; yy++) cells.push(new Array(w).fill(' '));
+    const crystals = []; const order = []; for (let s = 1; s < segs.length; s++) order.push(s); for (let a = order.length - 1; a > 0; a--) { const b = ri(a + 1); [order[a], order[b]] = [order[b], order[a]]; }
+    const want = Math.max(1, Math.min(P.crystals, order.length + (nm > 2 ? 1 : 0)));
+    const pick = (seg) => { const free = seg.filter(([cx, cy]) => (ax[cy * w + cx] === 1 || ax[cy * w + cx] === 2) && cells[cy][cx] === ' '); return free.length ? free[ri(free.length)] : null; };
+    for (const s of order) { if (crystals.length >= want) break; const c = pick(segs[s]); if (c) { crystals.push(c); cells[c[1]][c[0]] = 'c'; } }
+    if (!crystals.length) return null;
+    // fixos, giratorios, e o resto livre para o jogador
+    const idx = mirrors.map((_, k) => k); for (let a = idx.length - 1; a > 0; a--) { const b = ri(a + 1); [idx[a], idx[b]] = [idx[b], idx[a]]; }
+    let nf = 0, nr = 0; if (P.fixed && nm >= 3) nf = ri(Math.floor(nm / 3) + 1); if (P.rot && nm >= 2) nr = ri(Math.floor(nm / 2) + 1); while (nf + nr > nm - 1) { if (nf) nf--; else nr--; }
+    const L = { w, h, src, cells, fixed: [], rot: [], rotSol: [], sol: [], cap: 0, par: 0 };
+    idx.forEach((k, n) => { const mm = mirrors[k]; if (n < nf) L.fixed.push(mm); else if (n < nf + nr) { L.rotSol.push(mm); L.rot.push({ x: mm.x, y: mm.y, t: R() < 0.6 ? 3 - mm.t : mm.t }); } else L.sol.push(mm); });
+    L.par = L.sol.length; L.cap = L.par + (i < 10 ? 2 : 1);
+    // paredes e orbes so onde o raio da solucao nao passa
+    const freeCells = []; for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) if (ax[yy * w + xx] === 0 && !(xx === src.x && yy === src.y)) freeCells.push([xx, yy]);
+    for (let a = freeCells.length - 1; a > 0; a--) { const b = ri(a + 1); [freeCells[a], freeCells[b]] = [freeCells[b], freeCells[a]]; }
+    let o = 0; for (const [cx, cy] of freeCells) { if (o >= P.orbs) break; cells[cy][cx] = 'o'; o++; }
+    const nw = Math.floor(freeCells.length * P.walls); let q = 0; for (const [cx, cy] of freeCells) { if (q >= nw) break; if (cells[cy][cx] === ' ') { cells[cy][cx] = '#'; q++; } }
+    // confere: a solucao vence e o tabuleiro inicial nao vence sozinho
+    const s1 = simulate(L, solutionM(L)); if (!s1.win) return null;
+    const s0 = simulate(L, initialM(L)); if (s0.win) return null;
+    L.cells = cells.map(r => r.join(''));
+    return L;
+  }
+
+  function levelFor(i) {
+    for (let t = 0; t < 400; t++) { const adj = t < 150 ? 0 : t < 300 ? -1 : -2; const L = tryGen(i, i * 977 + t * 31 + 11, adj); if (L) { L.index = i; return L; } }
+    throw new Error('nao deu para gerar a fase ' + i);
+  }
+  const TOTAL = 90, cache = {};
+  function getLevel(i) { return cache[i] || (cache[i] = levelFor(i)); }
+
+  const api = { DX, DY, reflect, simulate, initialM, solutionM, emptyM, getLevel, TOTAL, params };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumoLevels = api;
+})(typeof window !== 'undefined' ? window : globalThis);
