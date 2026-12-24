@@ -15,6 +15,37 @@
   const persist = () => { try { localStorage.setItem('lumo_save', JSON.stringify(save)); } catch (e) { } };
   if (!save.lang) save.lang = (navigator.language || 'pt').toLowerCase().indexOf('pt') === 0 ? 'pt' : 'en';
   const T = k => (TXT[save.lang] || TXT.pt)[k];
+  // ---------- cores da luz (loja com moedas) ----------
+  // a cor NÃO muda mais por mundo: o jogador escolhe a luz que comprou com moedas
+  const hex = (h, sat, l) => { h = ((h % 360) + 360) % 360; sat /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = sat * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); };
+  const SKINS = [
+    { id: 'ciano', price: 0, idx: 0 }, { id: 'rosa', price: 100, idx: 1 }, { id: 'verde', price: 100, idx: 2 },
+    { id: 'ouro', price: 200, idx: 3 }, { id: 'brasa', price: 200, idx: 4 }, { id: 'lilas', price: 200, idx: 5 },
+    { id: 'pulsar', price: 500, anim: 1 }, { id: 'fogo', price: 600, anim: 1 }, { id: 'eletrica', price: 700, anim: 1 },
+    { id: 'arcoiris', price: 800, anim: 1 }, { id: 'galaxia', price: 900, anim: 1 }, { id: 'custom', price: 1000, custom: 1 }];
+  save.coins = save.coins || 0; save.skins = save.skins || ['ciano']; save.skin = save.skin || 'ciano'; save.cHue = save.cHue == null ? 190 : save.cHue; save.cAnim = save.cAnim || 0;
+  const hueOfIdx = [190, 315, 95, 45, 5, 265];
+  const nearIdx = h => { let b = 0, bd = 999; hueOfIdx.forEach((x, i) => { const d = Math.min(Math.abs(x - h), 360 - Math.abs(x - h)); if (d < bd) { bd = d; b = i; } }); return b; };
+  function skinPalOf(id, t) {
+    const sk = SKINS.find(x => x.id === id) || SKINS[0];
+    if (sk.idx != null) return PAL[sk.idx];
+    if (sk.custom) { const h = save.cHue + (save.cAnim === 1 ? 25 * Math.sin(t * 2) : save.cAnim === 2 ? (t * 60) % 360 : 0), l = save.cAnim === 3 ? 55 + 15 * Math.sin(t * 5) : 60; return [hex(h, 100, l), hex(h, 100, 82)]; }
+    if (id === 'pulsar') { const k = .5 + .5 * Math.sin(t * 3); return [hex(190 + k * 125, 100, 60), hex(190 + k * 125, 100, 82)]; }
+    if (id === 'fogo') { const f = Math.random() * 8; return [hex(18 + 20 * Math.sin(t * 9) + f, 100, 55), hex(45, 100, 72)]; }
+    if (id === 'eletrica') { const fl = Math.sin(t * 23) > .7; return fl ? ['#ffffff', '#cfefff'] : [hex(205, 100, 60), hex(200, 100, 85)]; }
+    if (id === 'arcoiris') { const h = (t * 90) % 360; return [hex(h, 100, 60), hex(h + 40, 100, 80)]; }
+    if (id === 'galaxia') { const k = .5 + .5 * Math.sin(t * 1.3); return [hex(265 + 60 * k, 90, 62), hex(300 - 80 * k, 100, 85)]; }
+    return PAL[0];
+  }
+  function skinIdxOf(id, t) {
+    const sk = SKINS.find(x => x.id === id) || SKINS[0];
+    if (sk.idx != null) return sk.idx; if (sk.custom) return nearIdx(save.cAnim === 2 ? (save.cHue + t * 60) % 360 : save.cHue);
+    if (id === 'pulsar') return Math.sin(t * 3) > 0 ? 1 : 0; if (id === 'fogo') return 4; if (id === 'eletrica') return Math.sin(t * 23) > .7 ? 0 : 0;
+    if (id === 'arcoiris') return nearIdx((t * 90) % 360); if (id === 'galaxia') return 5; return 0;
+  }
+  const skinPal = () => skinPalOf(save.skin, performance.now() / 1000);
+  const skinIdx = () => skinIdxOf(save.skin, performance.now() / 1000);
+
 
   // ---------- som ----------
   let AC = null;
@@ -27,14 +58,14 @@
   // ---------- estado ----------
   const cv = $('cv'), mctx = cv.getContext('2d'), off = document.createElement('canvas'), octx = off.getContext('2d'), PX = 32;
   let cur = 0, L = null, M = null, MASK = null, undo = [], hint = null, won = false, winAt = 0, litPrev = {}, sim = null, parts = [], shake = {}, timeT = 0, dpr = 1, W = 0, H = 0, lay = { cs: 40, ox: 0, oy: 0 }, screen = 'title', tipTxt = '', tipUntil = 0, hintUsedLevel = false, pendingHint = false;
-  const world = i => Math.floor(i / PER_WORLD), pw = i => world(i) % PAL.length, unlocked = () => { let n = 0; while (n < LV.TOTAL && (save.stars[n] || 0) > 0) n++; return Math.min(n, LV.TOTAL - 1); };
+  const world = i => Math.floor(i / PER_WORLD), pw = i => skinIdx(), unlocked = () => { let n = 0; while (n < LV.TOTAL && (save.stars[n] || 0) > 0) n++; return Math.min(n, LV.TOTAL - 1); };
   const starsOf = i => save.stars[i] || 0;
 
-  function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch', 'sProf'].forEach(s => $(s).classList.toggle('on', s === id)); }
+  function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch', 'sProf', 'sShop'].forEach(s => $(s).classList.toggle('on', s === id)); }
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
-    $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
+    $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('shop'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
     $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
@@ -130,7 +161,7 @@
       for (let k = 1; k <= 4; k++) { const v = order[(prev + k) % 5]; if (v === 0) { nx = 0; break; } if ((v <= 2 && canN) || (v >= 3 && canS)) { nx = v; break; } }
       if (prev === 0 && nx === 0) { bump(x, y); sfx.err(); toast(T('noMore')); return; } M[y][x] = nx; undo.push([x, y, prev]); (nx ? sfx.place : sfx.remove)(); }
     if (hint && hint.x === x && hint.y === y) hint = null;
-    parts.push({ x: x + .5, y: y + .5, vx: 0, vy: 0, life: .35, ring: 1, c: PAL[pw(cur)][1] }); resolve(false); updateHud();
+    parts.push({ x: x + .5, y: y + .5, vx: 0, vy: 0, life: .35, ring: 1, c: skinPal()[1] }); resolve(false); updateHud();
   }
   function bump(x, y) { shake[x + ',' + y] = performance.now(); buzz(25); }
   function doUndo() { if (!undo.length || won) return; const [x, y, p] = undo.pop(); M[y][x] = p; sfx.click(); resolve(true); updateHud(); }
@@ -156,8 +187,9 @@
   function winScreen() {
     if (mode === 'test') { testWon(); return; }
     $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = '';
-    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, stars = hintUsedLevel ? Math.min(st, 2) : st; if (mode === 'main') { save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hintUsedLevel) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
+    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, stars = hintUsedLevel ? Math.min(st, 2) : st; let gain = 0; if (mode === 'main') { const prev = starsOf(cur); gain = (prev ? 0 : 10) + Math.max(0, stars - prev) * 10; save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hintUsedLevel) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
     const box = $('wStars'); box.innerHTML = ''; for (let k = 0; k < 3; k++) { const s = document.createElement('img'); s.src = 'img/' + (k < stars ? 'star_on' : 'star_off') + '.png'; s.className = k < stars ? 'gold' : 'off'; box.appendChild(s); setTimeout(() => s.classList.add('on'), 250 + k * 280); if (k < stars) setTimeout(() => tone(SC[k * 2], .3, 'sine', .14), 250 + k * 280); }
+    showGain(gain);
     $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if ((save.rst || 0) >= 50) unlock('secreta'); save.rst = 0; persist(); if (mode === 'main') setTimeout(achCheck, 1200);
   }
   function maybeAd(done) {
@@ -307,7 +339,7 @@
   const ACH_ALL = ['first', 'apr', 'mestre', 'lenda', 'brilho', 'mente', 'semajuda', 'criador', 'cacador', 'famoso', 'imbativel', 'secreta'];
   let achQ = [], achBusy = false;
   function achShow() { if (achBusy || !achQ.length) return; achBusy = true; const k = achQ.shift(); const el = $('achPop'); $('achName').textContent = T('a_' + k); $('achHdr').textContent = T('achT'); el.classList.add('on'); try { sfx.win(); } catch (e) { } setTimeout(() => { el.classList.remove('on'); setTimeout(() => { achBusy = false; achShow(); }, 400); }, 2800); }
-  function unlock(k) { try { if (window.LumoNative && window.LumoNative.unlock) window.LumoNative.unlock(k); } catch (e) { } if (save.ach[k]) return; save.ach[k] = Date.now(); persist(); let pg = false; try { pg = !!(window.LumoNative && window.LumoNative.pgsOn && window.LumoNative.pgsOn()); } catch (e) { } if (!pg) { achQ.push(k); achShow(); } }
+  function unlock(k) { try { if (window.LumoNative && window.LumoNative.unlock) window.LumoNative.unlock(k); } catch (e) { } if (save.ach[k]) return; save.ach[k] = Date.now(); save.coins = (save.coins || 0) + 50; persist(); let pg = false; try { pg = !!(window.LumoNative && window.LumoNative.pgsOn && window.LumoNative.pgsOn()); } catch (e) { } if (!pg) { achQ.push(k); achShow(); } }
   function achCheck() {
     let won = 0, three = 0; for (let i = 0; i < LV.TOTAL; i++) { const s = save.stars[i] || 0; if (s) won++; if (s >= 3) three++; }
     if (won >= 1) unlock('first'); if (won >= 10) unlock('apr'); if (won >= 50) unlock('mestre'); if (won >= LV.TOTAL) unlock('lenda'); if (three >= LV.TOTAL) unlock('brilho');
@@ -376,7 +408,7 @@
   async function onlineWin() {
     if (!ONL) return; const m = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (MASK[y][x] !== 1 && M[y][x]) m.push([x, y, M[y][x]]);
     const id = ONL.id, hard = ONL.meta.hardcore, r = await api('win', { id, m });
-    if (r && r.won) { save.ow = save.ow || {}; save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); }
+    if (r && r.won) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = hard ? 40 : 15; save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); }
   }
   // ---- publicar ----
   let pubIdx = -1, pubHard = false;
@@ -436,6 +468,46 @@
     if (r.levels.length > LV.TOTAL) { toast(T('newLv')); if (screen === 'title') setTimeout(() => location.reload(), 1500); }
   }
   setTimeout(syncCampaign, 1500);
+  // ---- loja de luzes ----
+  Object.assign(TXT.pt, { shop: 'Luzes', coins: 'moedas', buy: 'Comprar', equip: 'Usar', using: 'Usando', noCoins: 'Moedas insuficientes. Zere fases para ganhar mais!', bought: 'Luz nova liberada!', gain: '+{n} moedas', cHue: 'Cor', cAnim: 'Animação', an0: 'Parada', an1: 'Respirar', an2: 'Arco-íris', an3: 'Piscar', howCoins: 'Ganhe moedas zerando fases (10 por estrela), fases da comunidade (15), hardcore (40) e conquistas (50).',
+    s_ciano: 'Ciano', s_rosa: 'Rosa', s_verde: 'Verde', s_ouro: 'Ouro', s_brasa: 'Brasa', s_lilas: 'Lilás', s_pulsar: 'Pulsar', s_fogo: 'Fogo', s_eletrica: 'Elétrica', s_arcoiris: 'Arco-íris', s_galaxia: 'Galáxia', s_custom: 'Personalizada' });
+  Object.assign(TXT.en, { shop: 'Lights', coins: 'coins', buy: 'Buy', equip: 'Use', using: 'Using', noCoins: 'Not enough coins. Beat levels to earn more!', bought: 'New light unlocked!', gain: '+{n} coins', cHue: 'Color', cAnim: 'Animation', an0: 'Still', an1: 'Breathe', an2: 'Rainbow', an3: 'Blink', howCoins: 'Earn coins by beating levels (10 per star), community levels (15), hardcore (40) and achievements (50).',
+    s_ciano: 'Cyan', s_rosa: 'Pink', s_verde: 'Green', s_ouro: 'Gold', s_brasa: 'Ember', s_lilas: 'Lilac', s_pulsar: 'Pulse', s_fogo: 'Fire', s_eletrica: 'Electric', s_arcoiris: 'Rainbow', s_galaxia: 'Galaxy', s_custom: 'Custom' });
+  function showGain(g) { const el = $('wCoins'); if (!el) return; if (g > 0) { el.innerHTML = '<img src="img/coin.png" alt="">' + T('gain').replace('{n}', g); el.style.display = ''; } else el.style.display = 'none'; updCoins(); }
+  function updCoins() { document.querySelectorAll('.coinv').forEach(e => e.textContent = save.coins); }
+  let shopRaf = 0;
+  function openShop() {
+    $('tShop').textContent = T('shop'); $('shopBack').textContent = T('back'); $('shopHow').textContent = T('howCoins'); updCoins();
+    const box = $('shopList'); box.innerHTML = '';
+    for (const sk of SKINS) {
+      const own = save.skins.includes(sk.id), on = save.skin === sk.id, card = document.createElement('div'); card.className = 'skc' + (on ? ' on' : '');
+      const cv2 = document.createElement('canvas'); cv2.width = 160; cv2.height = 60; cv2.dataset.sk = sk.id; card.appendChild(cv2);
+      const nm = document.createElement('b'); nm.textContent = T('s_' + sk.id); card.appendChild(nm);
+      const bt = document.createElement('button'); bt.className = own ? (on ? 'dim' : '') : 'buy';
+      bt.innerHTML = own ? (on ? T('using') : T('equip')) : '<img src="img/coin.png" alt="">' + sk.price;
+      bt.onclick = () => { sfx.click(); if (own) { save.skin = sk.id; persist(); openShop(); return; } if (save.coins < sk.price) { toast(T('noCoins')); sfx.err(); return; } save.coins -= sk.price; save.skins.push(sk.id); save.skin = sk.id; persist(); toast(T('bought')); sfx.win(); openShop(); };
+      card.appendChild(bt);
+      if (sk.custom && own) {
+        const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 359; r.value = save.cHue; r.className = 'hue'; r.oninput = () => { save.cHue = +r.value; persist(); };
+        const sel = document.createElement('select'); sel.className = 'anim'; [0, 1, 2, 3].forEach(i => { const o = document.createElement('option'); o.value = i; o.textContent = T('an' + i); if (save.cAnim === i) o.selected = true; sel.appendChild(o); }); sel.onchange = () => { save.cAnim = +sel.value; persist(); };
+        card.append(r, sel);
+      }
+      box.appendChild(card);
+    }
+    screen = 'shop'; show('sShop'); cancelAnimationFrame(shopRaf); const loop = () => { if (screen !== 'shop') return; drawSwatches(); shopRaf = requestAnimationFrame(loop); }; loop();
+  }
+  function drawSwatches() {
+    const t = performance.now() / 1000;
+    document.querySelectorAll('#shopList canvas').forEach(cv2 => {
+      const g = cv2.getContext('2d'), pal = skinPalOf(cv2.dataset.sk, t), W2 = cv2.width, H2 = cv2.height; g.clearRect(0, 0, W2, H2); g.fillStyle = '#0a0e1f'; g.fillRect(0, 0, W2, H2);
+      const pts = [[8, 44], [60, 44], [60, 16], [118, 16], [118, 44], [152, 44]];
+      for (const [w, col, al] of [[12, pal[0], .22], [7, pal[0], .5], [3, pal[1], .95], [1.5, '#fff', 1]]) { g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w; g.lineJoin = 'round'; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); }
+      g.globalAlpha = 1; if (artOk) { const ti = TINT.crystal_on[skinIdxOf(cv2.dataset.sk, t)]; if (ti) g.drawImage(ti, 136, 30, 28, 28); }
+    });
+  }
+  $('bShop').onclick = () => { sfx.click(); openShop(); };
+  $('shopBack').onclick = () => { sfx.click(); toTitle(); };
+  setTimeout(updCoins, 300);
   // ---------- menus ----------
   function buildLevels() {
     const g = $('lvgrid'); g.innerHTML = ''; const un = unlocked();
@@ -447,7 +519,7 @@
     show('lv'); screen = 'levels'; const c = g.querySelector('.cur'); if (c) setTimeout(() => c.scrollIntoView({ block: 'center' }), 30);
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
   function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
@@ -487,7 +559,7 @@
     if (!L) return; const pad = 14, cs = Math.floor(Math.min((W - pad * 2) / L.w, (H - pad * 2) / L.h)); lay = { cs, ox: Math.round((W - cs * L.w) / 2), oy: Math.round((H - cs * L.h) / 2) };
   }
   window.addEventListener('resize', () => setTimeout(layout, 50));
-  function burst(x, y, n) { const c = PAL[pw(cur)][1]; for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, v = .8 + Math.random() * 2.2; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .5 + Math.random() * .5, c }); } }
+  function burst(x, y, n) { const c = skinPal()[1]; for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, v = .8 + Math.random() * 2.2; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .5 + Math.random() * .5, c }); } }
   const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
 
   // ---------- arte (feita no Gemini) ----------
@@ -587,7 +659,7 @@
     if (!L || (screen !== 'game' && screen !== 'win' && screen !== 'pause')) return;
     const pix = artOk, ctx = pix ? octx : mctx;
     if (pix) { const ow = L.w * PX, oh = L.h * PX; if (off.width !== ow || off.height !== oh) { off.width = ow; off.height = oh; } octx.imageSmoothingEnabled = false; octx.setTransform(PX, 0, 0, PX, 0, 0); octx.clearRect(0, 0, L.w, L.h); }
-    const pal = PAL[pw(cur)], cs = lay.cs; ctx.save(); if (!pix) { ctx.translate(lay.ox, lay.oy); ctx.scale(cs, cs); }
+    const pal = skinPal(), cs = lay.cs; ctx.save(); if (!pix) { ctx.translate(lay.ox, lay.oy); ctx.scale(cs, cs); }
     // tabuleiro
     if (!pix) { ctx.fillStyle = 'rgba(255,255,255,.03)'; rr(ctx, -.08, -.08, L.w + .16, L.h + .16, .2); ctx.fill(); }
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (artOk) { ctx.globalAlpha = .6; spr(ctx, IMG.tile, x + .5, y + .5, 1); ctx.globalAlpha = 1; } else { ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = .02; rr(ctx, x + .04, y + .04, .92, .92, .14); ctx.fill(); ctx.stroke(); } }

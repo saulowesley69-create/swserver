@@ -153,6 +153,15 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 .mi.cm .nm{white-space:normal}.mi.cm .nm>span:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mi.cm .tag{margin:2px 4px 2px 0}
 .hci{width:16px;height:16px;image-rendering:pixelated;vertical-align:-3px;margin-right:4px}.ctabs .hci{width:18px;height:18px}.tag .hci{width:12px;height:12px;vertical-align:-2px;margin-right:3px}#bPubHard .hci{width:22px;height:22px;vertical-align:-5px}
 .mi.cm{position:relative}.hcb{position:absolute;left:4px;top:2px;width:28px;height:28px;image-rendering:pixelated}
+
+.coinchip{position:absolute;top:14px;right:14px;display:flex;align-items:center;gap:6px;background:#141a3a;border:3px solid #070918;padding:4px 10px;font-size:20px;color:#ffd84a}.coinchip.in{position:static;margin:2px 0 4px}.coinchip img{width:22px;height:22px;image-rendering:pixelated}
+#wCoins{color:#ffd84a;font-size:20px;margin:-2px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px}#wCoins img{width:22px;height:22px;image-rendering:pixelated}
+.shopHow{font-size:13px;opacity:.75;max-width:340px;text-align:center;margin:0 0 6px}
+#shopList{width:min(360px,94vw);max-height:60vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}
+.skc{background:#141a3a;border:3px solid #070918;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px}.skc.on{border-color:#ffd84a}
+.skc canvas{width:100%;height:auto;image-rendering:auto;border:2px solid #070918}.skc b{font-size:15px}
+.skc button{border:0;font:inherit;font-size:15px;padding:4px 10px;background:#35c8ff;color:#06101e;display:flex;align-items:center;gap:4px;box-shadow:0 3px 0 #070918}.skc button.buy{background:#ffd84a}.skc button.dim{opacity:.6}.skc button img{width:16px;height:16px;image-rendering:pixelated}
+.skc .hue{width:100%;accent-color:#ffd84a}.skc .anim{width:100%;font:inherit;font-size:13px;background:#0d1330;color:#fff;border:2px solid #070918}
 </style>
 </head>
 <body>
@@ -171,13 +180,14 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 </div>
 
 <div class="screen on" id="sTitle">
+  <div class="coinchip"><img src="img/coin.png" alt=""><span class="coinv">0</span></div>
   <img class="pxart" src="img/crystal_on.png" width="128" height="128" alt="" style="margin-bottom:6px"><h1 class="logo">LUMO</h1>
   <p class="sub" id="tSub">Guie a luz. Acenda os cristais.</p>
   <button class="big" id="bPlay">Jogar</button>
   <button class="big alt" id="bLevels">Fases</button>
   <button class="big" id="bComm" style="--bg:#ffb347;--lo:#b06a1a;--hi:#ffe0a8">Comunidade</button>
   <button class="big alt" id="bCreate">Criar fases</button>
-  <div class="row"><button class="pill" id="bProf">Perfil</button><button class="pill" id="bSettings">Configurações</button></div>
+  <div class="row"><button class="pill" id="bShop"><span id="bShopT">Luzes</span></button><button class="pill" id="bProf">Perfil</button><button class="pill" id="bSettings">Configurações</button></div>
 </div>
 
 <div class="screen" id="lv"><h2 id="tLevels">Fases</h2><div id="lvgrid"></div><button class="big alt" id="lvback">Voltar</button></div>
@@ -185,6 +195,7 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 <div class="screen over" id="sWin"><div class="card">
   <h2 id="tWin">Fase completa!</h2>
   <div class="stars" id="wStars"></div>
+  <div id="wCoins" style="display:none"></div>
   <button class="big" id="bNext">Próxima</button>
   <button class="big alt" id="bAgain" style="height:48px;font-size:17px">Jogar de novo</button>
   <button class="big alt" id="bWinBack" style="height:48px;font-size:17px;display:none">Voltar</button>
@@ -247,6 +258,11 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
   <div style="width:min(340px,92vw)"><input id="profName" class="pubin" maxlength="20" autocomplete="off"><button class="pill" id="bProfSave" style="width:100%">Salvar nome</button></div>
   <div id="profStats" style="width:min(340px,92vw);margin:8px 0"></div>
   <button class="big alt" id="profBack" style="height:48px;font-size:17px">Voltar</button></div>
+<div class="screen" id="sShop"><h2 id="tShop">Luzes</h2>
+  <div class="coinchip in"><img src="img/coin.png" alt=""><span class="coinv">0</span></div>
+  <p id="shopHow" class="shopHow"></p>
+  <div id="shopList"></div>
+  <button class="big alt" id="shopBack" style="height:48px;font-size:17px">Voltar</button></div>
 <div class="screen" id="sSet">
   <h2 id="tSet">Configurações</h2>
   <button class="setb" id="bSound"></button>
