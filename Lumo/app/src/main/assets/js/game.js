@@ -393,7 +393,7 @@
       const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = lv.name || T('noName'); nm.appendChild(tt);
       if (lv.hardcore) { const tg = document.createElement('span'); tg.className = 'tag hard'; tg.innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + 'HARDCORE'; nm.appendChild(tg); const bd = document.createElement('img'); bd.className = 'hcb'; bd.src = 'img/hardcore.png'; th.after && 0; row.classList.add('hasb'); row.appendChild(bd); }
       if (save.hw[lv.id] || (save.ow && save.ow[lv.id])) { const tg = document.createElement('span'); tg.className = 'tag ok'; tg.textContent = T('done'); nm.appendChild(tg); }
-      const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : ''); nm.appendChild(sm);
+      const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; const rw = document.createElement('span'); rw.className = 'tag rw'; rw.innerHTML = '<img src="img/coin.png" alt="">' + commReward(lv); nm.appendChild(rw); sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : ''); nm.appendChild(sm);
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { sfx.click(); commPlay(lv, bp); };
       row.append(th, nm, bp); box.appendChild(row);
     }
@@ -408,8 +408,10 @@
   async function onlineWin() {
     if (!ONL) return; const m = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (MASK[y][x] !== 1 && M[y][x]) m.push([x, y, M[y][x]]);
     const id = ONL.id, hard = ONL.meta.hardcore, r = await api('win', { id, m });
-    if (r && r.won) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = hard ? 40 : 15; save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); }
+    if (r && r.won) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = commReward(ONL.meta); save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); }
   }
+  // recompensa da comunidade: cresce com a dificuldade; hardcore vale bem mais, e mais ainda se quase ninguém zerou
+  function commReward(m) { const d = (m && m.diff) || 1, pct = m && m.plays >= 10 ? m.wins / m.plays : 1; if (m && m.hardcore) return 60 + d * 10 + (pct < .1 ? 60 : pct < .25 ? 30 : 0); return 10 + d * 3; }
   // ---- publicar ----
   let pubIdx = -1, pubHard = false;
   function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').value = save.pname; $('pubName').placeholder = T('pubName'); $('pubLbl').textContent = T('pubName'); pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
@@ -469,9 +471,9 @@
   }
   setTimeout(syncCampaign, 1500);
   // ---- loja de luzes ----
-  Object.assign(TXT.pt, { shop: 'Luzes', coins: 'moedas', buy: 'Comprar', equip: 'Usar', using: 'Usando', noCoins: 'Moedas insuficientes. Zere fases para ganhar mais!', bought: 'Luz nova liberada!', gain: '+{n} moedas', cHue: 'Cor', cAnim: 'Animação', an0: 'Parada', an1: 'Respirar', an2: 'Arco-íris', an3: 'Piscar', howCoins: 'Ganhe moedas zerando fases (10 por estrela, cada dica tira 4), fases da comunidade (15), hardcore (40) e conquistas (50).',
+  Object.assign(TXT.pt, { shop: 'Luzes', coins: 'moedas', buy: 'Comprar', equip: 'Usar', using: 'Usando', noCoins: 'Moedas insuficientes. Zere fases para ganhar mais!', bought: 'Luz nova liberada!', gain: '+{n} moedas', cHue: 'Cor', cAnim: 'Animação', an0: 'Parada', an1: 'Respirar', an2: 'Arco-íris', an3: 'Piscar', howCoins: 'Ganhe moedas zerando fases (10 por estrela, cada dica tira 4), fases da comunidade (13 a 40), hardcore (130 a 220) e conquistas (50).',
     s_ciano: 'Ciano', s_rosa: 'Rosa', s_verde: 'Verde', s_ouro: 'Ouro', s_brasa: 'Brasa', s_lilas: 'Lilás', s_pulsar: 'Pulsar', s_fogo: 'Fogo', s_eletrica: 'Elétrica', s_arcoiris: 'Arco-íris', s_galaxia: 'Galáxia', s_custom: 'Personalizada' });
-  Object.assign(TXT.en, { shop: 'Lights', coins: 'coins', buy: 'Buy', equip: 'Use', using: 'Using', noCoins: 'Not enough coins. Beat levels to earn more!', bought: 'New light unlocked!', gain: '+{n} coins', cHue: 'Color', cAnim: 'Animation', an0: 'Still', an1: 'Breathe', an2: 'Rainbow', an3: 'Blink', howCoins: 'Earn coins by beating levels (10 per star, each hint costs 4), community levels (15), hardcore (40) and achievements (50).',
+  Object.assign(TXT.en, { shop: 'Lights', coins: 'coins', buy: 'Buy', equip: 'Use', using: 'Using', noCoins: 'Not enough coins. Beat levels to earn more!', bought: 'New light unlocked!', gain: '+{n} coins', cHue: 'Color', cAnim: 'Animation', an0: 'Still', an1: 'Breathe', an2: 'Rainbow', an3: 'Blink', howCoins: 'Earn coins by beating levels (10 per star, each hint costs 4), community levels (13 to 40), hardcore (130 to 220) and achievements (50).',
     s_ciano: 'Cyan', s_rosa: 'Pink', s_verde: 'Green', s_ouro: 'Gold', s_brasa: 'Ember', s_lilas: 'Lilac', s_pulsar: 'Pulse', s_fogo: 'Fire', s_eletrica: 'Electric', s_arcoiris: 'Rainbow', s_galaxia: 'Galaxy', s_custom: 'Custom' });
   function showGain(g) { const el = $('wCoins'); if (!el) return; if (g > 0) { el.innerHTML = '<img src="img/coin.png" alt="">' + T('gain').replace('{n}', g); el.style.display = ''; } else el.style.display = 'none'; updCoins(); }
   function updCoins() { document.querySelectorAll('.coinv').forEach(e => e.textContent = save.coins); }
