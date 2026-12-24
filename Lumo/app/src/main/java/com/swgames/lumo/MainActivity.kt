@@ -60,6 +60,8 @@ class MainActivity : Activity() {
         anuncios = ads
         web.addJavascriptInterface(ads, "LumoAds")
         val nat = Nativo(this, web); web.addJavascriptInterface(nat, "LumoNative")
+        // regra: nada de selecionar/copiar texto segurando o dedo
+        web.isLongClickable = false; web.setOnLongClickListener { true }; web.isHapticFeedbackEnabled = false
 
         if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         ads.iniciar()
@@ -108,6 +110,9 @@ class Nativo(private val act: Activity, private val web: WebView) {
                 }
             }
         } catch (_: Throwable) { }
+    }
+    @android.webkit.JavascriptInterface fun copy(t: String) {
+        act.runOnUiThread { try { val cm = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager; cm.setPrimaryClip(android.content.ClipData.newPlainText("Lumo", t)) } catch (_: Throwable) { } }
     }
     @android.webkit.JavascriptInterface fun playerName(): String = nome
     // com o Play Games ativo, o proprio Google mostra o aviso da conquista (o jogo nao mostra o dele)

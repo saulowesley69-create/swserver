@@ -351,7 +351,7 @@
     // reenvia ao Play Games o que ja foi ganho (caso tenha ganho offline ou antes do login)
     try { if (window.LumoNative && window.LumoNative.unlock) for (const k in save.ach) window.LumoNative.unlock(k); } catch (e) { }
   }
-  async function achRemote() { const r = await api('me'); if (r && !r.err) { if (r.published > 0) unlock('criador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
+  async function achRemote() { const r = await api('me'); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.published > 0) unlock('criador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
   setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
@@ -447,14 +447,14 @@
   }
   $('bAch').onclick = () => { sfx.click(); openAch(); };
   $('achBack').onclick = () => { sfx.click(); openSet(setFrom); };
-  Object.assign(TXT.pt, { nameTaken: 'Esse nome já existe. Seu nome ficou: {n}', errName2: 'Nome inválido (3 a 16 letras, sem palavrão).', pid: 'ID do jogador', prof: 'Perfil', pBeat: 'Fases zeradas', pStars: 'Estrelas', pAch: 'Conquistas', pPub: 'Fases publicadas', pPlays: 'Jogadas nas suas fases', pHard: 'Hardcore vencidas', pName: 'Seu nome', pSave: 'Salvar nome', pSaved: 'Nome salvo!' });
-  Object.assign(TXT.en, { nameTaken: 'That name is taken. Your name is: {n}', errName2: 'Invalid name (3 to 16 letters, no swearing).', pid: 'Player ID', prof: 'Profile', pBeat: 'Levels beaten', pStars: 'Stars', pAch: 'Achievements', pPub: 'Levels published', pPlays: 'Plays on your levels', pHard: 'Hardcore beaten', pName: 'Your name', pSave: 'Save name', pSaved: 'Name saved!' });
+  Object.assign(TXT.pt, { idCopied: 'ID copiado!', nameTaken: 'Esse nome já existe. Seu nome ficou: {n}', errName2: 'Nome inválido (3 a 16 letras, sem palavrão).', pid: 'ID do jogador', prof: 'Perfil', pBeat: 'Fases zeradas', pStars: 'Estrelas', pAch: 'Conquistas', pPub: 'Fases publicadas', pPlays: 'Jogadas nas suas fases', pHard: 'Hardcore vencidas', pName: 'Seu nome', pSave: 'Salvar nome', pSaved: 'Nome salvo!' });
+  Object.assign(TXT.en, { idCopied: 'ID copied!', nameTaken: 'That name is taken. Your name is: {n}', errName2: 'Invalid name (3 to 16 letters, no swearing).', pid: 'Player ID', prof: 'Profile', pBeat: 'Levels beaten', pStars: 'Stars', pAch: 'Achievements', pPub: 'Levels published', pPlays: 'Plays on your levels', pHard: 'Hardcore beaten', pName: 'Your name', pSave: 'Save name', pSaved: 'Name saved!' });
   async function openProf() {
     let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
     $('tProf').textContent = T('prof'); $('profName').value = save.pname; $('bProfSave').textContent = T('pSave'); $('profBack').textContent = T('back');
     const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length);
-    $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); $('profId').textContent = T('pid') + ': ' + save.pid; screen = 'prof'; show('sProf');
+    $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); $('profId').textContent = T('pid') + ': ' + save.pid; $('profId').onclick = () => { copyText(save.pid); toast(T('idCopied')); sfx.click(); }; screen = 'prof'; show('sProf');
     const r = await api('me'); if (screen !== 'prof') return;
     $('profStats').innerHTML = base + row('pPub', r.err ? '-' : r.published) + row('pPlays', r.err ? '-' : (r.totalPlays != null ? r.totalPlays : r.maxPlays));
   }
@@ -512,6 +512,7 @@
   $('bShop').onclick = () => { sfx.click(); openShop(); };
   $('shopBack').onclick = () => { sfx.click(); toTitle(); };
   setTimeout(updCoins, 300);
+  function copyText(t) { try { if (window.LumoNative && window.LumoNative.copy) { window.LumoNative.copy(t); return; } } catch (e) { } try { navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } }
   // ---------- menus ----------
   function buildLevels() {
     const g = $('lvgrid'); g.innerHTML = ''; const un = unlocked();
