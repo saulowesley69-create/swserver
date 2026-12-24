@@ -71,6 +71,11 @@ Deno.serve(async (req) => {
       const { code, puzzle, ...meta } = data as Record<string, unknown>; return out({ level: meta, code: meta.hardcore ? puzzle : code });
     }
     if (!okId(player)) return out({ err: "player" }, 400);
+    if (a === "gifts") {
+      // moedas de presente mandadas pelo servidor (prêmios, compensações) — cada presente só pode ser pego uma vez
+      const { data, error } = await db.rpc("lumo_claim", { p_player: player }); if (error) throw error;
+      return out({ coins: Number(data) || 0 });
+    }
     if (a === "name") {
       // nome único: se já existir com outra pessoa, vira Nome-2, Nome-3...
       const raw = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 16);
