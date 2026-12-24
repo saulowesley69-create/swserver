@@ -65,12 +65,24 @@ Deno.serve(async (req) => {
       const { error } = await db.from("official").insert(L.map((code: string, pos: number) => ({ pos, code }))); if (error) throw error;
       return out({ ok: true, count: L.length });
     }
+    if (a === "achstats") {
+      // porcentagem de jogadores que têm cada conquista
+      const { data, error } = await db.rpc("lumo_ach_stats"); if (error) throw error;
+      const m: Record<string, number> = {}; let total = 0; for (const r of (data || []) as { key: string; pct: number; total: number }[]) { m[r.key] = Number(r.pct); total = Number(r.total); }
+      return out({ pct: m, players: total });
+    }
     if (a === "get") {
       const { data, error } = await db.from("levels").select(COLS + ",code,puzzle").eq("id", Number(b.id)).eq("hidden", false).maybeSingle(); if (error) throw error;
       if (!data) return out({ err: "notfound" }, 404);
       const { code, puzzle, ...meta } = data as Record<string, unknown>; return out({ level: meta, code: meta.hardcore ? puzzle : code });
     }
     if (!okId(player)) return out({ err: "player" }, 400);
+    if (a === "ach") {
+      const ALL = ["first","apr","mestre","lenda","brilho","mente","semajuda","criador","cacador","famoso","imbativel","secreta"];
+      const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k: unknown) => typeof k === "string" && ALL.includes(k as string)).slice(0, 12);
+      if (keys.length) { const { error } = await db.from("ach").upsert(keys.map((k: string) => ({ player_id: player, key: k })), { onConflict: "player_id,key", ignoreDuplicates: true }); if (error) throw error; }
+      return out({ ok: true });
+    }
     if (a === "gifts") {
       // moedas de presente mandadas pelo servidor (prêmios, compensações) — cada presente só pode ser pego uma vez
       const { data, error } = await db.rpc("lumo_claim", { p_player: player }); if (error) throw error;

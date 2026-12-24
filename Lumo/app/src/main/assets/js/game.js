@@ -341,7 +341,7 @@
   const ACH_ALL = ['first', 'apr', 'mestre', 'lenda', 'brilho', 'mente', 'semajuda', 'criador', 'cacador', 'famoso', 'imbativel', 'secreta'];
   let achQ = [], achBusy = false;
   function achShow() { if (achBusy || !achQ.length) return; achBusy = true; const k = achQ.shift(); const el = $('achPop'); $('achName').textContent = T('a_' + k); $('achHdr').textContent = T('achT'); el.classList.add('on'); try { sfx.win(); } catch (e) { } setTimeout(() => { el.classList.remove('on'); setTimeout(() => { achBusy = false; achShow(); }, 400); }, 2800); }
-  function unlock(k) { try { if (window.LumoNative && window.LumoNative.unlock) window.LumoNative.unlock(k); } catch (e) { } if (save.ach[k]) return; save.ach[k] = Date.now(); save.coins = (save.coins || 0) + 50; persist(); let pg = false; try { pg = !!(window.LumoNative && window.LumoNative.pgsOn && window.LumoNative.pgsOn()); } catch (e) { } if (!pg) { achQ.push(k); achShow(); } }
+  function unlock(k) { try { if (window.LumoNative && window.LumoNative.unlock) window.LumoNative.unlock(k); } catch (e) { } if (save.ach[k]) return; save.ach[k] = Date.now(); save.coins = (save.coins || 0) + 50; persist(); api('ach', { keys: [k] }); let pg = false; try { pg = !!(window.LumoNative && window.LumoNative.pgsOn && window.LumoNative.pgsOn()); } catch (e) { } if (!pg) { achQ.push(k); achShow(); } }
   function achCheck() {
     let won = 0, three = 0; for (let i = 0; i < LV.TOTAL; i++) { const s = save.stars[i] || 0; if (s) won++; if (s >= 3) three++; }
     if (won >= 1) unlock('first'); if (won >= 10) unlock('apr'); if (won >= 50) unlock('mestre'); if (won >= LV.TOTAL) unlock('lenda'); if (three >= LV.TOTAL) unlock('brilho');
@@ -352,7 +352,7 @@
     try { if (window.LumoNative && window.LumoNative.unlock) for (const k in save.ach) window.LumoNative.unlock(k); } catch (e) { }
   }
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
-  async function achRemote() { const r = await api('me'); claimGifts(); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.published > 0) unlock('criador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
+  async function achRemote() { const r = await api('me'); claimGifts(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.published > 0) unlock('criador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
   setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
@@ -438,18 +438,21 @@
 
   Object.assign(TXT.pt, { d_first: 'Zere a fase 1', d_apr: 'Zere 10 fases', d_mestre: 'Zere 50 fases', d_lenda: 'Zere todas as fases', d_brilho: '3 estrelas em todas as fases', d_mente: 'Zere as 10 últimas fases sem dica', d_semajuda: 'Zere um mundo do 7 pra cima inteiro sem dica', d_criador: 'Publique uma fase na comunidade', d_cacador: 'Zere 10 fases hardcore da comunidade', d_famoso: 'Uma fase sua foi jogada por 100 pessoas', d_imbativel: 'Crie uma fase hardcore que menos de 1% conseguiu zerar', d_secreta: '???' });
   Object.assign(TXT.en, { d_first: 'Beat level 1', d_apr: 'Beat 10 levels', d_mestre: 'Beat 50 levels', d_lenda: 'Beat every level', d_brilho: '3 stars on every level', d_mente: 'Beat the last 10 levels with no hints', d_semajuda: 'Beat a whole world from 7 up with no hints', d_criador: 'Publish a level to the community', d_cacador: 'Beat 10 community hardcore levels', d_famoso: 'One of your levels was played by 100 people', d_imbativel: 'Make a hardcore level beaten by less than 1%', d_secreta: '???' });
-  const RARE = { brilho: 1, mente: 1, imbativel: 1 };
+  const TIER = { first: 0, apr: 0, mestre: 1, criador: 1, semajuda: 2, cacador: 2, famoso: 2, lenda: 3, brilho: 4, mente: 4, imbativel: 4, secreta: 5 };
+  let achPct = null;
+  const fmtPct = p => (p < 1 && p > 0 ? p.toFixed(1) : Math.round(p)) + '%';
   function openAch() {
     try { if (window.LumoNative && window.LumoNative.showAch && window.LumoNative.showAch()) return; } catch (e) { }
     const box = $('achList'); box.innerHTML = ''; $('tAch').textContent = T('achs'); $('achBack').textContent = T('back');
     for (const k of ACH_ALL) { const got = !!save.ach[k], row = document.createElement('div'); row.className = 'mi' + (got ? '' : ' lk');
-      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (k === 'secreta' && !got ? '???' : T('a_' + k)); if (RARE[k]) { const tg = document.createElement('span'); tg.className = 'tag rare'; tg.textContent = T('rare'); nm.appendChild(tg); } const sm = document.createElement('small'); sm.textContent = k === 'secreta' && !got ? '???' : T('d_' + k); nm.appendChild(sm); row.appendChild(nm); box.appendChild(row); }
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (k === 'secreta' && !got ? '???' : T('a_' + k)); { const tr = TIER[k]; const tg = document.createElement('span'); tg.className = 'tag tier t' + tr; tg.textContent = T('tier' + tr); nm.appendChild(tg); } const sm = document.createElement('small'); sm.textContent = k === 'secreta' && !got ? '???' : T('d_' + k); nm.appendChild(sm); const pc = document.createElement('small'); pc.className = 'apct'; pc.dataset.k = k; pc.textContent = achPct ? T('pctOf').replace('{p}', fmtPct(achPct[k] || 0)) : ''; nm.appendChild(pc); row.appendChild(nm); box.appendChild(row); }
+    api('achstats').then(r => { if (!r || !r.pct || screen !== 'ach') return; achPct = r.pct; document.querySelectorAll('.apct').forEach(e => e.textContent = T('pctOf').replace('{p}', fmtPct(achPct[e.dataset.k] || 0))); });
     screen = 'ach'; show('sAch');
   }
   $('bAch').onclick = () => { sfx.click(); openAch(); };
   $('achBack').onclick = () => { sfx.click(); openSet(setFrom); };
-  Object.assign(TXT.pt, { giftGot: 'Você ganhou {n} moedas de presente!', idCopied: 'ID copiado!', nameTaken: 'Esse nome já existe. Seu nome ficou: {n}', errName2: 'Nome inválido (3 a 16 letras, sem palavrão).', pid: 'ID do jogador', prof: 'Perfil', pBeat: 'Fases zeradas', pStars: 'Estrelas', pAch: 'Conquistas', pPub: 'Fases publicadas', pPlays: 'Jogadas nas suas fases', pHard: 'Hardcore vencidas', pName: 'Seu nome', pSave: 'Salvar nome', pSaved: 'Nome salvo!' });
-  Object.assign(TXT.en, { giftGot: 'You got {n} gift coins!', idCopied: 'ID copied!', nameTaken: 'That name is taken. Your name is: {n}', errName2: 'Invalid name (3 to 16 letters, no swearing).', pid: 'Player ID', prof: 'Profile', pBeat: 'Levels beaten', pStars: 'Stars', pAch: 'Achievements', pPub: 'Levels published', pPlays: 'Plays on your levels', pHard: 'Hardcore beaten', pName: 'Your name', pSave: 'Save name', pSaved: 'Name saved!' });
+  Object.assign(TXT.pt, { tier0: 'COMUM', tier1: 'RARA', tier2: 'ÉPICA', tier3: 'LENDÁRIA', tier4: 'MÍTICA', tier5: 'SECRETA', pctOf: '{p} dos jogadores têm', giftGot: 'Você ganhou {n} moedas de presente!', idCopied: 'ID copiado!', nameTaken: 'Esse nome já existe. Seu nome ficou: {n}', errName2: 'Nome inválido (3 a 16 letras, sem palavrão).', pid: 'ID do jogador', prof: 'Perfil', pBeat: 'Fases zeradas', pStars: 'Estrelas', pAch: 'Conquistas', pPub: 'Fases publicadas', pPlays: 'Jogadas nas suas fases', pHard: 'Hardcore vencidas', pName: 'Seu nome', pSave: 'Salvar nome', pSaved: 'Nome salvo!' });
+  Object.assign(TXT.en, { tier0: 'COMMON', tier1: 'RARE', tier2: 'EPIC', tier3: 'LEGENDARY', tier4: 'MYTHIC', tier5: 'SECRET', pctOf: '{p} of players have it', giftGot: 'You got {n} gift coins!', idCopied: 'ID copied!', nameTaken: 'That name is taken. Your name is: {n}', errName2: 'Invalid name (3 to 16 letters, no swearing).', pid: 'Player ID', prof: 'Profile', pBeat: 'Levels beaten', pStars: 'Stars', pAch: 'Achievements', pPub: 'Levels published', pPlays: 'Plays on your levels', pHard: 'Hardcore beaten', pName: 'Your name', pSave: 'Save name', pSaved: 'Name saved!' });
   async function openProf() {
     let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
