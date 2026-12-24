@@ -12,8 +12,8 @@ def ADMOB_INTERSTITIAL = 'ca-app-pub-1986205285949718/3174761852'
 def ADMOB_REWARDED = 'ca-app-pub-1986205285949718/9548598519'
 // IDs de teste do Google - usados no APK de teste (nao clique em anuncio real no seu celular)
 // Play Games: preencher depois de configurar no Play Console (ID do projeto e IDs das conquistas)
-def PGS_APP_ID = ''
-def PGS_ACH = ''  // formato: first=CgkI...;apr=CgkI...;...
+def PGS_APP_ID = '10183849969'
+def PGS_ACH = 'first=CggI8e-E-CUQAhAF;apr=CggI8e-E-CUQAhAO;mestre=CggI8e-E-CUQAhAL;criador=CggI8e-E-CUQAhAJ;semajuda=CggI8e-E-CUQAhAG;cacador=CggI8e-E-CUQAhAM;famoso=CggI8e-E-CUQAhAH;lenda=CggI8e-E-CUQAhAD;brilho=CggI8e-E-CUQAhAK;mente=CggI8e-E-CUQAhAN;imbativel=CggI8e-E-CUQAhAE;secreta=CggI8e-E-CUQAhAI'  // formato: first=CgkI...;apr=CgkI...;...
 def T_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
 def T_BANNER = 'ca-app-pub-3940256099942544/9214589741'
 def T_INTERSTITIAL = 'ca-app-pub-3940256099942544/1033173712'
@@ -34,8 +34,8 @@ android {
         buildConfigField 'String', 'ADMOB_BANNER', "\"${ADMOB_BANNER}\""
         buildConfigField 'String', 'ADMOB_INTERSTITIAL', "\"${ADMOB_INTERSTITIAL}\""
         buildConfigField 'String', 'ADMOB_REWARDED', "\"${ADMOB_REWARDED}\""
-        versionCode 3
-        versionName '1.0.2'
+        versionCode 4
+        versionName '1.1.0'
     }
 
     signingConfigs {
