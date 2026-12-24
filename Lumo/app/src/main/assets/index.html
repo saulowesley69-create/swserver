@@ -134,6 +134,15 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 .row{gap:14px}
 .wh{text-shadow:2px 2px 0 #070918}
 #hud .mid b{font-size:24px}#hud .mid small{font-size:14px}.chip{font-size:16px}.pill{font-size:19px}.card h2{font-size:32px}.sub{font-size:19px}#tutB{font-size:18px}#toast{font-size:17px}.mi .nm{font-size:18px}.mi button{font-size:17px}.wh{font-size:18px}
+
+#commList{width:min(340px,92vw);max-height:58vh;overflow:auto;margin:6px 0 10px}
+.ctabs{display:flex;gap:6px;margin:4px 0}.ctabs .pill{font-size:15px;padding:0 10px}.ctabs .pill.on{--bg:#35c8ff;--lo:#1a7fae;--hi:#a6f4ff;--fg:#06101e}
+.mi.hc{border-color:#ff5a6a;background:rgba(255,90,106,.10)}
+#pubName{width:100%;box-sizing:border-box;height:44px;border-radius:10px;border:2px solid #070918;background:#0d1330;color:#fff;font:inherit;font-size:18px;padding:0 10px;margin:4px 0 10px}
+#bPubHard.hot{--bg:#ff5a6a;--lo:#9e2a36;--hi:#ffb3ba;--fg:#fff}
+#achPop{position:fixed;left:50%;top:14px;transform:translate(-50%,-250%);opacity:0;z-index:20;background:#141a3a;border:3px solid #ffd84a;box-shadow:0 4px 0 #070918;padding:10px 16px;border-radius:12px;text-align:center;transition:transform .35s,opacity .35s;min-width:230px;pointer-events:none}
+#achPop.on{transform:translate(-50%,0);opacity:1}#achPop b{display:block;color:#ffd84a;font-size:15px}#achPop span{display:block;font-size:20px;color:#fff}
+#achList{width:min(340px,92vw);max-height:64vh;overflow:auto;margin:6px 0 10px}.mi.lk{opacity:.45}
 </style>
 </head>
 <body>
@@ -156,6 +165,7 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
   <p class="sub" id="tSub">Guie a luz. Acenda os cristais.</p>
   <button class="big" id="bPlay">Jogar</button>
   <button class="big alt" id="bLevels">Fases</button>
+  <button class="big" id="bComm" style="--bg:#ffb347;--lo:#b06a1a;--hi:#ffe0a8">Comunidade</button>
   <button class="big alt" id="bCreate">Criar fases</button>
   <div class="row"><button class="pill" id="bSettings">Configurações</button></div>
 </div>
@@ -174,6 +184,7 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
   <h2 id="tPause">Pausa</h2>
   <button class="big" id="bResume">Continuar</button>
   <button class="big alt" id="bToLevels">Fases</button>
+  <button class="big alt" id="bReport" style="height:44px;font-size:16px;display:none">Denunciar</button>
   <button class="big alt" id="bToSet" style="height:48px;font-size:17px">Configurações</button>
   <button class="big alt" id="bToTitle" style="height:48px;font-size:17px">Menu inicial</button>
 </div></div>
@@ -199,11 +210,28 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
   <button class="big alt" id="bCodePaste" style="height:44px;font-size:16px">Colar</button>
   <button class="big alt" id="bCodeCancel" style="height:44px;font-size:16px">Cancelar</button>
 </div></div>
+<div class="screen" id="sComm">
+  <h2 id="tComm">Comunidade</h2>
+  <div class="ctabs"><button class="pill" id="ct_new">Novas</button><button class="pill" id="ct_pop">Populares</button><button class="pill" id="ct_hard">Hardcore</button></div>
+  <div id="commList"></div>
+  <button class="big alt" id="commMore" style="height:44px;font-size:16px;margin:4px 0;display:none">Ver mais</button>
+  <button class="big alt" id="commBack" style="height:48px;font-size:17px;margin:4px 0">Voltar</button>
+</div>
+<div class="screen over" id="sPub" style="z-index:7"><div class="card">
+  <h2 id="tPub">Publicar fase</h2>
+  <label id="pubLbl" style="font-size:14px;opacity:.8">Seu nome de criador</label>
+  <input id="pubName" maxlength="20" autocomplete="off">
+  <button class="big alt" id="bPubHard" style="height:48px;font-size:15px">Modo hardcore: desligado</button>
+  <button class="big" id="bPubOk" style="height:50px;font-size:18px">Publicar</button>
+  <button class="big alt" id="bPubCancel" style="height:44px;font-size:16px">Cancelar</button>
+</div></div>
+<div class="screen" id="sAch"><h2 id="tAch">Conquistas</h2><div id="achList"></div><button class="big alt" id="achBack" style="height:48px;font-size:17px">Voltar</button></div>
 <div class="screen" id="sSet">
   <h2 id="tSet">Configurações</h2>
   <button class="setb" id="bSound"></button>
   <button class="setb" id="bVibr"></button>
   <button class="setb" id="bLang"></button>
+  <button class="setb" id="bAch">Conquistas</button>
   <button class="setb" id="bTut"></button>
   <button class="setb" id="bPriv" style="display:none"></button>
   <button class="setb danger" id="bWipe"></button>
@@ -212,6 +240,7 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 </div>
 <img id="tutHand" src="img/hand.png" alt=""><div id="tutB"><span id="tutT"></span><button id="tutOk">Entendi</button></div>
 <div id="toast"></div>
+<div id="achPop"><b id="achHdr"></b><span id="achName"></span></div>
 <script src="js/data.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/game.js"></script>

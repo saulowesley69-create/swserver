@@ -121,8 +121,10 @@
   function b64d(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const u = (typeof atob !== 'undefined') ? atob(t) : Buffer.from(t, 'base64').toString('binary'); return decodeURIComponent(escape(u)); }
   const tri = a => a.map(o => [o.x, o.y, o.t]);
   function encode(L, name) { return 'LUMO1:' + b64e(JSON.stringify({ n: String(name || '').slice(0, 20), w: L.w, h: L.h, s: [L.src.x, L.src.y, L.src.d], c: L.cells.join('|'), f: tri(L.fixed), r: tri(L.rot), q: tri(L.rotSol), o: tri(L.sol) })); }
+  function encodePuzzle(L, name) { const pS = L.sol.filter(q => q.t >= 3).length; return 'LUMO1:' + b64e(JSON.stringify({ n: String(name || '').slice(0, 20), w: L.w, h: L.h, s: [L.src.x, L.src.y, L.src.d], c: L.cells.join('|'), f: tri(L.fixed), r: tri(L.rot), q: L.rot.map(r => [r.x, r.y, r.t]), p: [L.sol.length - pS, pS] })); }
   // devolve {L,name} ou {err}. Confere tudo: o codigo pode vir de qualquer pessoa.
-  function decode(code) {
+  function decode(code, opt) {
+    const puz = !!(opt && opt.puzzle);
     try {
       code = String(code || '').trim(); const k = code.indexOf('LUMO1:'); if (k < 0) return { err: 'format' }; code = code.slice(k + 6).split(/\s/)[0].replace(/[^A-Za-z0-9_\-]/g, '');
       const o = JSON.parse(b64d(code)); const w = o.w | 0, h = o.h | 0; if (w < MINW || h < MINH || w > MAXW || h > MAXH) return { err: 'size' };
@@ -130,14 +132,15 @@
       const inb = (x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < w && y < h;
       const lst = (a, sp) => { if (!Array.isArray(a) || a.length > 80) throw new Error('list'); return a.map(v => { if (!Array.isArray(v) || !inb(v[0], v[1]) || !(v[2] === 1 || v[2] === 2 || (sp && (v[2] === 3 || v[2] === 4)))) throw new Error('item'); return { x: v[0], y: v[1], t: v[2] }; }); };
       const src = { x: o.s[0], y: o.s[1], d: o.s[2] }; if (!inb(src.x, src.y) || !(src.d >= 0 && src.d <= 3) || !Number.isInteger(src.d)) return { err: 'src' };
-      const L = { w, h, src, cells, fixed: lst(o.f), rot: lst(o.r), rotSol: lst(o.q), sol: lst(o.o, 1), index: -1 };
+      const L = { w, h, src, cells, fixed: lst(o.f), rot: lst(o.r), rotSol: lst(o.q), sol: puz ? [] : lst(o.o, 1), index: -1 };
       for (const ch of 'PQ') { const n = cells.join('').split(ch).length - 1; if (n !== 0 && n !== 2) return { err: 'format' }; }
       const used = {}; for (const a of [L.fixed, L.rot, L.sol]) for (const m of a) { const key = m.x + ',' + m.y; if (used[key] || cells[m.y][m.x] !== ' ' || (m.x === src.x && m.y === src.y)) return { err: 'overlap' }; used[key] = 1; }
       if (L.rot.length !== L.rotSol.length) return { err: 'rot' };
       for (const r of L.rot) if (!L.rotSol.some(q => q.x === r.x && q.y === r.y)) return { err: 'rot' };
       if (cells[src.y][src.x] !== ' ') return { err: 'src' };
-      L.parS = L.sol.filter(q => q.t >= 3).length; L.par = L.sol.length - L.parS; L.cap = L.par + 1; L.capS = L.parS;
-      if (!simulate(L, solutionM(L)).win) return { err: 'unsolvable' };
+      if (puz) { const p = Array.isArray(o.p) ? o.p : []; L.par = p[0] | 0; L.parS = p[1] | 0; if (L.par < 0 || L.par > 80 || L.parS < 0 || L.parS > 80) return { err: 'format' }; L.noSol = true; } else { L.parS = L.sol.filter(q => q.t >= 3).length; L.par = L.sol.length - L.parS; }
+      L.cap = L.par + 1; L.capS = L.parS;
+      if (!puz && !simulate(L, solutionM(L)).win) return { err: 'unsolvable' };
       if (simulate(L, initialM(L)).win) return { err: 'solved' };
       return { L, name: String(o.n || '').slice(0, 20) };
     } catch (e) { if (typeof process !== 'undefined' && process.env.LDEBUG) console.log(e); return { err: 'format' }; }
@@ -150,6 +153,6 @@
     return (cache[i] = levelFor(i));
   }
 
-  const api = { ONEWAY, tryGen, encode, decode, MAXW, MAXH, MINW, MINH, DX, DY, reflect, simulate, initialM, solutionM, emptyM, getLevel, TOTAL, params };
+  const api = { ONEWAY, tryGen, encode, encodePuzzle, decode, MAXW, MAXH, MINW, MINH, DX, DY, reflect, simulate, initialM, solutionM, emptyM, getLevel, TOTAL, params };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumoLevels = api;
 })(typeof window !== 'undefined' ? window : globalThis);

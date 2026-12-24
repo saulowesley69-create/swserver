@@ -59,10 +59,11 @@ class MainActivity : Activity() {
             { ganhou -> runOnUiThread { web.evaluateJavascript("window.RewardDone&&RewardDone(" + ganhou + ")", null) } })
         anuncios = ads
         web.addJavascriptInterface(ads, "LumoAds")
-        web.addJavascriptInterface(Nativo(this), "LumoNative")
+        val nat = Nativo(this, web); web.addJavascriptInterface(nat, "LumoNative")
 
         if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         ads.iniciar()
+        nat.playGames()
     }
 
     override fun onResume() { super.onResume(); web.onResume() }
@@ -78,7 +79,37 @@ class MainActivity : Activity() {
 
 
 // ponte simples: compartilhar texto (WhatsApp etc.) e colar da area de transferencia
-class Nativo(private val act: Activity) {
+class Nativo(private val act: Activity, private val web: WebView) {
+    @Volatile private var nome = ""
+    @Volatile private var logado = false
+    private val ach: Map<String, String> = BuildConfig.PGS_ACH.split(';').mapNotNull { val p = it.split('='); if (p.size == 2 && p[1].isNotBlank()) p[0].trim() to p[1].trim() else null }.toMap()
+    private val pgsOk get() = BuildConfig.PGS_APP_ID.isNotBlank()
+    // login automatico do Play Games (v2 entra sozinho quando possivel)
+    fun playGames() {
+        if (!pgsOk) return
+        try {
+            com.google.android.gms.games.PlayGamesSdk.initialize(act)
+            com.google.android.gms.games.PlayGames.getGamesSignInClient(act).isAuthenticated.addOnCompleteListener { t ->
+                logado = t.isSuccessful && t.result?.isAuthenticated == true
+                if (logado) com.google.android.gms.games.PlayGames.getPlayersClient(act).currentPlayer.addOnSuccessListener { pl ->
+                    nome = pl.displayName ?: ""
+                    act.runOnUiThread { web.evaluateJavascript("window.LumoPlayer&&LumoPlayer(" + org.json.JSONObject.quote(nome) + ")", null) }
+                }
+            }
+        } catch (_: Throwable) { }
+    }
+    @android.webkit.JavascriptInterface fun playerName(): String = nome
+    // com o Play Games ativo, o proprio Google mostra o aviso da conquista (o jogo nao mostra o dele)
+    @android.webkit.JavascriptInterface fun pgsOn(): Boolean = pgsOk && logado
+    @android.webkit.JavascriptInterface fun unlock(key: String) {
+        val id = ach[key] ?: return; if (!pgsOk || !logado) return
+        act.runOnUiThread { try { com.google.android.gms.games.PlayGames.getAchievementsClient(act).unlock(id) } catch (_: Throwable) { } }
+    }
+    @android.webkit.JavascriptInterface fun showAch(): Boolean {
+        if (!pgsOk || !logado) return false
+        act.runOnUiThread { try { com.google.android.gms.games.PlayGames.getAchievementsClient(act).achievementsIntent.addOnSuccessListener { act.startActivityForResult(it, 9001) } } catch (_: Throwable) { } }
+        return true
+    }
     @android.webkit.JavascriptInterface fun share(text: String) {
         act.runOnUiThread {
             val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }

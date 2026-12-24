@@ -1,0 +1,75 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import "./levels.js";
+// deno-lint-ignore no-explicit-any
+const LV: any = (globalThis as any).LumoLevels;
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+const BAD = ["porra","caralho","merda","puta","puto","buceta","boceta","cu ","viado","viadinho","foder","fodase","foda-se","pinto","rola","piroca","xoxota","vagabund","arrombad","cacete","bosta","fuck","shit","bitch","dick","pussy","cunt","nigg","fag","whore","slut","asshole","nazi","hitler","sex","porn","penis","vagina"];
+const norm = (t: string) => " " + t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[0@]/g, "o").replace(/[1!]/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5\$/g, "s").replace(/[^a-z ]/g, "") + " ";
+const clean = (t: string) => { const n = norm(t), nj = n.replace(/ /g, ""); return !BAD.some(b => n.includes(b) || nj.includes(b.trim())); };
+const okId = (p: unknown) => typeof p === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(p);
+async function sha(s: string) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+const COLS = "id,name,author,hardcore,w,h,plays,wins,created_at";
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  let b: Record<string, unknown>; try { b = await req.json(); } catch { return out({ err: "json" }, 400); }
+  const a = b.action, player = b.player;
+  try {
+    if (a === "list") {
+      const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : "new"; const off = Math.max(0, Math.min(5000, Number(b.offset) | 0));
+      let q = db.from("levels").select(COLS).eq("hidden", false);
+      if (tab === "hard") q = q.eq("hardcore", true).order("plays", { ascending: false }).order("created_at", { ascending: false });
+      else if (tab === "pop") q = q.order("plays", { ascending: false }).order("created_at", { ascending: false });
+      else q = q.order("created_at", { ascending: false });
+      const { data, error } = await q.range(off, off + 29); if (error) throw error; return out({ levels: data });
+    }
+    if (a === "get") {
+      const { data, error } = await db.from("levels").select(COLS + ",code,puzzle").eq("id", Number(b.id)).eq("hidden", false).maybeSingle(); if (error) throw error;
+      if (!data) return out({ err: "notfound" }, 404);
+      const { code, puzzle, ...meta } = data as Record<string, unknown>; return out({ level: meta, code: meta.hardcore ? puzzle : code });
+    }
+    if (!okId(player)) return out({ err: "player" }, 400);
+    if (a === "publish") {
+      const name = String(b.name || "").trim().slice(0, 20), author = String(b.author || "").trim().slice(0, 20) || "Jogador";
+      if (!clean(name) || !clean(author)) return out({ err: "name" }, 400);
+      const r = LV.decode(String(b.code || "")); if (!r.L) return out({ err: r.err || "format" }, 400);
+      const L = r.L;
+      const since = new Date(Date.now() - 864e5).toISOString();
+      const { count } = await db.from("levels").select("id", { count: "exact", head: true }).eq("author_id", player).gte("created_at", since);
+      if ((count || 0) >= 10) return out({ err: "limit" }, 429);
+      const hash = await sha(JSON.stringify([L.w, L.h, L.src, L.cells, L.fixed, L.rot]));
+      const { data, error } = await db.from("levels").insert({ code: LV.encode(L, name), puzzle: LV.encodePuzzle(L, name), hash, name, author, author_id: player, hardcore: !!b.hardcore, w: L.w, h: L.h }).select("id").single();
+      if (error) { if ((error as { code?: string }).code === "23505") return out({ err: "dup" }, 409); throw error; }
+      return out({ id: data.id });
+    }
+    if (a === "play" || a === "win") {
+      const id = Number(b.id); const { data, error } = await db.from("levels").select("code").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
+      let won = false;
+      if (a === "win") {
+        const L = LV.decode(data.code).L; if (!L) return out({ err: "format" }, 400);
+        const M = LV.initialM(L); const fixedK = new Set(L.fixed.map((f: { x: number; y: number }) => f.x + "," + f.y)), rotK = new Set(L.rot.map((f: { x: number; y: number }) => f.x + "," + f.y));
+        const list = Array.isArray(b.m) ? b.m.slice(0, 200) : []; let n = 0, ns = 0; const seen = new Set();
+        for (const v of list) {
+          if (!Array.isArray(v)) return out({ err: "move" }, 400); const [x, y, t] = v, k = x + "," + y;
+          if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= L.w || y >= L.h || seen.has(k) || fixedK.has(k)) return out({ err: "move" }, 400); seen.add(k);
+          if (rotK.has(k)) { if (t !== 1 && t !== 2) return out({ err: "move" }, 400); M[y][x] = t; continue; }
+          if (L.cells[y][x] !== " " || (x === L.src.x && y === L.src.y) || ![1, 2, 3, 4].includes(t)) return out({ err: "move" }, 400);
+          if (t >= 3) ns++; else n++; M[y][x] = t;
+        }
+        if (n > L.cap || ns > L.capS) return out({ err: "cap" }, 400);
+        won = !!LV.simulate(L, M).win; if (!won) return out({ err: "nowin" }, 400);
+      }
+      const { error: e2 } = await db.rpc("lumo_play", { p_level: id, p_player: player, p_won: won }); if (e2) throw e2;
+      return out({ ok: true, won });
+    }
+    if (a === "report") { const { error } = await db.rpc("lumo_report", { p_level: Number(b.id), p_player: player }); if (error) throw error; return out({ ok: true }); }
+    if (a === "me") {
+      const { data, error } = await db.from("levels").select("id,hardcore,plays,wins").eq("author_id", player); if (error) throw error;
+      const lv = data || []; return out({ published: lv.length, maxPlays: lv.reduce((m, l) => Math.max(m, l.plays), 0), unbeatable: lv.some(l => l.hardcore && l.plays >= 100 && l.wins * 100 < l.plays) });
+    }
+    return out({ err: "action" }, 400);
+  } catch (e) { console.error(e); return out({ err: "server" }, 500); }
+});

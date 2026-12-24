@@ -11,6 +11,9 @@ def ADMOB_BANNER = 'ca-app-pub-1986205285949718/2065694312'
 def ADMOB_INTERSTITIAL = 'ca-app-pub-1986205285949718/3174761852'
 def ADMOB_REWARDED = 'ca-app-pub-1986205285949718/9548598519'
 // IDs de teste do Google - usados no APK de teste (nao clique em anuncio real no seu celular)
+// Play Games: preencher depois de configurar no Play Console (ID do projeto e IDs das conquistas)
+def PGS_APP_ID = ''
+def PGS_ACH = ''  // formato: first=CgkI...;apr=CgkI...;...
 def T_APP_ID = 'ca-app-pub-3940256099942544~3347511713'
 def T_BANNER = 'ca-app-pub-3940256099942544/9214589741'
 def T_INTERSTITIAL = 'ca-app-pub-3940256099942544/1033173712'
@@ -25,6 +28,9 @@ android {
         minSdk 24
         targetSdk 36
         manifestPlaceholders = [admobAppId: ADMOB_APP_ID]
+        resValue 'string', 'game_services_project_id', (PGS_APP_ID ?: '0')
+        buildConfigField 'String', 'PGS_APP_ID', "\"${PGS_APP_ID}\""
+        buildConfigField 'String', 'PGS_ACH', "\"${PGS_ACH}\""
         buildConfigField 'String', 'ADMOB_BANNER', "\"${ADMOB_BANNER}\""
         buildConfigField 'String', 'ADMOB_INTERSTITIAL', "\"${ADMOB_INTERSTITIAL}\""
         buildConfigField 'String', 'ADMOB_REWARDED', "\"${ADMOB_REWARDED}\""
@@ -76,6 +82,7 @@ android {
 
 dependencies {
     implementation 'com.google.android.gms:play-services-ads:24.4.0'
+    implementation 'com.google.android.gms:play-services-games-v2:20.1.2'
     implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.webkit:webkit:1.11.0'
