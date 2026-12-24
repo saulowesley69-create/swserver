@@ -11,7 +11,29 @@ const norm = (t: string) => " " + t.toLowerCase().normalize("NFD").replace(/[\u0
 const clean = (t: string) => { const n = norm(t), nj = n.replace(/ /g, ""); return !BAD.some(b => n.includes(b) || nj.includes(b.trim())); };
 const okId = (p: unknown) => typeof p === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(p);
 async function sha(s: string) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
-const COLS = "id,name,author,hardcore,w,h,plays,wins,created_at";
+
+// ---- supervisor de dificuldade: calcula sozinho se a fase e dificil de verdade ----
+// tira da solucao do criador os espelhos que nao fazem nada (pra ninguem inflar a fase com espelho inutil)
+// deno-lint-ignore no-explicit-any
+function prune(L: any) {
+  let sol = L.sol.slice();
+  for (let i = sol.length - 1; i >= 0; i--) { const t = sol.slice(0, i).concat(sol.slice(i + 1)); const L2 = { ...L, sol: t }; if (LV.simulate(L2, LV.solutionM(L2)).win) sol = t; }
+  return sol;
+}
+// deno-lint-ignore no-explicit-any
+function difficulty(L: any) {
+  const sol = prune(L), s = L.cells.join(""), cnt = (ch: string) => s.split(ch).length - 1;
+  const L2 = { ...L, sol }, sim = LV.simulate(L2, LV.solutionM(L2)); const onPath = new Set<string>();
+  for (const b of sim.beams || []) for (let k = 1; k < b.length; k++) { let [x0, y0] = b[k - 1].map(Math.floor); const [x1, y1] = b[k].map(Math.floor); onPath.add(x0 + "," + y0); while (x0 !== x1 || y0 !== y1) { x0 += Math.sign(x1 - x0); y0 += Math.sign(y1 - y0); onPath.add(x0 + "," + y0); } }
+  const fixedUsed = L.fixed.filter((f: { x: number; y: number }) => onPath.has(f.x + "," + f.y)).length;
+  const parS = sol.filter((q: { t: number }) => q.t >= 3).length, par = sol.length - parS;
+  const kinds = ["><v^", "SZ", "bD", "R", "PQ", "TEF", "X"].filter(g => [...g].some(c => s.includes(c))).length + (parS ? 1 : 0);
+  const sp = Math.min(12, [...s].filter(c => "><v^SZbDRPQTEFX".includes(c)).length);
+  const score = par * 0.5 + parS * 0.8 + L.rot.length * 0.35 + fixedUsed * 0.15 + Math.min(10, cnt("c")) * 0.3 + cnt("X") * 0.6 + Math.min(8, cnt("o")) * 0.15 + kinds * 0.6 + sp * 0.1 + L.w * L.h * 0.01;
+  return { score: Math.round(score * 100) / 100, par, level: Math.max(1, Math.min(10, Math.round(score / 2.5))) };
+}
+const HARD_MIN = 18, HARD_PAR = 12;
+const COLS = "id,name,author,hardcore,w,h,plays,wins,created_at,diff";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -40,10 +62,12 @@ Deno.serve(async (req) => {
       const since = new Date(Date.now() - 864e5).toISOString();
       const { count } = await db.from("levels").select("id", { count: "exact", head: true }).eq("author_id", player).gte("created_at", since);
       if ((count || 0) >= 10) return out({ err: "limit" }, 429);
+      const D = difficulty(L);
+      if (b.hardcore && (D.score < HARD_MIN || D.par < HARD_PAR)) return out({ err: "nothard", level: D.level, need: Math.round(HARD_MIN / 2.5) }, 400);
       const hash = await sha(JSON.stringify([L.w, L.h, L.src, L.cells, L.fixed, L.rot]));
-      const { data, error } = await db.from("levels").insert({ code: LV.encode(L, name), puzzle: LV.encodePuzzle(L, name), hash, name, author, author_id: player, hardcore: !!b.hardcore, w: L.w, h: L.h }).select("id").single();
+      const { data, error } = await db.from("levels").insert({ code: LV.encode(L, name), puzzle: LV.encodePuzzle(L, name), hash, name, author, author_id: player, hardcore: !!b.hardcore, w: L.w, h: L.h, diff: D.level, score: D.score }).select("id").single();
       if (error) { if ((error as { code?: string }).code === "23505") return out({ err: "dup" }, 409); throw error; }
-      return out({ id: data.id });
+      return out({ id: data.id, level: D.level });
     }
     if (a === "play" || a === "win") {
       const id = Number(b.id); const { data, error } = await db.from("levels").select("code").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
