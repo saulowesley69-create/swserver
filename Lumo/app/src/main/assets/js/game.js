@@ -343,7 +343,7 @@
   function openComm(tab) {
     if (tab) { commTab = tab; commOff = 0; commList = []; }
     ['new', 'pop', 'hard'].forEach(t => $('ct_' + t).classList.toggle('on', t === commTab));
-    $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').textContent = T('tHard'); $('tComm').textContent = T('comm'); $('commBack').textContent = T('back');
+    $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + T('tHard'); $('tComm').textContent = T('comm'); $('commBack').textContent = T('back');
     screen = 'comm'; show('sComm'); if (!commList.length) commLoad(); else commRender();
   }
   async function commLoad() {
@@ -359,7 +359,7 @@
       const row = document.createElement('div'); row.className = 'mi cm' + (lv.hardcore ? ' hc' : '');
       const th = document.createElement('canvas'); th.className = 'thumb'; th.width = th.height = 168; try { const d = LV.decode(lv.thumb, { puzzle: true }); if (d.L) drawThumb(th, d.L); } catch (e) { }
       const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = lv.name || T('noName'); nm.appendChild(tt);
-      if (lv.hardcore) { const tg = document.createElement('span'); tg.className = 'tag hard'; tg.textContent = 'HARDCORE'; nm.appendChild(tg); }
+      if (lv.hardcore) { const tg = document.createElement('span'); tg.className = 'tag hard'; tg.innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + 'HARDCORE'; nm.appendChild(tg); const bd = document.createElement('img'); bd.className = 'hcb'; bd.src = 'img/hardcore.png'; th.after && 0; row.classList.add('hasb'); row.appendChild(bd); }
       if (save.hw[lv.id] || (save.ow && save.ow[lv.id])) { const tg = document.createElement('span'); tg.className = 'tag ok'; tg.textContent = T('done'); nm.appendChild(tg); }
       const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : ''); nm.appendChild(sm);
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { sfx.click(); commPlay(lv, bp); };
@@ -381,7 +381,7 @@
   // ---- publicar ----
   let pubIdx = -1, pubHard = false;
   function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').value = save.pname; $('pubName').placeholder = T('pubName'); $('pubLbl').textContent = T('pubName'); pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
-  function pubHardTxt() { const b = $('bPubHard'); b.textContent = pubHard ? T('hardOn') : T('hardOff'); b.classList.toggle('hot', pubHard); }
+  function pubHardTxt() { const b = $('bPubHard'); b.innerHTML = (pubHard ? '<img class="hci" src="img/hardcore.png" alt="">' : '') + (pubHard ? T('hardOn') : T('hardOff')); b.classList.toggle('hot', pubHard); }
   function closePub() { $('sPub').classList.remove('on'); screen = prevScreen; }
   async function doPub() {
     const it = save.custom[pubIdx]; if (!it) return closePub(); const nm = $('pubName').value.trim().slice(0, 20); if (nm) { save.pname = nm; persist(); }
