@@ -242,7 +242,7 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 <div class="screen over" id="sPub" style="z-index:7"><div class="card">
   <h2 id="tPub">Publicar fase</h2>
   <label id="pubLbl" style="font-size:14px;opacity:.8">Seu nome de criador</label>
-  <input id="pubName" maxlength="20" autocomplete="off">
+  <input id="pubName" maxlength="16" autocomplete="off">
   <button class="big alt" id="bPubHard" style="height:48px;font-size:15px">Modo hardcore: desligado</button>
   <button class="big" id="bPubOk" style="height:50px;font-size:18px">Publicar</button>
   <button class="big alt" id="bPubCancel" style="height:44px;font-size:16px">Cancelar</button>
@@ -256,8 +256,9 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
   <button class="big alt" id="bWipeNo" style="height:48px;font-size:17px">Cancelar</button>
 </div></div>
 <div class="screen" id="sProf"><h2 id="tProf">Perfil</h2>
-  <div style="width:min(340px,92vw)"><input id="profName" class="pubin" maxlength="20" autocomplete="off"><button class="pill" id="bProfSave" style="width:100%">Salvar nome</button></div>
+  <div style="width:min(340px,92vw)"><input id="profName" class="pubin" maxlength="16" autocomplete="off"><button class="pill" id="bProfSave" style="width:100%">Salvar nome</button></div>
   <div id="profStats" style="width:min(340px,92vw);margin:8px 0"></div>
+  <p id="profId" style="font-size:12px;opacity:.55;margin:0 0 8px;user-select:all"></p>
   <button class="big alt" id="profBack" style="height:48px;font-size:17px">Voltar</button></div>
 <div class="screen" id="sShop"><h2 id="tShop">Luzes</h2>
   <div class="coinchip in"><img src="img/coin.png" alt=""><span class="coinv">0</span></div>

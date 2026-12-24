@@ -71,8 +71,24 @@ Deno.serve(async (req) => {
       const { code, puzzle, ...meta } = data as Record<string, unknown>; return out({ level: meta, code: meta.hardcore ? puzzle : code });
     }
     if (!okId(player)) return out({ err: "player" }, 400);
+    if (a === "name") {
+      // nome único: se já existir com outra pessoa, vira Nome-2, Nome-3...
+      const raw = String(b.name || "").trim().replace(/\s+/g, " ").slice(0, 16);
+      if (raw.length < 3 || !/^[\p{L}\p{N} _.-]+$/u.test(raw) || !clean(raw)) return out({ err: "name" }, 400);
+      const { data: mine } = await db.from("players").select("name,lname").eq("player_id", player).maybeSingle();
+      for (let n = 1; n < 500; n++) {
+        const cand = n === 1 ? raw : raw + "-" + n, lc = cand.toLowerCase();
+        if (mine && mine.lname === lc) return out({ name: mine.name });
+        const { data: other } = await db.from("players").select("player_id").eq("lname", lc).maybeSingle();
+        if (other && other.player_id !== player) continue;
+        const { error } = await db.from("players").upsert({ player_id: player, name: cand, lname: lc }, { onConflict: "player_id" });
+        if (error) { if ((error as { code?: string }).code === "23505") continue; throw error; }
+        return out({ name: cand });
+      }
+      return out({ err: "name" }, 400);
+    }
     if (a === "publish") {
-      const name = String(b.name || "").trim().slice(0, 20), author = String(b.author || "").trim().slice(0, 20) || "Jogador";
+      const name = String(b.name || "").trim().slice(0, 20); const { data: reg } = await db.from("players").select("name").eq("player_id", player).maybeSingle(); const author = reg ? reg.name : (String(b.author || "").trim().slice(0, 20) || "Jogador");
       if (!clean(name) || !clean(author)) return out({ err: "name" }, 400);
       const r = LV.decode(String(b.code || "")); if (!r.L) return out({ err: r.err || "format" }, 400);
       const L = r.L;

@@ -332,8 +332,10 @@
   if (!save.pname) { save.pname = 'Jogador' + (1000 + Math.floor(Math.random() * 9000)); persist(); }
   save.ach = save.ach || {}; save.nh = save.nh || {}; save.hw = save.hw || {}; save.rst = save.rst || 0;
   async function api(action, data) { const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 15000); try { const r = await fetch(API, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AKEY, apikey: AKEY }, body: JSON.stringify(Object.assign({ action, player: save.pid }, data || {})) }); const j = await r.json(); return j; } catch (e) { return { err: 'net' }; } finally { clearTimeout(tm); } }
+  // nome único no servidor: se já existir, o servidor devolve Nome-2, Nome-3...
+  async function regName(n, quiet) { const r = await api('name', { name: n }); if (r && r.name) { const changed = r.name !== n; save.pname = r.name; save.nameReg = 1; persist(); try { $('profName').value = r.name; } catch (e) { } if (!quiet) toast(changed ? T('nameTaken').replace('{n}', r.name) : T('pSaved')); return r.name; } if (!quiet) toast(r && r.err === 'name' ? T('errName2') : T('offline')); return null; }
   // nome do Play Games, quando o app nativo informar
-  window.LumoPlayer = name => { if (name && typeof name === 'string') { save.pname = name.slice(0, 20); persist(); } };
+  window.LumoPlayer = name => { if (name && typeof name === 'string' && !save.nameSet) { regName(name.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 16), true); } };
   try { if (window.LumoNative && window.LumoNative.playerName) { const n = window.LumoNative.playerName(); if (n) window.LumoPlayer(n); } } catch (e) { }
   // conquistas: guardadas aqui e enviadas pro Play Games pelo app nativo
   const ACH_ALL = ['first', 'apr', 'mestre', 'lenda', 'brilho', 'mente', 'semajuda', 'criador', 'cacador', 'famoso', 'imbativel', 'secreta'];
@@ -350,7 +352,7 @@
     try { if (window.LumoNative && window.LumoNative.unlock) for (const k in save.ach) window.LumoNative.unlock(k); } catch (e) { }
   }
   async function achRemote() { const r = await api('me'); if (r && !r.err) { if (r.published > 0) unlock('criador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
-  setTimeout(() => { achCheck(); achRemote(); }, 2500);
+  setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
   // miniatura da fase (desenhada com as texturas do jogo, sem a solucao)
@@ -418,7 +420,7 @@
   function pubHardTxt() { const b = $('bPubHard'); b.innerHTML = (pubHard ? '<img class="hci" src="img/hardcore.png" alt="">' : '') + (pubHard ? T('hardOn') : T('hardOff')); b.classList.toggle('hot', pubHard); }
   function closePub() { $('sPub').classList.remove('on'); screen = prevScreen; }
   async function doPub() {
-    const it = save.custom[pubIdx]; if (!it) return closePub(); const nm = $('pubName').value.trim().slice(0, 20); if (nm) { save.pname = nm; persist(); }
+    const it = save.custom[pubIdx]; if (!it) return closePub(); const nm = $('pubName').value.trim().slice(0, 16); if (nm && nm !== save.pname) { const rn = await regName(nm); if (!rn) return; save.nameSet = 1; }
     $('bPubOk').disabled = true; const r = await api('publish', { code: it.code, name: it.n, author: save.pname, hardcore: pubHard }); $('bPubOk').disabled = false;
     if (r.id) { it.pub = r.id; persist(); closePub(); openMy(); toast(T('pubDone')); unlock('criador'); return; }
     if (r.err === 'nothard') { toast(T('notHard').replace('{a}', r.level).replace('{b}', r.need)); sfx.err(); return; }
@@ -445,19 +447,19 @@
   }
   $('bAch').onclick = () => { sfx.click(); openAch(); };
   $('achBack').onclick = () => { sfx.click(); openSet(setFrom); };
-  Object.assign(TXT.pt, { prof: 'Perfil', pBeat: 'Fases zeradas', pStars: 'Estrelas', pAch: 'Conquistas', pPub: 'Fases publicadas', pPlays: 'Jogadas nas suas fases', pHard: 'Hardcore vencidas', pName: 'Seu nome', pSave: 'Salvar nome', pSaved: 'Nome salvo!' });
-  Object.assign(TXT.en, { prof: 'Profile', pBeat: 'Levels beaten', pStars: 'Stars', pAch: 'Achievements', pPub: 'Levels published', pPlays: 'Plays on your levels', pHard: 'Hardcore beaten', pName: 'Your name', pSave: 'Save name', pSaved: 'Name saved!' });
+  Object.assign(TXT.pt, { nameTaken: 'Esse nome já existe. Seu nome ficou: {n}', errName2: 'Nome inválido (3 a 16 letras, sem palavrão).', pid: 'ID do jogador', prof: 'Perfil', pBeat: 'Fases zeradas', pStars: 'Estrelas', pAch: 'Conquistas', pPub: 'Fases publicadas', pPlays: 'Jogadas nas suas fases', pHard: 'Hardcore vencidas', pName: 'Seu nome', pSave: 'Salvar nome', pSaved: 'Nome salvo!' });
+  Object.assign(TXT.en, { nameTaken: 'That name is taken. Your name is: {n}', errName2: 'Invalid name (3 to 16 letters, no swearing).', pid: 'Player ID', prof: 'Profile', pBeat: 'Levels beaten', pStars: 'Stars', pAch: 'Achievements', pPub: 'Levels published', pPlays: 'Plays on your levels', pHard: 'Hardcore beaten', pName: 'Your name', pSave: 'Save name', pSaved: 'Name saved!' });
   async function openProf() {
     let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
     $('tProf').textContent = T('prof'); $('profName').value = save.pname; $('bProfSave').textContent = T('pSave'); $('profBack').textContent = T('back');
     const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length);
-    $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); screen = 'prof'; show('sProf');
+    $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); $('profId').textContent = T('pid') + ': ' + save.pid; screen = 'prof'; show('sProf');
     const r = await api('me'); if (screen !== 'prof') return;
     $('profStats').innerHTML = base + row('pPub', r.err ? '-' : r.published) + row('pPlays', r.err ? '-' : (r.totalPlays != null ? r.totalPlays : r.maxPlays));
   }
   $('bProf').onclick = () => { sfx.click(); openProf(); };
-  $('bProfSave').onclick = () => { const n = $('profName').value.trim().slice(0, 20); if (!n) return; save.pname = n; persist(); sfx.click(); toast(T('pSaved')); };
+  $('bProfSave').onclick = async () => { const n = $('profName').value.trim().slice(0, 16); if (!n) return; sfx.click(); const b = $('bProfSave'); b.disabled = true; const r = await regName(n); b.disabled = false; if (r) { save.nameSet = 1; persist(); } };
   $('profBack').onclick = () => { sfx.click(); toTitle(); };
   // ---- fases oficiais online: baixa a lista do servidor; mundos novos chegam sem atualizar o app ----
   Object.assign(TXT.pt, { newLv: 'Fases novas chegaram!' }); Object.assign(TXT.en, { newLv: 'New levels arrived!' });
