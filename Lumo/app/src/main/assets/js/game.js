@@ -34,7 +34,7 @@
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
-    $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = '🌍 ' + T('comm'); try { $('bProf').textContent = '👤 ' + T('prof'); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
+    $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
     $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
@@ -103,7 +103,7 @@
   $('tutOk').onclick = e => { e.stopPropagation(); sfx.click(); if (!tut) return; tut.i++; if (tut.i >= tut.st.length) tutFinish(); else tutCheck(); };
   const placed = (sp) => { let n = 0; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (M[y][x] && !MASK[y][x] && ((M[y][x] >= 3) === !!sp)) n++; return n; };
   function updateHud() {
-    if (!L) return; const p = placed(), c = $('hMir'); if (mode === 'main') { $('hLevel').textContent = T('level') + ' ' + (cur + 1); $('hSub').textContent = T('world') + ' ' + (world(cur) + 1); } else if (mode === 'test') { $('hLevel').textContent = T('testing'); $('hSub').textContent = T('editor'); } else if (mode === 'online' && ONL) { $('hLevel').textContent = (ONL.meta.hardcore ? '💀 ' : '') + (ONL.meta.name || T('noName')); $('hSub').textContent = T('by') + ' ' + ONL.meta.author; } else { $('hLevel').textContent = (save.custom[cur] && save.custom[cur].n) || T('noName'); $('hSub').textContent = T('byYou'); } const ps = placed(1), cs2 = L.capS || 0; c.textContent = T('mirrors') + ' ' + p + (mode === 'test' ? '' : '/' + L.cap) + (cs2 || ps ? '  ' + T('doubles') + ' ' + ps + (mode === 'test' ? '' : '/' + cs2) : ''); c.classList.toggle('warn', mode !== 'test' && p >= L.cap && ps >= cs2);
+    if (!L) return; const p = placed(), c = $('hMir'); if (mode === 'main') { $('hLevel').textContent = T('level') + ' ' + (cur + 1); $('hSub').textContent = T('world') + ' ' + (world(cur) + 1); } else if (mode === 'test') { $('hLevel').textContent = T('testing'); $('hSub').textContent = T('editor'); } else if (mode === 'online' && ONL) { $('hLevel').textContent = (ONL.meta.name || T('noName')); $('hSub').textContent = T('by') + ' ' + ONL.meta.author; } else { $('hLevel').textContent = (save.custom[cur] && save.custom[cur].n) || T('noName'); $('hSub').textContent = T('byYou'); } const ps = placed(1), cs2 = L.capS || 0; c.textContent = T('mirrors') + ' ' + p + (mode === 'test' ? '' : '/' + L.cap) + (cs2 || ps ? '  ' + T('doubles') + ' ' + ps + (mode === 'test' ? '' : '/' + cs2) : ''); c.classList.toggle('warn', mode !== 'test' && p >= L.cap && ps >= cs2);
     $('bUndo').style.opacity = undo.length ? 1 : .4; $('hintAd').style.display = window.LumoAds ? '' : 'none';
   }
   function resolve(silent) {
@@ -180,7 +180,7 @@
       const bs = document.createElement('button'); bs.className = 'g'; bs.textContent = T('share'); bs.onclick = () => { sfx.click(); shareCode(it.code); };
       const bx = document.createElement('button'); bx.className = 'x'; bx.textContent = 'X'; let armed = false;
       bx.onclick = () => { if (!armed) { armed = true; bx.textContent = T('delAsk'); setTimeout(() => { armed = false; bx.textContent = 'X'; }, 3000); return; } sfx.click(); save.custom.splice(i, 1); persist(); openMy(); };
-      const bu = document.createElement('button'); bu.className = 'g'; bu.textContent = it.pub ? '✓' : '🌍'; bu.title = it.pub ? T('pubbed') : T('publish'); bu.onclick = () => { sfx.click(); if (it.pub) { toast(T('pubbed') + ' ✓'); return; } openPub(i); };
+      const bu = document.createElement('button'); bu.className = 'g'; bu.textContent = it.pub ? T('pubbedS') : T('pubS'); if (it.pub) bu.classList.add('dim'); bu.title = it.pub ? T('pubbed') : T('publish'); bu.onclick = () => { sfx.click(); if (it.pub) { toast(T('pubbed')); return; } openPub(i); };
       row.append(nm, bp, bu, bs, bx); box.appendChild(row);
     });
     screen = 'my'; show('sMy'); applyLangLite();
@@ -291,9 +291,9 @@
   window.addEventListener('resize', () => { if (screen === 'editor') edRender(); });
 
   // ---------- fases da comunidade (online) e conquistas ----------
-  Object.assign(TXT.pt, { notHard: 'Fácil demais pra hardcore! 💀 Dificuldade {a}/10, precisa de {b}/10.', lvl: 'Nível', comm: 'Comunidade', tNew: 'Novas', tPop: 'Populares', tHard: 'Hardcore', more: 'Ver mais', loading: 'Carregando...', offline: 'Sem internet ou servidor fora do ar. Tente de novo.', none: 'Nenhuma fase aqui ainda. Seja o primeiro a publicar!', by: 'por', plays: 'jogadas', publish: 'Publicar', pubTitle: 'Publicar fase', pubName: 'Seu nome de criador', hardOn: 'Modo hardcore: LIGADO 💀 (sem dicas)', hardOff: 'Modo hardcore: desligado', pubDone: 'Fase publicada! 🌍', pubbed: 'Publicada', report: 'Denunciar fase', reported: 'Denúncia enviada. Obrigado!', noHintHard: 'Fase hardcore: sem dicas! 💀', errName: 'Esse nome não é permitido.', errDup: 'Essa fase já foi publicada.', errLimit: 'Limite de 10 publicações por dia.', achT: 'Conquista desbloqueada!', achs: 'Conquistas',
+  Object.assign(TXT.pt, { pubS: 'Postar', pubbedS: 'Online', done: 'ZERADA', rare: 'RARA', notHard: 'Fácil demais pra hardcore! Dificuldade {a}/10, precisa de {b}/10.', lvl: 'Nível', comm: 'Comunidade', tNew: 'Novas', tPop: 'Populares', tHard: 'Hardcore', more: 'Ver mais', loading: 'Carregando...', offline: 'Sem internet ou servidor fora do ar. Tente de novo.', none: 'Nenhuma fase aqui ainda. Seja o primeiro a publicar!', by: 'por', plays: 'jogadas', publish: 'Publicar', pubTitle: 'Publicar fase', pubName: 'Seu nome de criador', hardOn: 'Modo hardcore: LIGADO (sem dicas)', hardOff: 'Modo hardcore: desligado', pubDone: 'Fase publicada!', pubbed: 'Publicada', report: 'Denunciar fase', reported: 'Denúncia enviada. Obrigado!', noHintHard: 'Fase hardcore: sem dicas!', errName: 'Esse nome não é permitido.', errDup: 'Essa fase já foi publicada.', errLimit: 'Limite de 10 publicações por dia.', achT: 'Conquista desbloqueada!', achs: 'Conquistas',
     a_first: 'Primeira Luz', a_apr: 'Aprendiz', a_mestre: 'Mestre dos Espelhos', a_lenda: 'Lenda do Lumo', a_brilho: 'Brilho Total', a_mente: 'Mente Brilhante', a_semajuda: 'Sem Ajuda', a_criador: 'Criador', a_cacador: 'Caçador de Desafios', a_famoso: 'Famoso', a_imbativel: 'Imbatível', a_secreta: 'Persistente' });
-  Object.assign(TXT.en, { notHard: 'Too easy for hardcore! 💀 Difficulty {a}/10, needs {b}/10.', lvl: 'Level', comm: 'Community', tNew: 'New', tPop: 'Popular', tHard: 'Hardcore', more: 'Load more', loading: 'Loading...', offline: 'No internet or server is down. Try again.', none: 'No levels here yet. Be the first to publish!', by: 'by', plays: 'plays', publish: 'Publish', pubTitle: 'Publish level', pubName: 'Your creator name', hardOn: 'Hardcore mode: ON 💀 (no hints)', hardOff: 'Hardcore mode: off', pubDone: 'Level published! 🌍', pubbed: 'Published', report: 'Report level', reported: 'Report sent. Thanks!', noHintHard: 'Hardcore level: no hints! 💀', errName: 'That name is not allowed.', errDup: 'This level was already published.', errLimit: 'Limit of 10 publications per day.', achT: 'Achievement unlocked!', achs: 'Achievements',
+  Object.assign(TXT.en, { pubS: 'Post', pubbedS: 'Online', done: 'BEATEN', rare: 'RARE', notHard: 'Too easy for hardcore! Difficulty {a}/10, needs {b}/10.', lvl: 'Level', comm: 'Community', tNew: 'New', tPop: 'Popular', tHard: 'Hardcore', more: 'Load more', loading: 'Loading...', offline: 'No internet or server is down. Try again.', none: 'No levels here yet. Be the first to publish!', by: 'by', plays: 'plays', publish: 'Publish', pubTitle: 'Publish level', pubName: 'Your creator name', hardOn: 'Hardcore mode: ON (no hints)', hardOff: 'Hardcore mode: off', pubDone: 'Level published!', pubbed: 'Published', report: 'Report level', reported: 'Report sent. Thanks!', noHintHard: 'Hardcore level: no hints!', errName: 'That name is not allowed.', errDup: 'This level was already published.', errLimit: 'Limit of 10 publications per day.', achT: 'Achievement unlocked!', achs: 'Achievements',
     a_first: 'First Light', a_apr: 'Apprentice', a_mestre: 'Mirror Master', a_lenda: 'Lumo Legend', a_brilho: 'Total Brightness', a_mente: 'Brilliant Mind', a_semajuda: 'No Help', a_criador: 'Creator', a_cacador: 'Challenge Hunter', a_famoso: 'Famous', a_imbativel: 'Unbeatable', a_secreta: 'Persistent' });
   const API = 'https://enodqnuzfhzgzmvxbafy.supabase.co/functions/v1/api', AKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVub2RxbnV6Zmh6Z3ptdnhiYWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMzU4MTUsImV4cCI6MjExMzcxMTgxNX0.qBGoXpa73tQwxIPQ34RcrEEWL5f_mIZsuoqno1ej8CM';
   if (!save.pid) { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; let s = 'p'; for (let i = 0; i < 23; i++) s += a[Math.floor(Math.random() * 36)]; save.pid = s; persist(); }
@@ -306,7 +306,7 @@
   // conquistas: guardadas aqui e enviadas pro Play Games pelo app nativo
   const ACH_ALL = ['first', 'apr', 'mestre', 'lenda', 'brilho', 'mente', 'semajuda', 'criador', 'cacador', 'famoso', 'imbativel', 'secreta'];
   let achQ = [], achBusy = false;
-  function achShow() { if (achBusy || !achQ.length) return; achBusy = true; const k = achQ.shift(); const el = $('achPop'); $('achName').textContent = T('a_' + k); $('achHdr').textContent = '🏆 ' + T('achT'); el.classList.add('on'); try { sfx.win(); } catch (e) { } setTimeout(() => { el.classList.remove('on'); setTimeout(() => { achBusy = false; achShow(); }, 400); }, 2800); }
+  function achShow() { if (achBusy || !achQ.length) return; achBusy = true; const k = achQ.shift(); const el = $('achPop'); $('achName').textContent = T('a_' + k); $('achHdr').textContent = T('achT'); el.classList.add('on'); try { sfx.win(); } catch (e) { } setTimeout(() => { el.classList.remove('on'); setTimeout(() => { achBusy = false; achShow(); }, 400); }, 2800); }
   function unlock(k) { try { if (window.LumoNative && window.LumoNative.unlock) window.LumoNative.unlock(k); } catch (e) { } if (save.ach[k]) return; save.ach[k] = Date.now(); persist(); let pg = false; try { pg = !!(window.LumoNative && window.LumoNative.pgsOn && window.LumoNative.pgsOn()); } catch (e) { } if (!pg) { achQ.push(k); achShow(); } }
   function achCheck() {
     let won = 0, three = 0; for (let i = 0; i < LV.TOTAL; i++) { const s = save.stars[i] || 0; if (s) won++; if (s >= 3) three++; }
@@ -321,12 +321,29 @@
   setTimeout(() => { achCheck(); achRemote(); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
+  // miniatura da fase (desenhada com as texturas do jogo, sem a solucao)
+  function drawThumb(cv2, Lt) {
+    const g = cv2.getContext('2d'), N = cv2.width, cs = Math.floor(N / Math.max(Lt.w, Lt.h)), ox = Math.floor((N - cs * Lt.w) / 2), oy = Math.floor((N - cs * Lt.h) / 2);
+    g.imageSmoothingEnabled = false; g.fillStyle = '#0a0e1f'; g.fillRect(0, 0, N, N); if (!artOk) return;
+    const sv = sim; sim = null; ICONING = true;
+    try {
+      const mk = {}; for (const f of Lt.fixed) mk[f.x + ',' + f.y] = [1, f.t]; for (const r of Lt.rot) mk[r.x + ',' + r.y] = [2, r.t];
+      for (let y = 0; y < Lt.h; y++) for (let x = 0; x < Lt.w; x++) {
+        g.save(); g.translate(ox + x * cs, oy + y * cs); g.scale(cs, cs); g.globalAlpha = .6; spr(g, IMG.tile, .5, .5, 1); g.globalAlpha = 1;
+        const ch = Lt.cells[y][x], m = mk[x + ',' + y];
+        if (ch === '#') spr(g, IMG.wall, .5, .5, 1); else if (ch === 'o') spr(g, IMG.orb, .5, .5, 1); else if (ch === 'c') spr(g, IMG.crystal_off, .5, .5, 1);
+        else if (ch !== ' ') special(g, ch, 0, 0, x, y); else if (m) mirrorSprite(g, m[1], m[0]);
+        if (x === Lt.src.x && y === Lt.src.y) spr(g, IMG.emitter, .5, .5, 1, Lt.src.d * Math.PI / 2);
+        g.restore();
+      }
+    } finally { ICONING = false; sim = sv; }
+  }
   // ---- tela da comunidade ----
   let ONL = null, commTab = 'new', commOff = 0, commList = [];
   function openComm(tab) {
     if (tab) { commTab = tab; commOff = 0; commList = []; }
     ['new', 'pop', 'hard'].forEach(t => $('ct_' + t).classList.toggle('on', t === commTab));
-    $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').textContent = '💀 ' + T('tHard'); $('tComm').textContent = T('comm'); $('commBack').textContent = T('back');
+    $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').textContent = T('tHard'); $('tComm').textContent = T('comm'); $('commBack').textContent = T('back');
     screen = 'comm'; show('sComm'); if (!commList.length) commLoad(); else commRender();
   }
   async function commLoad() {
@@ -339,11 +356,14 @@
     const box = $('commList'); box.innerHTML = '';
     if (!commList.length) { const e = document.createElement('div'); e.className = 'emp'; e.textContent = T('none'); box.appendChild(e); }
     for (const lv of commList) {
-      const row = document.createElement('div'); row.className = 'mi' + (lv.hardcore ? ' hc' : '');
-      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (lv.hardcore ? '💀 ' : '') + (lv.name || T('noName')) + (save.hw[lv.id] || (save.ow && save.ow[lv.id]) ? ' ✅' : '');
-      const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10' + ' · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : ''); nm.appendChild(sm);
+      const row = document.createElement('div'); row.className = 'mi cm' + (lv.hardcore ? ' hc' : '');
+      const th = document.createElement('canvas'); th.className = 'thumb'; th.width = th.height = 168; try { const d = LV.decode(lv.thumb, { puzzle: true }); if (d.L) drawThumb(th, d.L); } catch (e) { }
+      const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = lv.name || T('noName'); nm.appendChild(tt);
+      if (lv.hardcore) { const tg = document.createElement('span'); tg.className = 'tag hard'; tg.textContent = 'HARDCORE'; nm.appendChild(tg); }
+      if (save.hw[lv.id] || (save.ow && save.ow[lv.id])) { const tg = document.createElement('span'); tg.className = 'tag ok'; tg.textContent = T('done'); nm.appendChild(tg); }
+      const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : ''); nm.appendChild(sm);
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { sfx.click(); commPlay(lv, bp); };
-      row.append(nm, bp); box.appendChild(row);
+      row.append(th, nm, bp); box.appendChild(row);
     }
     $('commMore').style.display = more ? '' : 'none'; $('commMore').textContent = T('more');
   }
@@ -384,9 +404,9 @@
   const RARE = { brilho: 1, mente: 1, imbativel: 1 };
   function openAch() {
     try { if (window.LumoNative && window.LumoNative.showAch && window.LumoNative.showAch()) return; } catch (e) { }
-    const box = $('achList'); box.innerHTML = ''; $('tAch').textContent = '🏆 ' + T('achs'); $('achBack').textContent = T('back');
+    const box = $('achList'); box.innerHTML = ''; $('tAch').textContent = T('achs'); $('achBack').textContent = T('back');
     for (const k of ACH_ALL) { const got = !!save.ach[k], row = document.createElement('div'); row.className = 'mi' + (got ? '' : ' lk');
-      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (got ? '🏆 ' : '🔒 ') + (k === 'secreta' && !got ? '???' : T('a_' + k)) + (RARE[k] ? ' 💎' : ''); const sm = document.createElement('small'); sm.textContent = k === 'secreta' && !got ? '???' : T('d_' + k); nm.appendChild(sm); row.appendChild(nm); box.appendChild(row); }
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (k === 'secreta' && !got ? '???' : T('a_' + k)); if (RARE[k]) { const tg = document.createElement('span'); tg.className = 'tag rare'; tg.textContent = T('rare'); nm.appendChild(tg); } const sm = document.createElement('small'); sm.textContent = k === 'secreta' && !got ? '???' : T('d_' + k); nm.appendChild(sm); row.appendChild(nm); box.appendChild(row); }
     screen = 'ach'; show('sAch');
   }
   $('bAch').onclick = () => { sfx.click(); openAch(); };
@@ -396,7 +416,7 @@
   async function openProf() {
     let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
-    $('tProf').textContent = '👤 ' + T('prof'); $('profName').value = save.pname; $('bProfSave').textContent = T('pSave'); $('profBack').textContent = T('back');
+    $('tProf').textContent = T('prof'); $('profName').value = save.pname; $('bProfSave').textContent = T('pSave'); $('profBack').textContent = T('back');
     const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length);
     $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); screen = 'prof'; show('sProf');
     const r = await api('me'); if (screen !== 'prof') return;
@@ -417,9 +437,9 @@
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
   window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
-  function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = '🏆 ' + T('achs'); show('sSet'); }
+  function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
-  function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = '🚩 ' + T('report'); show('sPause'); }
+  function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
   function winBack() { if (mode === 'test') openEditor(); else if (mode === 'custom') openMy(); else if (mode === 'online') openComm(commTab); else buildLevels(); }
   function closePause() { screen = 'game'; show(null); }
 

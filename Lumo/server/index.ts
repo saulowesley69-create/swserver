@@ -42,11 +42,12 @@ Deno.serve(async (req) => {
   try {
     if (a === "list") {
       const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : "new"; const off = Math.max(0, Math.min(5000, Number(b.offset) | 0));
-      let q = db.from("levels").select(COLS).eq("hidden", false);
+      let q = db.from("levels").select(COLS + ",puzzle").eq("hidden", false);
       if (tab === "hard") q = q.eq("hardcore", true).order("plays", { ascending: false }).order("created_at", { ascending: false });
       else if (tab === "pop") q = q.order("plays", { ascending: false }).order("created_at", { ascending: false });
       else q = q.order("created_at", { ascending: false });
-      const { data, error } = await q.range(off, off + 29); if (error) throw error; return out({ levels: data });
+      const { data, error } = await q.range(off, off + 29); if (error) throw error;
+      return out({ levels: (data || []).map((l: Record<string, unknown>) => { const { puzzle, ...m } = l; return { ...m, thumb: puzzle }; }) });
     }
     if (a === "get") {
       const { data, error } = await db.from("levels").select(COLS + ",code,puzzle").eq("id", Number(b.id)).eq("hidden", false).maybeSingle(); if (error) throw error;
