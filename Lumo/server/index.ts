@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     if (a === "report") { const { error } = await db.rpc("lumo_report", { p_level: Number(b.id), p_player: player }); if (error) throw error; return out({ ok: true }); }
     if (a === "me") {
       const { data, error } = await db.from("levels").select("id,hardcore,plays,wins").eq("author_id", player); if (error) throw error;
-      const lv = data || []; return out({ published: lv.length, maxPlays: lv.reduce((m, l) => Math.max(m, l.plays), 0), unbeatable: lv.some(l => l.hardcore && l.plays >= 100 && l.wins * 100 < l.plays) });
+      const lv = data || []; return out({ published: lv.length, totalPlays: lv.reduce((m, l) => m + l.plays, 0), maxPlays: lv.reduce((m, l) => Math.max(m, l.plays), 0), unbeatable: lv.some(l => l.hardcore && l.plays >= 100 && l.wins * 100 < l.plays) });
     }
     return out({ err: "action" }, 400);
   } catch (e) { console.error(e); return out({ err: "server" }, 500); }

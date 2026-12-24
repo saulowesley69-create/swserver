@@ -30,11 +30,11 @@
   const world = i => Math.floor(i / PER_WORLD), pw = i => world(i) % PAL.length, unlocked = () => { let n = 0; while (n < LV.TOTAL && (save.stars[n] || 0) > 0) n++; return Math.min(n, LV.TOTAL - 1); };
   const starsOf = i => save.stars[i] || 0;
 
-  function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch'].forEach(s => $(s).classList.toggle('on', s === id)); }
+  function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch', 'sProf'].forEach(s => $(s).classList.toggle('on', s === id)); }
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
-    $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = '🌍 ' + T('comm'); $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
+    $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = '🌍 ' + T('comm'); try { $('bProf').textContent = '👤 ' + T('prof'); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
     $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
@@ -390,6 +390,20 @@
   }
   $('bAch').onclick = () => { sfx.click(); openAch(); };
   $('achBack').onclick = () => { sfx.click(); openSet(setFrom); };
+  Object.assign(TXT.pt, { prof: 'Perfil', pBeat: 'Fases zeradas', pStars: 'Estrelas', pAch: 'Conquistas', pPub: 'Fases publicadas', pPlays: 'Jogadas nas suas fases', pHard: 'Hardcore vencidas', pName: 'Seu nome', pSave: 'Salvar nome', pSaved: 'Nome salvo!' });
+  Object.assign(TXT.en, { prof: 'Profile', pBeat: 'Levels beaten', pStars: 'Stars', pAch: 'Achievements', pPub: 'Levels published', pPlays: 'Plays on your levels', pHard: 'Hardcore beaten', pName: 'Your name', pSave: 'Save name', pSaved: 'Name saved!' });
+  async function openProf() {
+    let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
+    const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
+    $('tProf').textContent = '👤 ' + T('prof'); $('profName').value = save.pname; $('bProfSave').textContent = T('pSave'); $('profBack').textContent = T('back');
+    const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length);
+    $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); screen = 'prof'; show('sProf');
+    const r = await api('me'); if (screen !== 'prof') return;
+    $('profStats').innerHTML = base + row('pPub', r.err ? '-' : r.published) + row('pPlays', r.err ? '-' : (r.totalPlays != null ? r.totalPlays : r.maxPlays));
+  }
+  $('bProf').onclick = () => { sfx.click(); openProf(); };
+  $('bProfSave').onclick = () => { const n = $('profName').value.trim().slice(0, 20); if (!n) return; save.pname = n; persist(); sfx.click(); toast(T('pSaved')); };
+  $('profBack').onclick = () => { sfx.click(); toTitle(); };
   // ---------- menus ----------
   function buildLevels() {
     const g = $('lvgrid'); g.innerHTML = ''; const un = unlocked();
@@ -401,7 +415,7 @@
     show('lv'); screen = 'levels'; const c = g.querySelector('.cur'); if (c) setTimeout(() => c.scrollIntoView({ block: 'center' }), 30);
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm') { toTitle(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = '🏆 ' + T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
   function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = '🚩 ' + T('report'); show('sPause'); }
@@ -417,7 +431,12 @@
   $('setback').onclick = () => { sfx.click(); closeSet(); };
   $('bVibr').onclick = () => { save.vibr = save.vibr === false; persist(); sfx.click(); buzz(30); applyLang(); };
   $('bPriv').onclick = () => { try { window.LumoAds.privacyOptions(); } catch (e) { } };
-  $('bWipe').onclick = () => { if (!wipeArmed) { wipeArmed = true; applyLang(); setTimeout(() => { wipeArmed = false; if (screen === 'settings') applyLang(); }, 4000); return; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; persist(); wipeArmed = false; sfx.click(); applyLang(); toast(T('wiped')); };
+  Object.assign(TXT.pt, { wipeT: 'Apagar progresso?', wipeMsg: 'Isso apaga TODAS as estrelas e fases que você passou. Não dá pra desfazer! Para confirmar, digite APAGAR:', wipeWord: 'APAGAR', wipeBtn: 'Apagar tudo', wipeNo: 'Digite APAGAR certinho para confirmar.' });
+  Object.assign(TXT.en, { wipeT: 'Erase progress?', wipeMsg: 'This erases ALL your stars and beaten levels. It cannot be undone! To confirm, type DELETE:', wipeWord: 'DELETE', wipeBtn: 'Erase everything', wipeNo: 'Type DELETE exactly to confirm.' });
+  $('bWipe').onclick = () => { sfx.click(); $('tWipe').textContent = T('wipeT'); $('wipeMsg').textContent = T('wipeMsg'); $('wipeIn').value = ''; $('wipeIn').placeholder = T('wipeWord'); $('bWipeOk').textContent = T('wipeBtn'); $('bWipeNo').textContent = T('cancel'); $('sWipe').classList.add('on'); prevScreen = screen; screen = 'wipe'; };
+  function closeWipe() { $('sWipe').classList.remove('on'); screen = prevScreen; }
+  $('bWipeNo').onclick = () => { sfx.click(); closeWipe(); };
+  $('bWipeOk').onclick = () => { if ($('wipeIn').value.trim().toUpperCase() !== T('wipeWord')) { sfx.err(); toast(T('wipeNo')); return; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; save.nh = {}; persist(); sfx.click(); closeWipe(); applyLang(); toast(T('wiped')); };
   $('bTut').onclick = () => { sfx.click(); for (const k of ['t0', 't1', 't2', 'tF', 'tR', 'tO', 'tW', 'tS', 'tB', 'tT', 'tP', 'tI', 'tX', 'tD', 'tG']) delete save.tips[k]; persist(); toast(T('tutOn')); };
   $('bLang').onclick = () => { save.lang = save.lang === 'pt' ? 'en' : 'pt'; persist(); sfx.click(); applyLang(); };
   $('bMenu').onclick = () => { sfx.click(); openPause(); };
