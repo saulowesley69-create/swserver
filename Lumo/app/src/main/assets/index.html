@@ -84,6 +84,56 @@ html,body{margin:0;height:100%;background:#0a0e1f;color:#eaf2ff;font-family:"Tre
 @keyframes tapd{0%,100%{translate:0 -10px}50%{translate:0 0}}
 #tutB{position:fixed;z-index:4;display:none;background:#fff8e6;color:#1b1f3a;border:3px solid #141830;border-radius:14px;padding:10px 12px;font-size:15px;font-weight:700;line-height:1.35;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.35)}
 #tutOk{display:block;margin:8px auto 0;border:0;border-radius:10px;background:#35c8ff;color:#06101e;font:inherit;font-weight:800;padding:7px 18px}
+
+/* ===== visual pixel art (botoes e paineis) ===== */
+@font-face{font-family:Px;src:url(fonts/jersey-10-latin-400-normal.woff2) format('woff2');font-weight:100 900}
+*{font-synthesis:none}
+html{font-size:118%}
+html,body{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
+button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
+:root{--ol:#070918}
+.px,.big,.tb,.ib,.setb,.pill,.lb,.sq,.tl,.mi button,#tutOk,#bCodeOk,#bCodePaste,#bCodeCancel{
+ --bg:#262e66;--lo:#151a40;--hi:#4250a0;--fg:#eaf2ff;
+ border:0!important;border-radius:0!important;background:var(--bg)!important;color:var(--fg)!important;
+ box-shadow:0 -4px 0 0 var(--ol),0 4px 0 0 var(--ol),-4px 0 0 0 var(--ol),4px 0 0 0 var(--ol),
+  inset 0 -5px 0 0 var(--lo),inset 0 4px 0 0 var(--hi),inset 4px 0 0 0 var(--hi),inset -4px 0 0 0 var(--lo),
+  0 10px 0 0 rgba(0,0,0,.45)!important;
+ transition:transform .06s,box-shadow .06s;font-weight:700;letter-spacing:.5px;text-shadow:none}
+.px:active,.big:active,.tb:active,.ib:active,.setb:active,.pill:active,.lb:active,.sq:active,.tl:active,.mi button:active,#tutOk:active{
+ transform:translateY(4px)!important;
+ box-shadow:0 -4px 0 0 var(--ol),0 4px 0 0 var(--ol),-4px 0 0 0 var(--ol),4px 0 0 0 var(--ol),
+  inset 0 5px 0 0 var(--lo),inset 0 -2px 0 0 var(--hi),0 4px 0 0 rgba(0,0,0,.45)!important}
+.big,#tutOk,.pill.hot,.mi button,#bCodeOk{--bg:#35c8ff;--lo:#1a7fae;--hi:#a6f4ff;--fg:#06101e;}
+.big.alt,#bCodePaste,#bCodeCancel,.mi button.g{--bg:#a9b8e6;--lo:#66739f;--hi:#e6ecff;--fg:#141a3a}
+.mi button.x,.setb.danger{--bg:#7a2a3c;--lo:#4a1624;--hi:#b04a62;--fg:#ffd6dd}
+.big{height:56px;font-size:27px;margin:12px 0}
+.tb{height:50px;font-size:20px}
+.tb .ad{border-radius:0;box-shadow:0 0 0 2px var(--ol);text-shadow:none}
+.ib{width:50px;height:50px}
+.setb{height:50px;margin:10px 0;font-size:22px}
+.pill{padding:8px 16px;margin:0 4px}
+.lb{font-size:26px;text-shadow:none!important}
+.wh,.chip,#hud .mid{text-shadow:none!important}
+.lb.cur{--bg:#1f6f8f;--lo:#11455a;--hi:#4ec9ee}
+.lb.lock{opacity:.4}
+.lb small{text-shadow:1px 1px 0 #000}
+.sq{width:32px;height:32px}
+.tl{height:42px}.tl.on{--bg:#1f6f8f;--lo:#11455a;--hi:#7cf0ff}
+.chip{border-radius:0;border:0;background:#1a2050;box-shadow:0 0 0 3px var(--ol),inset 0 -3px 0 #10143a,inset 0 3px 0 #323c80;font-weight:700;padding:6px 12px}
+.chip.warn{background:#7a2a3c;box-shadow:0 0 0 3px var(--ol),inset 0 -3px 0 #4a1624,inset 0 3px 0 #b04a62}
+.card{border-radius:0;border:0;background:#1a2050;box-shadow:0 -6px 0 0 var(--ol),0 6px 0 0 var(--ol),-6px 0 0 0 var(--ol),6px 0 0 0 var(--ol),inset 0 0 0 4px #3a4590,inset 0 -10px 0 0 #10143a,0 18px 0 0 rgba(0,0,0,.4)}
+.card h2,#lv h2,.screen h2{font-weight:700;letter-spacing:1px;text-shadow:3px 3px 0 #070918}
+.logo{font-family:Px,sans-serif;font-weight:700;letter-spacing:8px;filter:drop-shadow(4px 4px 0 #070918) drop-shadow(0 0 16px rgba(80,200,255,.45))}
+#toast{border-radius:0;border:0;background:#1a2050;box-shadow:0 0 0 4px var(--ol),inset 0 -4px 0 #10143a,inset 0 4px 0 #3a4590}
+#tutB{border-radius:0;border:0;box-shadow:0 -4px 0 0 #141830,0 4px 0 0 #141830,-4px 0 0 0 #141830,4px 0 0 0 #141830,inset 0 -4px 0 #e3d3ac,0 10px 0 rgba(0,0,0,.4)}
+#edName,#codeTxt{border-radius:0;border:0;background:#0f1330;box-shadow:0 0 0 4px var(--ol),inset 0 3px 0 #070918}
+.mi{border-radius:0;border:0;background:#1a2050;box-shadow:0 0 0 3px var(--ol),inset 0 -3px 0 #10143a,inset 0 3px 0 #323c80}
+.mi button{height:34px;margin:0 3px}
+#edGrid{border-radius:0;box-shadow:0 0 0 4px var(--ol)}
+#bar{gap:16px}
+.row{gap:14px}
+.wh{text-shadow:2px 2px 0 #070918}
+#hud .mid b{font-size:24px}#hud .mid small{font-size:14px}.chip{font-size:16px}.pill{font-size:19px}.card h2{font-size:32px}.sub{font-size:19px}#tutB{font-size:18px}#toast{font-size:17px}.mi .nm{font-size:18px}.mi button{font-size:17px}.wh{font-size:18px}
 </style>
 </head>
 <body>
