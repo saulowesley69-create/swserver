@@ -63,7 +63,7 @@
 
   function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch', 'sProf', 'sShop'].forEach(s => $(s).classList.toggle('on', s === id)); }
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
-  let goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
+  let hintsN = 0, goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
     $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('shop'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
@@ -76,7 +76,7 @@
   function startLevel(Lv, i) {
     goalWarned = false;
     cur = i; L = Lv; M = LV.initialM(L); MASK = LV.emptyM(L); for (const f of L.fixed) MASK[f.y][f.x] = 1; for (const r of L.rot) MASK[r.y][r.x] = 2;
-    undo = []; hint = null; won = false; litPrev = {}; parts = []; hintUsedLevel = false; pendingHint = false; resolve(true); layout(); updateHud(); show(null); screen = 'game';
+    undo = []; hint = null; won = false; litPrev = {}; parts = []; hintUsedLevel = false; hintsN = 0; pendingHint = false; resolve(true); layout(); updateHud(); show(null); screen = 'game';
     tutPlan(i);
   }
   // ---------- tutorial com maozinha ----------
@@ -174,7 +174,7 @@
     const sol = LV.solutionM(L); let best = null;
     for (const r of L.rotSol) if (M[r.y][r.x] !== r.t) { best = { x: r.x, y: r.y, t: r.t, rot: true }; break; }
     if (!best) for (const s of L.sol) if (M[s.y][s.x] !== s.t) { best = { x: s.x, y: s.y, t: s.t }; if (M[s.y][s.x] === 0) break; }
-    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; toast(best.rot ? T('hintRot') : T('hintPlace')); sfx.click();
+    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; hintsN++; toast(best.rot ? T('hintRot') : T('hintPlace')); sfx.click();
   }
   function askHint() {
     if (won || screen !== 'game') return; ac(); if (mode === 'test') { toast(T('noHintTest')); return; } if (mode === 'online' && (L.noSol || (ONL && ONL.meta.hardcore))) { toast(T('noHintHard')); sfx.err(); return; }
@@ -187,7 +187,7 @@
   function winScreen() {
     if (mode === 'test') { testWon(); return; }
     $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = '';
-    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, stars = hintUsedLevel ? Math.min(st, 2) : st; let gain = 0; if (mode === 'main') { const prev = starsOf(cur); gain = (prev ? 0 : 10) + Math.max(0, stars - prev) * 10; save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hintUsedLevel) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
+    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, stars = hintUsedLevel ? Math.min(st, 2) : st; let gain = 0; if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hintUsedLevel) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
     const box = $('wStars'); box.innerHTML = ''; for (let k = 0; k < 3; k++) { const s = document.createElement('img'); s.src = 'img/' + (k < stars ? 'star_on' : 'star_off') + '.png'; s.className = k < stars ? 'gold' : 'off'; box.appendChild(s); setTimeout(() => s.classList.add('on'), 250 + k * 280); if (k < stars) setTimeout(() => tone(SC[k * 2], .3, 'sine', .14), 250 + k * 280); }
     showGain(gain);
     $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if ((save.rst || 0) >= 50) unlock('secreta'); save.rst = 0; persist(); if (mode === 'main') setTimeout(achCheck, 1200);
@@ -469,9 +469,9 @@
   }
   setTimeout(syncCampaign, 1500);
   // ---- loja de luzes ----
-  Object.assign(TXT.pt, { shop: 'Luzes', coins: 'moedas', buy: 'Comprar', equip: 'Usar', using: 'Usando', noCoins: 'Moedas insuficientes. Zere fases para ganhar mais!', bought: 'Luz nova liberada!', gain: '+{n} moedas', cHue: 'Cor', cAnim: 'Animação', an0: 'Parada', an1: 'Respirar', an2: 'Arco-íris', an3: 'Piscar', howCoins: 'Ganhe moedas zerando fases (10 por estrela), fases da comunidade (15), hardcore (40) e conquistas (50).',
+  Object.assign(TXT.pt, { shop: 'Luzes', coins: 'moedas', buy: 'Comprar', equip: 'Usar', using: 'Usando', noCoins: 'Moedas insuficientes. Zere fases para ganhar mais!', bought: 'Luz nova liberada!', gain: '+{n} moedas', cHue: 'Cor', cAnim: 'Animação', an0: 'Parada', an1: 'Respirar', an2: 'Arco-íris', an3: 'Piscar', howCoins: 'Ganhe moedas zerando fases (10 por estrela, cada dica tira 4), fases da comunidade (15), hardcore (40) e conquistas (50).',
     s_ciano: 'Ciano', s_rosa: 'Rosa', s_verde: 'Verde', s_ouro: 'Ouro', s_brasa: 'Brasa', s_lilas: 'Lilás', s_pulsar: 'Pulsar', s_fogo: 'Fogo', s_eletrica: 'Elétrica', s_arcoiris: 'Arco-íris', s_galaxia: 'Galáxia', s_custom: 'Personalizada' });
-  Object.assign(TXT.en, { shop: 'Lights', coins: 'coins', buy: 'Buy', equip: 'Use', using: 'Using', noCoins: 'Not enough coins. Beat levels to earn more!', bought: 'New light unlocked!', gain: '+{n} coins', cHue: 'Color', cAnim: 'Animation', an0: 'Still', an1: 'Breathe', an2: 'Rainbow', an3: 'Blink', howCoins: 'Earn coins by beating levels (10 per star), community levels (15), hardcore (40) and achievements (50).',
+  Object.assign(TXT.en, { shop: 'Lights', coins: 'coins', buy: 'Buy', equip: 'Use', using: 'Using', noCoins: 'Not enough coins. Beat levels to earn more!', bought: 'New light unlocked!', gain: '+{n} coins', cHue: 'Color', cAnim: 'Animation', an0: 'Still', an1: 'Breathe', an2: 'Rainbow', an3: 'Blink', howCoins: 'Earn coins by beating levels (10 per star, each hint costs 4), community levels (15), hardcore (40) and achievements (50).',
     s_ciano: 'Cyan', s_rosa: 'Pink', s_verde: 'Green', s_ouro: 'Gold', s_brasa: 'Ember', s_lilas: 'Lilac', s_pulsar: 'Pulse', s_fogo: 'Fire', s_eletrica: 'Electric', s_arcoiris: 'Rainbow', s_galaxia: 'Galaxy', s_custom: 'Custom' });
   function showGain(g) { const el = $('wCoins'); if (!el) return; if (g > 0) { el.innerHTML = '<img src="img/coin.png" alt="">' + T('gain').replace('{n}', g); el.style.display = ''; } else el.style.display = 'none'; updCoins(); }
   function updCoins() { document.querySelectorAll('.coinv').forEach(e => e.textContent = save.coins); }
