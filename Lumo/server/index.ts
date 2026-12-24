@@ -49,6 +49,22 @@ Deno.serve(async (req) => {
       const { data, error } = await q.range(off, off + 29); if (error) throw error;
       return out({ levels: (data || []).map((l: Record<string, unknown>) => { const { puzzle, ...m } = l; return { ...m, thumb: puzzle }; }) });
     }
+    if (a === "campaign") {
+      // fases oficiais vindas do servidor (dá pra lançar mundos novos sem atualizar o app)
+      let { data, error } = await db.from("official").select("pos,code").order("pos");
+      if (error) throw error;
+      if (!data) data = [];
+      return out({ count: data.length, levels: data.map((r: { code: string }) => r.code) });
+    }
+    if (a === "seed") {
+      // semeadura única: só funciona com a tabela vazia, e cada fase passa pela checagem completa
+      const { count } = await db.from("official").select("pos", { count: "exact", head: true });
+      if ((count || 0) > 0) return out({ err: "locked" }, 403);
+      const L = Array.isArray(b.levels) ? b.levels.slice(0, 1000) : [];
+      for (const c of L) if (!LV.decode(String(c)).L) return out({ err: "bad" }, 400);
+      const { error } = await db.from("official").insert(L.map((code: string, pos: number) => ({ pos, code }))); if (error) throw error;
+      return out({ ok: true, count: L.length });
+    }
     if (a === "get") {
       const { data, error } = await db.from("levels").select(COLS + ",code,puzzle").eq("id", Number(b.id)).eq("hidden", false).maybeSingle(); if (error) throw error;
       if (!data) return out({ err: "notfound" }, 404);

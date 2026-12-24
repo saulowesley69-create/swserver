@@ -64,7 +64,18 @@ class MainActivity : Activity() {
         if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         ads.iniciar()
         nat.playGames()
+        Lembrete.canal(this)
+        // Android 13+: pede permissão de notificação na segunda vez que o jogo abre (não logo de cara)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val pref = getSharedPreferences("lumo", MODE_PRIVATE); val n = pref.getInt("aberturas", 0) + 1
+            pref.edit().putInt("aberturas", n).apply()
+            if (n >= 2 && !pref.getBoolean("pediuNotif", false) && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                pref.edit().putBoolean("pediuNotif", true).apply()
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 77)
+            }
+        }
     }
+    override fun onStop() { super.onStop(); try { Lembrete.agendar(this) } catch (_: Throwable) { } }
 
     override fun onResume() { super.onResume(); web.onResume() }
     override fun onPause() { web.onPause(); super.onPause() }
