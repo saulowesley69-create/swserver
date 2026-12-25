@@ -350,8 +350,9 @@
     // reenvia ao Play Games o que ja foi ganho (caso tenha ganho offline ou antes do login)
     try { if (window.LumoNative && window.LumoNative.unlock) for (const k in save.ach) window.LumoNative.unlock(k); } catch (e) { }
   }
+  async function flushWins() { const q = save.pendW || []; if (!q.length) return; save.pendW = []; persist(); for (const p of q) { const r = await api('win', { id: p.id, m: p.m }); if (r && r.err === 'net') { save.pendW.push(p); continue; } if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[p.id]) { const g = Math.max(2, commReward(p.meta) - (p.hn || 0) * 4); save.coins += g; toast(T('gain').replace('{n}', g)); } save.ow[p.id] = 1; if (p.meta.hardcore) save.hw[p.id] = 1; } } persist(); updCoins(); }
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
-  async function achRemote() { const r = await api('me'); claimGifts(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.published > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
+  async function achRemote() { const r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
   setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
@@ -411,7 +412,8 @@
   }
   async function onlineWin() {
     if (!ONL) return; const m = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (MASK[y][x] !== 1 && M[y][x]) m.push([x, y, M[y][x]]);
-    const id = ONL.id, hard = ONL.meta.hardcore, r = await api('win', { id, m });
+    const id = ONL.id, hard = ONL.meta.hardcore, meta = ONL.meta, hn = hintsN, r = await api('win', { id, m });
+    if (r && r.err === 'net') { save.pendW = (save.pendW || []).filter(p => p.id !== id).concat([{ id, m, meta, hn }]).slice(-20); persist(); return; }
     if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = Math.max(2, commReward(ONL.meta) - hintsN * 4); save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); achRemote(); }
   }
   // recompensa da comunidade: cresce com a dificuldade; hardcore vale bem mais, e mais ainda se quase ninguém zerou
@@ -424,7 +426,7 @@
   async function doPub() {
     const it = save.custom[pubIdx]; if (!it) return closePub(); const nm = $('pubName').value.trim().slice(0, 16); if (nm && nm !== save.pname) { const rn = await regName(nm); if (!rn) return; save.nameSet = 1; }
     $('bPubOk').disabled = true; const r = await api('publish', { code: it.code, name: it.n, author: save.pname, hardcore: pubHard }); $('bPubOk').disabled = false;
-    if (r.id) { it.pub = r.id; persist(); closePub(); openMy(); toast(T('pubDone')); unlock('criador'); return; }
+    if (r.id) { it.pub = r.id; persist(); closePub(); openMy(); toast(T('pubDone')); achRemote(); return; }
     if (r.err === 'nothard') { toast(T('notHard').replace('{a}', r.level).replace('{b}', r.need)); sfx.err(); return; }
     toast(r.err === 'name' ? T('errName') : r.err === 'dup' ? T('errDup') : r.err === 'limit' ? T('errLimit') : r.err === 'net' || r.err === 'server' ? T('offline') : errMsg(r.err));
   }
@@ -437,8 +439,8 @@
   $('commBack').onclick = () => { sfx.click(); toTitle(); };
   $('bReport').onclick = async () => { if (!ONL) return; sfx.click(); const r = await api('report', { id: ONL.id }); toast(r.ok ? T('reported') : T('offline')); closePause(); };
 
-  Object.assign(TXT.pt, { d_first: 'Zere a fase 1', d_apr: 'Zere 10 fases', d_mestre: 'Zere 50 fases', d_lenda: 'Zere todas as fases', d_brilho: '3 estrelas em todas as fases', d_mente: 'Zere as 10 últimas fases sem dica', d_semajuda: 'Zere um mundo do 7 pra cima inteiro sem dica', d_criador: 'Publique uma fase na comunidade', d_cacador: 'Zere 10 fases hardcore da comunidade', d_famoso: 'Uma fase sua foi jogada por 100 pessoas', d_imbativel: 'Crie uma fase hardcore que menos de 1% conseguiu zerar', d_secreta: '???' });
-  Object.assign(TXT.en, { d_first: 'Beat level 1', d_apr: 'Beat 10 levels', d_mestre: 'Beat 50 levels', d_lenda: 'Beat every level', d_brilho: '3 stars on every level', d_mente: 'Beat the last 10 levels with no hints', d_semajuda: 'Beat a whole world from 7 up with no hints', d_criador: 'Publish a level to the community', d_cacador: 'Beat 10 community hardcore levels', d_famoso: 'One of your levels was played by 100 people', d_imbativel: 'Make a hardcore level beaten by less than 1%', d_secreta: '???' });
+  Object.assign(TXT.pt, { d_first: 'Zere a fase 1', d_apr: 'Zere 10 fases', d_mestre: 'Zere 50 fases', d_lenda: 'Zere todas as fases', d_brilho: '3 estrelas em todas as fases', d_mente: 'Zere as 10 últimas fases sem dica', d_semajuda: 'Zere um mundo do 7 pra cima inteiro sem dica', d_criador: 'Publique uma fase de nível 3 ou mais na comunidade', d_cacador: 'Zere 10 fases hardcore da comunidade', d_famoso: 'Uma fase sua foi jogada por 100 pessoas', d_imbativel: 'Crie uma fase hardcore que menos de 1% conseguiu zerar', d_secreta: '???' });
+  Object.assign(TXT.en, { d_first: 'Beat level 1', d_apr: 'Beat 10 levels', d_mestre: 'Beat 50 levels', d_lenda: 'Beat every level', d_brilho: '3 stars on every level', d_mente: 'Beat the last 10 levels with no hints', d_semajuda: 'Beat a whole world from 7 up with no hints', d_criador: 'Publish a level of difficulty 3+ to the community', d_cacador: 'Beat 10 community hardcore levels', d_famoso: 'One of your levels was played by 100 people', d_imbativel: 'Make a hardcore level beaten by less than 1%', d_secreta: '???' });
   const TIER = { first: 0, apr: 0, mestre: 1, criador: 1, semajuda: 2, cacador: 2, famoso: 2, lenda: 3, brilho: 4, mente: 4, imbativel: 4, secreta: 5 };
   let achPct = null;
   const fmtPct = p => (p < 1 && p > 0 ? p.toFixed(1) : Math.round(p)) + '%';

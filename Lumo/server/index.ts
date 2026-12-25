@@ -36,12 +36,12 @@ const HARD_MIN = 18, HARD_PAR = 12;
 // conquistas que o servidor confere sozinho (não dá pra trapacear pelo celular)
 // deno-lint-ignore no-explicit-any
 async function serverStats(player: string): Promise<any> {
-  const { data: mine } = await db.from("levels").select("id,hardcore,qplays,qwins").eq("author_id", player);
+  const { data: mine } = await db.from("levels").select("id,hardcore,qplays,qwins,diff,hidden").eq("author_id", player);
   const lv = mine || [];
   const { data: wins } = await db.from("results").select("level_id").eq("player_id", player).eq("won", true).eq("qualified", true).limit(2000);
   let hardWins = 0; const ids = (wins || []).map((w: { level_id: number }) => w.level_id);
   if (ids.length) { const { count } = await db.from("levels").select("id", { count: "exact", head: true }).in("id", ids).eq("hardcore", true).neq("author_id", player); hardWins = count || 0; }
-  return { published: lv.length, maxPlays: lv.reduce((m: number, l: { qplays: number }) => Math.max(m, l.qplays), 0), unbeatable: lv.some((l: { hardcore: boolean; qplays: number; qwins: number }) => l.hardcore && l.qplays >= 100 && l.qwins >= 1 && l.qwins * 100 < l.qplays), hardWins };
+  return { published: lv.length, realPublished: lv.filter((l: { diff: number; hidden: boolean }) => l.diff >= 3 && !l.hidden).length, maxPlays: lv.reduce((m: number, l: { qplays: number }) => Math.max(m, l.qplays), 0), unbeatable: lv.some((l: { hardcore: boolean; qplays: number; qwins: number }) => l.hardcore && l.qplays >= 100 && l.qwins >= 1 && l.qwins * 100 < l.qplays), hardWins };
 }
 
 const COLS = "id,name,author,hardcore,w,h,plays,wins,qplays,qwins,created_at,diff";
@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
     if (a === "ach") {
       const ALL = ["first","apr","mestre","lenda","brilho","mente","semajuda","criador","cacador","famoso","imbativel","secreta"];
       const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k: unknown) => typeof k === "string" && ALL.includes(k as string)).slice(0, 12);
-      const SRV = ["criador", "famoso", "imbativel", "cacador"]; if (keys.some((k: string) => SRV.includes(k))) { const st = await serverStats(player as string); const okk: Record<string, boolean> = { criador: st.published > 0, famoso: st.maxPlays >= 100, imbativel: st.unbeatable, cacador: st.hardWins >= 10 }; for (let i = keys.length - 1; i >= 0; i--) if (SRV.includes(keys[i]) && !okk[keys[i]]) keys.splice(i, 1); }
+      const SRV = ["criador", "famoso", "imbativel", "cacador"]; if (keys.some((k: string) => SRV.includes(k))) { const st = await serverStats(player as string); const okk: Record<string, boolean> = { criador: st.realPublished > 0, famoso: st.maxPlays >= 100, imbativel: st.unbeatable, cacador: st.hardWins >= 10 }; for (let i = keys.length - 1; i >= 0; i--) if (SRV.includes(keys[i]) && !okk[keys[i]]) keys.splice(i, 1); }
       if (keys.length) { const { error } = await db.from("ach").upsert(keys.map((k: string) => ({ player_id: player, key: k })), { onConflict: "player_id,key", ignoreDuplicates: true }); if (error) throw error; }
       return out({ ok: true });
     }
