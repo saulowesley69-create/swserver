@@ -214,9 +214,20 @@
   Object.assign(TXT.en, { moves: 'moves', outMoves: 'Out of moves!', outMovesS: 'You used 1 energy.', plus5: '+5 moves (ad)', tryAgain: 'Try again', quit: 'Quit', noLives: 'Out of energy!', nextLife: 'Recharges in {t}', lifeAd: '+1 energy (ad)', lifeLost: '-1 energy', goal: 'Light up every crystal', movesLim: 'Moves: {n}', movesFree: 'Free moves', full: 'Full', quitWarn: 'Leaving now costs 1 energy. Tap again to leave.' });
   const LIVES = 5, MAXE = 20, REGEN = 20 * 60e3; // recarrega até 5; comprando dá pra ter até 20
   save.lv = save.lv || { n: LIVES, t: Date.now() };
-  function lives() { const v = save.lv, now = Date.now(); if (v.n >= LIVES) { v.n = Math.min(MAXE, v.n); v.t = now; return v.n; } const k = Math.floor((now - v.t) / REGEN); if (k > 0) { v.n = Math.min(LIVES, v.n + k); v.t = v.n >= LIVES ? now : v.t + k * REGEN; persist(); } return v.n; }
-  function lifeWait() { const ms = Math.max(0, REGEN - (Date.now() - save.lv.t)), m = Math.floor(ms / 60e3), sx = Math.floor(ms / 1e3) % 60; return m + ':' + String(sx).padStart(2, '0'); }
-  function loseLife() { lives(); if (save.lv.n === LIVES) save.lv.t = Date.now(); save.lv.n = Math.max(0, save.lv.n - 1); persist(); toast(T('lifeLost')); livesUi(); }
+  // relógio confiável: hora do servidor (quando tem internet) + tempo desde que o celular ligou (não dá pra mexer)
+  let TOFF = 0, lvSaved = 0; const upt = () => { try { return window.LumoNative && LumoNative.uptime ? +LumoNative.uptime() : null; } catch (e) { return null; } };
+  const clockNow = () => Date.now() + TOFF;
+  function lives() { const v = save.lv, now = clockNow(), up = upt(); let ch = false;
+    if (v.w0 != null && v.u0 != null && up != null && up >= v.u0) { const real = up - v.u0, wall = now - v.w0; if (wall > real + 120000) { v.t += wall - real; ch = true; } }
+    if (v.w0 != null && now < v.w0 - 60000) { v.t -= v.w0 - now; ch = true; }
+    v.w0 = now; v.u0 = up;
+    if (v.n >= LIVES) { v.n = Math.min(MAXE, v.n); v.t = now; } else { const k = Math.floor((now - v.t) / REGEN); if (k > 0) { v.n = Math.min(LIVES, v.n + k); v.t = v.n >= LIVES ? now : v.t + k * REGEN; ch = true; } }
+    if (ch || Date.now() - lvSaved > 15000) { lvSaved = Date.now(); persist(); } return v.n; }
+  function schedFull() { try { if (!window.LumoNative || !LumoNative.energyFull) return; const n = lives(); LumoNative.energyFull(n >= LIVES ? 0 : (LIVES - n - 1) * REGEN + Math.max(1000, REGEN - (clockNow() - save.lv.t))); } catch (e) { } }
+  document.addEventListener('visibilitychange', () => { try { if (document.hidden) schedFull(); else if (window.LumoNative && LumoNative.energyFull) LumoNative.energyFull(0); } catch (e) { } });
+  setTimeout(async () => { const t0 = Date.now(), r = await api('time', {}); if (r && r.now) { const d = r.now - (t0 + Date.now()) / 2; if (Math.abs(d) > 60000) { TOFF = d; lives(); livesUi(); } } }, 1500);
+  function lifeWait() { const ms = Math.max(0, REGEN - (clockNow() - save.lv.t)), m = Math.floor(ms / 60e3), sx = Math.floor(ms / 1e3) % 60; return m + ':' + String(sx).padStart(2, '0'); }
+  function loseLife() { lives(); if (save.lv.n === LIVES) save.lv.t = clockNow(); save.lv.n = Math.max(0, save.lv.n - 1); persist(); toast(T('lifeLost')); livesUi(); }
   function livesUi() { const n = lives(), h = '<img src="img/energy.png" alt=""><b>' + Math.min(n, LIVES) + '</b>' + (n > LIVES ? '<sup class="ext">+' + (n - LIVES) + '</sup>' : '') + (n < LIVES ? '<small>' + lifeWait() + '</small>' : '') + '<i class="plus">+</i>'; document.querySelectorAll('.lives').forEach(e => e.innerHTML = h); }
   setInterval(() => { if (screen === 'levels' || screen === 'title' || screen === 'shop' || $('pNoLife').classList.contains('on')) { livesUi(); if ($('pNoLife').classList.contains('on')) { if (lives() > 0) closePop('pNoLife'); else $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); } } }, 1000);
   // limite de jogadas: só nas fases principais a partir da 6ª
@@ -600,7 +611,7 @@
     $('tShop').textContent = T('store'); $('shopBack').textContent = T('back'); updCoins(); livesUi();
     if (shopTab !== 'li') { const box = $('shopList'); box.innerHTML = ''; cancelAnimationFrame(shopRaf);
       if (shopTab === 'en') { $('shopHow').textContent = T('enHow');
-        for (const e of EN) { const full = lives() >= MAXE; box.appendChild(shopCard('<img src="img/energy.png" alt="">' + (e.n > 1 ? '<i>x' + e.n + '</i>' : ''), '+' + e.n + ' ' + T('tEn').toLowerCase(), lives() + e.n > MAXE ? T('maxE') : '', full ? T('full') : '<img src="img/coin.png" alt="">' + e.price, full ? null : () => { if (save.coins < e.price) { toast(T('noCoins')); sfx.err(); return; } lives(); save.coins -= e.price; save.lv.n = Math.min(MAXE, save.lv.n + e.n); if (save.lv.n >= LIVES) save.lv.t = Date.now(); persist(); sfx.win(); toast(T('enBought')); livesUi(); openShop('en', true); })); }
+        for (const e of EN) { const full = lives() >= MAXE; box.appendChild(shopCard('<img src="img/energy.png" alt="">' + (e.n > 1 ? '<i>x' + e.n + '</i>' : ''), '+' + e.n + ' ' + T('tEn').toLowerCase(), lives() + e.n > MAXE ? T('maxE') : '', full ? T('full') : '<img src="img/coin.png" alt="">' + e.price, full ? null : () => { if (save.coins < e.price) { toast(T('noCoins')); sfx.err(); return; } lives(); save.coins -= e.price; save.lv.n = Math.min(MAXE, save.lv.n + e.n); if (save.lv.n >= LIVES) save.lv.t = clockNow(); persist(); sfx.win(); toast(T('enBought')); livesUi(); openShop('en', true); })); }
       } else { $('shopHow').textContent = ''; const pr = storePrices();
         box.appendChild(shopCard('<img src="img/noads.png" alt="">', T('noAdsT'), T('noAdsD'), save.noAds ? T('owned') : (pr.lumo_noads || T('soon')), save.noAds || !pr.lumo_noads ? null : () => LumoShop.buy('lumo_noads'), ' gold'));
         for (const pk of PACKS) box.appendChild(shopCard('<img src="img/coin.png" alt=""><i>' + (pk.n >= 3000 ? (pk.n >= 8000 ? '+++' : '++') : '') + '</i>', T(pk.k) + ' · ' + pk.n.toLocaleString(save.lang === 'en' ? 'en' : 'pt-BR'), pk.tag ? '<span class="shtag">' + T(pk.tag) + '</span>' : '', pr[pk.id] || T('soon'), pr[pk.id] ? () => LumoShop.buy(pk.id) : null));

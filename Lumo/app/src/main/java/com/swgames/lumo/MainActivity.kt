@@ -114,6 +114,9 @@ class Nativo(private val act: Activity, private val web: WebView) {
             }
         } catch (_: Throwable) { }
     }
+    // relógio que não dá pra mexer (tempo desde que o celular ligou) — usado para a energia não ser trapaceada
+    @android.webkit.JavascriptInterface fun uptime(): Double = android.os.SystemClock.elapsedRealtime().toDouble()
+    @android.webkit.JavascriptInterface fun energyFull(ms: Double) { try { Lembrete.energia(act, ms.toLong()) } catch (_: Throwable) { } }
     @android.webkit.JavascriptInterface fun copy(t: String) {
         act.runOnUiThread { try { val cm = act.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager; cm.setPrimaryClip(android.content.ClipData.newPlainText("Lumo", t)) } catch (_: Throwable) { } }
     }

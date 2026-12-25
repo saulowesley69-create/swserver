@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
   let b: Record<string, unknown>; try { b = await req.json(); } catch { return out({ err: "json" }, 400); }
   const a = b.action, player = b.player;
   try {
+    if (a === "time") return out({ now: Date.now() });
     if (a === "list") {
       const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : b.tab === "top" ? "top" : "new"; const off = Math.max(0, Math.min(5000, Number(b.offset) | 0));
       let q = db.from("levels").select(COLS + ",puzzle").eq("hidden", false);
