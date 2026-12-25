@@ -154,7 +154,7 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 .hci{width:16px;height:16px;image-rendering:pixelated;vertical-align:-3px;margin-right:4px}.ctabs .hci{width:18px;height:18px}.tag .hci{width:12px;height:12px;vertical-align:-2px;margin-right:3px}#bPubHard .hci{width:22px;height:22px;vertical-align:-5px}
 .mi.cm{position:relative}.hcb{position:absolute;left:4px;top:2px;width:28px;height:28px;image-rendering:pixelated}
 
-.coinchip{position:absolute;top:14px;right:14px;display:flex;align-items:center;gap:6px;background:#141a3a;border:3px solid #070918;padding:4px 10px;font-size:20px;color:#ffd84a}.coinchip.in{position:static;margin:2px 0 4px}.coinchip img{width:22px;height:22px;image-rendering:pixelated}
+.coinchip{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:5px;background:#141a3a;border:3px solid #070918;padding:2px 7px;font-size:17px;color:#ffd84a}.coinchip.in{position:static;margin:2px 0 4px}.coinchip img{width:18px;height:18px;image-rendering:pixelated}
 #wCoins{color:#ffd84a;font-size:20px;margin:-2px 0 8px;display:flex;align-items:center;justify-content:center;gap:6px}#wCoins img{width:22px;height:22px;image-rendering:pixelated}
 .shopHow{font-size:13px;opacity:.75;max-width:340px;text-align:center;margin:0 0 6px}
 #shopList{width:min(360px,94vw);max-height:60vh;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px}
@@ -215,7 +215,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 @keyframes ldspin{50%{transform:translateY(-10px) scale(1.08)}}@keyframes ldbar{to{width:100%}}
 @keyframes stin{from{transform:scale(.82);opacity:0}}@keyframes lowp{50%{opacity:.45}}
 .lives{cursor:pointer}.plus{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;background:#3ad86a;color:#06240f;border:2px solid #070918;font-size:18px;line-height:1;margin-left:4px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
-.coinchip{cursor:pointer}.tlives{position:absolute;top:14px;left:14px;background:#141a3a;border:3px solid #070918;padding:4px 10px}
+.coinchip{cursor:pointer}.tlives{position:absolute;top:12px;left:12px;background:#141a3a;border:3px solid #070918;padding:2px 7px;font-size:17px}.tlives img{width:15px!important}.coinchip .plus,.tlives .plus{width:16px;height:16px;font-size:14px}
 .storeb{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:#ffb347;color:#3a1e00;border:3px solid #070918;box-shadow:0 4px 0 #070918,inset 0 -4px 0 #b06a1a,inset 0 3px 0 #ffe0a8;font:inherit;font-size:20px;padding:4px 14px 6px}.storeb img{width:20px;image-rendering:pixelated}
 .shtop{display:flex;gap:10px;align-items:center;margin:2px 0}.shtop .lives{background:#141a3a;border:3px solid #070918;padding:4px 10px}
 .shtabs .pill{font-size:15px!important;padding:0 14px!important}
@@ -226,6 +226,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 .shtag{display:inline-block;background:#ff4f7a;color:#fff;padding:1px 6px;font-size:12px}
 #shopList .shc .buy{min-width:92px;height:44px;font:inherit;font-size:17px;background:#3ad86a;color:#06240f;border:3px solid #070918;box-shadow:inset 0 -4px 0 #1f8a40,inset 0 3px 0 #a8ffc0;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px}
 #shopList .shc .buy img{width:18px;image-rendering:pixelated}#shopList .shc .buy:disabled{background:#4a5070;color:#c8cce0;box-shadow:inset 0 -4px 0 #30344a}
+#sTitle .big{height:50px;font-size:21px;margin:6px 0}#sTitle .big.daily .dl2{font-size:11px}#sTitle .logo{margin:0}#sTitle .pxart{width:96px;height:96px}
 </style>
 </head>
 <body>
@@ -244,7 +245,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 </div>
 
 <div class="screen on" id="sTitle">
-  <span class="lives tlives"></span><button class="storeb" id="bStore"><img src="img/coin.png" alt=""><span id="bStoreT">Loja</span></button>
+  <span class="lives tlives"></span><span id="bStore" style="display:none"><span id="bStoreT"></span></span>
   <div class="coinchip"><img src="img/coin.png" alt=""><span class="coinv">0</span><i class="plus">+</i></div>
   <img class="pxart" src="img/crystal_on.png" width="128" height="128" alt="" style="margin-bottom:6px"><h1 class="logo">LUMO</h1>
   <p class="sub" id="tSub">Guie a luz. Acenda os cristais.</p>
