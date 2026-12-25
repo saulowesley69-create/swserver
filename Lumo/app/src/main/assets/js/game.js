@@ -91,6 +91,7 @@
   function load(i) { mode = 'main'; startLevel(LV.getLevel(i), i); }
   function startLevel(Lv, i) {
     goalWarned = false;
+    { const w = mode === 'main' ? world(i) : 0, ap = $('app'); if (ap) ap.style.background = w ? (w === 9 ? 'radial-gradient(120% 80% at 50% 0%,#3a3c55 0%,#14141f 62%)' : 'radial-gradient(120% 80% at 50% 0%,hsl(' + WH[w] + ',45%,20%) 0%,hsl(' + WH[w] + ',45%,6%) 62%)') : ''; }
     cur = i; L = Lv; M = LV.initialM(L); MASK = LV.emptyM(L); for (const f of L.fixed) MASK[f.y][f.x] = 1; for (const r of L.rot) MASK[r.y][r.x] = 2;
     undo = []; hint = null; won = false; litPrev = {}; parts = []; hintUsedLevel = false; hintsN = 0; pendingHint = false; resolve(true); layout(); updateHud(); show(null); screen = 'game';
     tutPlan(i);
@@ -566,28 +567,31 @@
   if (!MUS_ON && $('bMusic')) $('bMusic').style.display = 'none';
   // ---------- menus ----------
   // ---------- mapa das fases (estilo trilha, de baixo pra cima) ----------
-  const WN = { pt: ['Vale Cristal', 'Floresta Neon', 'Deserto dos Espelhos', 'Geleira Prisma', 'Cavernas de Lava', 'Ilhas no Céu', 'Cidade Holográfica', 'Recife Luminoso', 'Pântano dos Vagalumes', 'Estação Estelar'],
-    en: ['Crystal Valley', 'Neon Forest', 'Mirror Desert', 'Prism Glacier', 'Lava Caves', 'Sky Islands', 'Hologram City', 'Glow Reef', 'Firefly Swamp', 'Star Station'] };
-  const WC = ['#4caf5a', '#163a3e', '#e9c27a', '#e8f3fb', '#3a2624', '#7cc6f2', '#1c1d3a', '#15467a', '#22412e', '#120c2e'];
-  const WNODE = ['#35c8ff', '#ff4fd8', '#ff9a2a', '#4aa8ff', '#ff5a3a', '#ff6a8a', '#b45aff', '#2ad8c8', '#c8e83a', '#8a6aff'];
+  const WH = [190, 135, 320, 45, 18, 275, 165, 222, 85, 0]; // matiz de cada mundo (1 = cor padrão do jogo)
+  const WBG = w => w === 0 ? '#12163a' : w === 9 ? '#24243a' : 'hsl(' + WH[w] + ',42%,14%)';
+  const WNODE = WH.map((h, w) => w === 0 ? '#35c8ff' : w === 9 ? '#e8ecff' : 'hsl(' + h + ',82%,56%)');
   const SEC = 1350, STEP = 82, FIRST = 110;
   function mapPos(i) { const w = Math.floor(i / PER_WORLD), k = i % PER_WORLD, nW = Math.ceil(LV.TOTAL / PER_WORLD); const yb = w * SEC + FIRST + k * STEP; return { x: 180 + 72 * Math.sin(i * 0.95 + 0.6), y: nW * SEC - yb }; }
   function buildLevels() {
     const g = $('lvgrid'); g.innerHTML = ''; g.className = 'map'; const un = unlocked(), nW = Math.ceil(LV.TOTAL / PER_WORLD), H = nW * SEC;
     const sc = Math.min(g.parentNode.clientWidth || innerWidth, 480) / 360; g.style.width = 360 * sc + 'px'; g.style.height = H * sc + 'px';
     const inner = document.createElement('div'); inner.className = 'mapin'; inner.style.transform = 'scale(' + sc + ')'; inner.style.height = H + 'px'; g.appendChild(inner);
-    const lang = save.lang === 'en' ? 'en' : 'pt';
-    for (let w = 0; w < nW; w++) {
-      const bg = document.createElement('div'); bg.className = 'mbg'; bg.style.top = (H - (w + 1) * SEC) + 'px'; bg.style.backgroundImage = 'url(img/map/w' + (w + 1) + '.png)'; inner.appendChild(bg);
-      if (w > 0) { const f = document.createElement('div'); f.className = 'mfade'; f.style.top = (H - w * SEC - 40) + 'px'; f.style.background = 'linear-gradient(' + WC[w] + ',' + WC[w - 1] + ')'; inner.appendChild(f); }
-    }
+        { const st = []; for (let w = 0; w < nW; w++) { const y0 = (w * SEC) / H * 100, y1 = ((w + 1) * SEC) / H * 100; st.push(WBG(w) + ' ' + (y0 + 3).toFixed(2) + '%', WBG(w) + ' ' + (y1 - 3).toFixed(2) + '%'); } inner.style.background = 'linear-gradient(to top,' + st.join(',') + ')'; }
+    { let sd = 7; const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296, ON = ['crystal_on', 'mirror_a', 'mirror_fixed', 'crystal_off', 'mirror_b'], used = new Set();
+      const cell = (x, y) => Math.round(x / 30) + ',' + Math.round(y / 30);
+      for (let w = 0; w < nW; w++) { const f = WFILT(w);
+        for (let k = 0; k < 16; k++) { const left = k % 2 === 0, bx = left ? 4 + Math.floor(rnd() * 2) * 30 : 266 + Math.floor(rnd() * 2) * 30, by = Math.round((H - w * SEC - 70 - rnd() * (SEC - 140)) / 30) * 30, cols = 1 + Math.floor(rnd() * 2), rows = 1 + Math.floor(rnd() * 3);
+          let ok = true; for (let cx = -1; cx <= cols; cx++) for (let cy = -1; cy <= rows; cy++) if (used.has(cell(bx + cx * 30, by + cy * 30))) ok = false; if (!ok) continue;
+          for (let cx = 0; cx < cols; cx++) for (let cy = 0; cy < rows; cy++) { const x = bx + cx * 30, y = by + cy * 30; used.add(cell(x, y)); const im = document.createElement('img'); im.className = 'mdec'; const r = rnd(); im.src = 'img/' + (r < .78 ? 'tile' : 'wall') + '.png'; im.style.left = x + 'px'; im.style.top = y + 'px'; im.style.filter = f; inner.appendChild(im);
+            if (r < .78 && rnd() < .4) { const o = document.createElement('img'); o.className = 'mdec on'; o.src = 'img/' + ON[Math.floor(rnd() * ON.length)] + '.png'; o.style.left = x + 'px'; o.style.top = y + 'px'; o.style.filter = f; inner.appendChild(o); } }
+        } } }
     // trilha
     const pts = []; for (let i = 0; i < LV.TOTAL; i++) pts.push(mapPos(i));
     const curve = arr => { let d = 'M' + arr[0].x + ' ' + arr[0].y; for (let i = 1; i < arr.length; i++) { const p0 = arr[Math.max(0, i - 2)], p1 = arr[i - 1], p2 = arr[i], p3 = arr[Math.min(arr.length - 1, i + 1)]; d += ' C' + (p1.x + (p2.x - p0.x) / 6).toFixed(1) + ' ' + (p1.y + (p2.y - p0.y) / 6).toFixed(1) + ' ' + (p2.x - (p3.x - p1.x) / 6).toFixed(1) + ' ' + (p2.y - (p3.y - p1.y) / 6).toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1); } return d; };
     const all = curve(pts), lit = curve(pts.slice(0, un + 1));
-    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="26" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#f3ead2" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#d8c9a4" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/>' + (un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round" class="mbeam"/>' : '') + '</svg>');
+    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="28" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#262c5a" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#3a4384" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/>' + (un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round" class="mbeam"/>' : '') + '</svg>');
     // placas dos mundos
-    for (let w = 0; w < nW; w++) { const pl = document.createElement('div'); pl.className = 'mplate'; pl.style.top = (H - w * SEC - 62) + 'px'; pl.innerHTML = '<small>' + T('world').toUpperCase() + ' ' + (w + 1) + '</small>' + WN[lang][w]; pl.style.setProperty('--wc', WNODE[w]); inner.appendChild(pl); }
+    for (let w = 0; w < nW; w++) { const pl = document.createElement('div'); pl.className = 'mplate'; pl.style.top = (H - w * SEC - 62) + 'px'; pl.innerHTML = T('world').toUpperCase() + ' ' + (w + 1); pl.style.setProperty('--wc', WNODE[w]); inner.appendChild(pl); }
     // fases
     for (let i = 0; i < LV.TOTAL; i++) {
       const p = pts[i], st = starsOf(i), b = document.createElement('button'); b.className = 'mn' + (i > un ? ' lock' : '') + (i === un ? ' cur' : '') + (st === 3 ? ' full' : '');
@@ -649,7 +653,10 @@
   const IMG = {}, TINT = {}, HUE = [0, 125, -95, -145, -185, 75]; let artOk = false;
   (function () { const names = ['mirror_a', 'mirror_b', 'mirror_fixed', 'mirror_rot', 'crystal_off', 'crystal_on', 'emitter', 'orb', 'wall', 'tile', 'star_on', 'star_off']; let n = 0;
     names.forEach(k => { const im = new Image(); im.onload = () => { if (++n === names.length) { artOk = true; makeTints(); } }; im.src = 'img/' + k + '.png'; IMG[k] = im; }); })();
-  function makeTints() { for (const k of ['crystal_on', 'emitter']) { TINT[k] = HUE.map(h => { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); if (h) g.filter = 'hue-rotate(' + h + 'deg)'; g.drawImage(IMG[k], 0, 0); return c; }); } }
+  const WFILT = w => w === 0 ? 'none' : w === 9 ? 'grayscale(1) brightness(1.3)' : 'hue-rotate(' + (WH[w] - 190) + 'deg)';
+  let WT = null; const curT = () => (WT && WT[mode === 'main' ? world(cur) : 0]) || { tile: IMG.tile, wall: IMG.wall };
+  function makeTints() { WT = WH.map((h, w) => { const o = {}; for (const k of ['tile', 'wall']) { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); g.filter = WFILT(w); g.drawImage(IMG[k], 0, 0); o[k] = c; } return o; });
+    for (const k of ['crystal_on', 'emitter']) { TINT[k] = HUE.map(h => { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); if (h) g.filter = 'hue-rotate(' + h + 'deg)'; g.drawImage(IMG[k], 0, 0); return c; }); } }
   
   function spr(c, img, cx, cy, k, ang, flip) { const sz = k || 1; c.save(); c.translate(cx, cy); if (ang) c.rotate(ang); if (flip) c.scale(-1, 1); c.drawImage(img, -sz / 2, -sz / 2, sz, sz); c.restore(); }
   const pxr = (c, x, y, w, h) => c.fillRect(x / PX, y / PX, w / PX, h / PX);
@@ -745,13 +752,13 @@
     const pal = skinPal(), cs = lay.cs; ctx.save(); if (!pix) { ctx.translate(lay.ox, lay.oy); ctx.scale(cs, cs); }
     // tabuleiro
     if (!pix) { ctx.fillStyle = 'rgba(255,255,255,.03)'; rr(ctx, -.08, -.08, L.w + .16, L.h + .16, .2); ctx.fill(); }
-    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (artOk) { ctx.globalAlpha = .6; spr(ctx, IMG.tile, x + .5, y + .5, 1); ctx.globalAlpha = 1; } else { ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = .02; rr(ctx, x + .04, y + .04, .92, .92, .14); ctx.fill(); ctx.stroke(); } }
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (artOk) { ctx.globalAlpha = .6; spr(ctx, curT().tile, x + .5, y + .5, 1); ctx.globalAlpha = 1; } else { ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = .02; rr(ctx, x + .04, y + .04, .92, .92, .14); ctx.fill(); ctx.stroke(); } }
     // paredes, orbes, cristais
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const ch = L.cells[y][x]; let sx = 0, sy = 0; const sh = shake[x + ',' + y]; if (sh) { const k = now - sh; if (k < 300) { sx = Math.sin(k / 18) * .06 * (1 - k / 300); } else delete shake[x + ',' + y]; }
       ctx.save(); ctx.translate(x + sx, y + sy);
       if ('><v^SZbDRPQTEFXG'.indexOf(ch) >= 0) special(ctx, ch, now, 0, x, y);
-      else if (artOk && ch === '#') { spr(ctx, IMG.wall, .5, .5, 1); }
+      else if (artOk && ch === '#') { spr(ctx, curT().wall, .5, .5, 1); }
       else if (artOk && ch === 'o') { const hit = sim.hitOrb, p = .5 + .5 * Math.sin(timeT * 3 + x + y); if (hit) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(.5, .5, .1, .5, .5, .9); g.addColorStop(0, 'rgba(255,60,80,.8)'); g.addColorStop(1, 'rgba(255,60,80,0)'); ctx.fillStyle = g; ctx.fillRect(-.5, -.5, 2, 2); ctx.restore(); } spr(ctx, IMG.orb, .5, .5, 1 + .04 * p + (hit ? .08 : 0)); }
       else if (artOk && ch === 'c') { const lit = !!sim.lit[x + ',' + y], p = .5 + .5 * Math.sin(timeT * 4 + x * 2); if (lit) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(.5, .5, .05, .5, .5, .75 + .1 * p); g.addColorStop(0, pal[0] + 'cc'); g.addColorStop(1, pal[0] + '00'); ctx.fillStyle = g; ctx.fillRect(-.4, -.4, 1.8, 1.8); ctx.restore(); spr(ctx, TINT.crystal_on[pw(cur)], .5, .5, 1 + .05 * p); } else spr(ctx, IMG.crystal_off, .5, .5, 1); }
       else if (ch === '#') { const g = ctx.createLinearGradient(0, 0, 0, 1); g.addColorStop(0, '#3a4468'); g.addColorStop(1, '#1f2644'); ctx.fillStyle = g; rr(ctx, .06, .06, .88, .88, .14); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.1)'; rr(ctx, .12, .12, .76, .14, .07); ctx.fill(); }
