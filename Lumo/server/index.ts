@@ -33,7 +33,7 @@ function difficulty(L: any) {
   return { score: Math.round(score * 100) / 100, par, level: Math.max(1, Math.min(10, Math.round(score / 2.5))) };
 }
 const HARD_MIN = 18, HARD_PAR = 12;
-const COLS = "id,name,author,hardcore,w,h,plays,wins,created_at,diff";
+const COLS = "id,name,author,hardcore,w,h,plays,wins,qplays,qwins,created_at,diff";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
       if (error) { if ((error as { code?: string }).code === "23505") return out({ err: "dup" }, 409); throw error; }
       return out({ id: data.id, level: D.level });
     }
-    if (a === "play" || a === "win") {
+    if (a === "play" || a === "win" || a === "attempt") {
       const id = Number(b.id); const { data, error } = await db.from("levels").select("code").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
       let won = false;
       if (a === "win") {
@@ -136,13 +136,13 @@ Deno.serve(async (req) => {
         if (n > L.cap || ns > L.capS) return out({ err: "cap" }, 400);
         won = !!LV.simulate(L, M).win; if (!won) return out({ err: "nowin" }, 400);
       }
-      const { error: e2 } = await db.rpc("lumo_play", { p_level: id, p_player: player, p_won: won }); if (e2) throw e2;
+      const { error: e2 } = await db.rpc("lumo_play", { p_level: id, p_player: player, p_won: won, p_qual: a === "attempt" || won }); if (e2) throw e2;
       return out({ ok: true, won });
     }
     if (a === "report") { const { error } = await db.rpc("lumo_report", { p_level: Number(b.id), p_player: player }); if (error) throw error; return out({ ok: true }); }
     if (a === "me") {
-      const { data, error } = await db.from("levels").select("id,hardcore,plays,wins").eq("author_id", player); if (error) throw error;
-      const lv = data || []; const { data: pr } = await db.from("players").select("name").eq("player_id", player).maybeSingle(); return out({ name: pr ? pr.name : null, published: lv.length, totalPlays: lv.reduce((m, l) => m + l.plays, 0), maxPlays: lv.reduce((m, l) => Math.max(m, l.plays), 0), unbeatable: lv.some(l => l.hardcore && l.plays >= 100 && l.wins * 100 < l.plays) });
+      const { data, error } = await db.from("levels").select("id,hardcore,plays,wins,qplays,qwins").eq("author_id", player); if (error) throw error;
+      const lv = data || []; const { data: pr } = await db.from("players").select("name").eq("player_id", player).maybeSingle(); return out({ name: pr ? pr.name : null, published: lv.length, totalPlays: lv.reduce((m, l) => m + l.plays, 0), maxPlays: lv.reduce((m, l) => Math.max(m, l.qplays), 0), unbeatable: lv.some(l => l.hardcore && l.qplays >= 100 && l.qwins >= 1 && l.qwins * 100 < l.qplays) });
     }
     return out({ err: "action" }, 400);
   } catch (e) { console.error(e); return out({ err: "server" }, 500); }

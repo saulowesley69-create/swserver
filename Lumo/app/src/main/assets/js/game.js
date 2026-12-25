@@ -407,6 +407,8 @@
     if (r.err || !r.code) { toast(T('offline')); return; }
     const d = LV.decode(r.code, r.level.hardcore ? { puzzle: true } : null); if (!d.L) { toast(T('errOther')); return; }
     ONL = { id: meta.id, meta: r.level }; mode = 'online'; startLevel(d.L, meta.id % 90); api('play', { id: meta.id });
+    // tentativa de verdade: ficou pelo menos 45s na fase e mexeu nos espelhos (abrir e sair não conta)
+    const myId = meta.id; setTimeout(() => { if (mode === 'online' && ONL && ONL.id === myId && screen === 'game' && placed() >= 3) api('attempt', { id: myId }); }, 45000);
   }
   async function onlineWin() {
     if (!ONL) return; const m = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (MASK[y][x] !== 1 && M[y][x]) m.push([x, y, M[y][x]]);
@@ -414,7 +416,7 @@
     if (r && r.won) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = commReward(ONL.meta); save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); }
   }
   // recompensa da comunidade: cresce com a dificuldade; hardcore vale bem mais, e mais ainda se quase ninguém zerou
-  function commReward(m) { const d = (m && m.diff) || 1, pct = m && m.plays >= 10 ? m.wins / m.plays : 1; if (m && m.hardcore) return 60 + d * 10 + (pct < .1 ? 60 : pct < .25 ? 30 : 0); return 10 + d * 3; }
+  function commReward(m) { const d = (m && m.diff) || 1, qp = (m && m.qplays) || 0, pct = qp >= 10 && m.qwins >= 1 ? m.qwins / qp : 1; if (m && m.hardcore) return 60 + d * 10 + (pct < .1 ? 60 : pct < .25 ? 30 : 0); return 10 + d * 3; }
   // ---- publicar ----
   let pubIdx = -1, pubHard = false;
   function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').value = save.pname; $('pubName').placeholder = T('pubName'); $('pubLbl').textContent = T('pubName'); pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
