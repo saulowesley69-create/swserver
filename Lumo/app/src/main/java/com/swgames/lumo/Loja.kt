@@ -26,7 +26,7 @@ class Loja(private val act: Activity, private val web: WebView, private val semA
     private fun buscar() {
         val lista = (MOEDAS + SEM_ADS).map { QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(BillingClient.ProductType.INAPP).build() }
         cliente.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(lista).build()) { _, res ->
-            for (d in res.productDetailsList) detalhes[d.productId] = d
+            for (d in res) detalhes[d.productId] = d
             js("window.LumoPrices&&LumoPrices()")
         }
     }
