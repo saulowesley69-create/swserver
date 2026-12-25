@@ -194,6 +194,26 @@ img{-webkit-user-drag:none;pointer-events:auto}
 .mn .mav{position:absolute;left:-40px;top:-14px;width:40px;image-rendering:pixelated;animation:mbob 1s ease-in-out infinite;filter:drop-shadow(0 0 8px #35e6ff)}
 @keyframes mpulse{50%{box-shadow:0 5px 0 #0b0d22,inset 0 -6px 0 rgba(0,0,0,.25),0 0 0 8px rgba(122,246,255,.45)}}
 @keyframes mbob{50%{transform:translateY(-7px)}}
+#lv{padding-left:0!important;padding-right:0!important;overflow-x:hidden;touch-action:pan-y}
+#lv h2#tLevels{left:0;right:0}
+.mdc{position:absolute;left:0;width:360px;height:1350px;image-rendering:pixelated;pointer-events:none}
+.lives{display:inline-flex;align-items:center;gap:5px;font-size:20px;color:#fff}.lives img{width:24px;image-rendering:pixelated}.lives small{font-size:13px;color:#ffb0c0;margin-left:2px}
+.pop{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(4,6,18,.72);flex-direction:column}.pop.on{display:flex;animation:pin .18s ease-out}
+.pop .card{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;animation:cin .28s cubic-bezier(.2,1.6,.4,1)}
+.pop .card h2{margin:0;font-size:34px}.pop .card p{margin:0;font-size:18px;opacity:.9}
+.lp{position:relative;box-shadow:0 -6px 0 0 var(--wc),0 6px 0 0 var(--wc),-6px 0 0 0 var(--wc),6px 0 0 0 var(--wc),inset 0 0 0 4px rgba(255,255,255,.12),0 18px 0 0 rgba(0,0,0,.4)!important}
+.lp small{color:var(--wc);font-size:16px;letter-spacing:2px}.lps{display:flex;gap:4px}.lps img{width:44px;image-rendering:pixelated}.lps img:nth-child(2){margin-top:-10px}
+.lpm{color:#ffd36a}.lpx{position:absolute;right:8px;top:6px;background:none;border:0;color:#fff;font-size:24px;opacity:.7}
+.pop.load{background:#0d1130;z-index:40}.pop.load.out{animation:pout .45s ease-in forwards}
+.ldc{width:72px;image-rendering:pixelated;animation:ldspin 1.1s ease-in-out infinite;filter:drop-shadow(0 0 16px var(--wc))}
+.pop.load small{color:var(--wc);font-size:18px;letter-spacing:3px;margin-top:18px}.pop.load h2{font-size:44px;margin:4px 0 16px}
+.ldbar{width:180px;height:10px;background:rgba(255,255,255,.12);border:2px solid #0b0d22}.ldbar i{display:block;height:100%;width:0;background:var(--wc);animation:ldbar 1.05s ease-in-out forwards}
+.pop.load:not(.on) .ldbar i{animation:none}
+#stage.intro{animation:stin .55s cubic-bezier(.2,1.4,.4,1)}
+#hSub.low{color:#ff6a7a;animation:lowp .6s ease-in-out infinite}
+@keyframes pin{from{opacity:0}}@keyframes cin{from{transform:scale(.7);opacity:0}}@keyframes pout{to{opacity:0}}
+@keyframes ldspin{50%{transform:translateY(-10px) scale(1.08)}}@keyframes ldbar{to{width:100%}}
+@keyframes stin{from{transform:scale(.82);opacity:0}}@keyframes lowp{50%{opacity:.45}}
 </style>
 </head>
 <body>
@@ -225,6 +245,11 @@ img{-webkit-user-drag:none;pointer-events:auto}
 
 <div class="screen" id="lv"><h2 id="tLevels">Fases</h2><div id="lvgrid"></div><button class="big alt" id="lvback">Voltar</button></div>
 
+
+<div class="pop" id="pLevel"><div class="card lp"><button class="lpx" id="lpX">✕</button><small id="lpW"></small><h2 id="lpT"></h2><div class="lps" id="lpS"></div><p id="lpG"></p><p class="lpm" id="lpM"></p><div class="lives"></div><button class="big" id="lpP">Jogar</button></div></div>
+<div class="pop" id="pOut"><div class="card"><h2 id="omT"></h2><img src="img/heart_off.png" alt="" style="width:52px;image-rendering:pixelated"><p id="omS"></p><button class="big" id="omAd"></button><button class="big alt" id="omRetry"></button><button class="big alt" id="omQuit" style="height:46px;font-size:16px"></button></div></div>
+<div class="pop" id="pNoLife"><div class="card"><h2 id="nlH"></h2><img src="img/heart_off.png" alt="" style="width:64px;image-rendering:pixelated"><p id="nlT"></p><button class="big" id="nlAd"></button><button class="big alt" id="nlOk"></button></div></div>
+<div class="pop load" id="pLoad"><img class="ldc" src="img/crystal_on.png" alt=""><small id="ldW"></small><h2 id="ldT"></h2><div class="ldbar"><i></i></div></div>
 <div class="screen over" id="sWin"><div class="card">
   <h2 id="tWin">Fase completa!</h2>
   <div class="stars" id="wStars"></div>

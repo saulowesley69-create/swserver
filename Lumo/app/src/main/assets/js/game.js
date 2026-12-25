@@ -73,7 +73,7 @@
 
   // ---------- estado ----------
   const cv = $('cv'), mctx = cv.getContext('2d'), off = document.createElement('canvas'), octx = off.getContext('2d'), PX = 32;
-  let cur = 0, L = null, M = null, MASK = null, undo = [], hint = null, won = false, winAt = 0, litPrev = {}, sim = null, parts = [], shake = {}, timeT = 0, dpr = 1, W = 0, H = 0, lay = { cs: 40, ox: 0, oy: 0 }, screen = 'title', tipTxt = '', tipUntil = 0, hintUsedLevel = false, pendingHint = false;
+  let pendingR = '', quitArm = 0, cur = 0, L = null, M = null, MASK = null, undo = [], hint = null, won = false, winAt = 0, litPrev = {}, sim = null, parts = [], shake = {}, timeT = 0, dpr = 1, W = 0, H = 0, lay = { cs: 40, ox: 0, oy: 0 }, screen = 'title', tipTxt = '', tipUntil = 0, hintUsedLevel = false, pendingHint = false;
   const world = i => Math.floor(i / PER_WORLD), pw = i => skinIdx(), unlocked = () => { let n = 0; while (n < LV.TOTAL && (save.stars[n] || 0) > 0) n++; return Math.min(n, LV.TOTAL - 1); };
   const starsOf = i => save.stars[i] || 0;
 
@@ -93,6 +93,7 @@
     goalWarned = false;
     { const w = mode === 'main' ? world(i) : 0, ap = $('app'); if (ap) ap.style.background = w ? (w === 9 ? 'radial-gradient(120% 80% at 50% 0%,#3a3c55 0%,#14141f 62%)' : 'radial-gradient(120% 80% at 50% 0%,hsl(' + WH[w] + ',45%,20%) 0%,hsl(' + WH[w] + ',45%,6%) 62%)') : ''; }
     cur = i; L = Lv; M = LV.initialM(L); MASK = LV.emptyM(L); for (const f of L.fixed) MASK[f.y][f.x] = 1; for (const r of L.rot) MASK[r.y][r.x] = 2;
+    MV.lim = mode === 'main' ? movesFor(Lv, i) : 0; MV.used = 0; MV.extra = 0; quitArm = 0;
     undo = []; hint = null; won = false; litPrev = {}; parts = []; hintUsedLevel = false; hintsN = 0; pendingHint = false; resolve(true); layout(); updateHud(); show(null); screen = 'game';
     tutPlan(i);
   }
@@ -151,7 +152,7 @@
   $('tutOk').onclick = e => { e.stopPropagation(); sfx.click(); if (!tut) return; tut.i++; if (tut.i >= tut.st.length) tutFinish(); else tutCheck(); };
   const placed = (sp) => { let n = 0; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (M[y][x] && !MASK[y][x] && ((M[y][x] >= 3) === !!sp)) n++; return n; };
   function updateHud() {
-    if (!L) return; const p = placed(), c = $('hMir'); if (mode === 'main') { $('hLevel').textContent = T('level') + ' ' + (cur + 1); $('hSub').textContent = T('world') + ' ' + (world(cur) + 1); } else if (mode === 'test') { $('hLevel').textContent = T('testing'); $('hSub').textContent = T('editor'); } else if (mode === 'daily') { $('hLevel').textContent = T('daily'); $('hSub').textContent = today().split('-').reverse().join('/'); } else if (mode === 'online' && ONL) { $('hLevel').textContent = (ONL.meta.name || T('noName')); $('hSub').textContent = T('by') + ' ' + ONL.meta.author; } else { $('hLevel').textContent = (save.custom[cur] && save.custom[cur].n) || T('noName'); $('hSub').textContent = T('byYou'); } const ps = placed(1), cs2 = L.capS || 0; c.textContent = T('mirrors') + ' ' + p + (mode === 'test' ? '' : '/' + L.cap) + (cs2 || ps ? '  ' + T('doubles') + ' ' + ps + (mode === 'test' ? '' : '/' + cs2) : ''); c.classList.toggle('warn', mode !== 'test' && p >= L.cap && ps >= cs2);
+    if (!L) return; const p = placed(), c = $('hMir'); if (mode === 'main') { $('hLevel').textContent = T('level') + ' ' + (cur + 1); $('hSub').textContent = MV.lim ? movesLeft() + ' ' + T('moves') : T('world') + ' ' + (world(cur) + 1); $('hSub').classList.toggle('low', MV.lim > 0 && movesLeft() <= 3); } else if (mode === 'test') { $('hLevel').textContent = T('testing'); $('hSub').textContent = T('editor'); } else if (mode === 'daily') { $('hLevel').textContent = T('daily'); $('hSub').textContent = today().split('-').reverse().join('/'); } else if (mode === 'online' && ONL) { $('hLevel').textContent = (ONL.meta.name || T('noName')); $('hSub').textContent = T('by') + ' ' + ONL.meta.author; } else { $('hLevel').textContent = (save.custom[cur] && save.custom[cur].n) || T('noName'); $('hSub').textContent = T('byYou'); } const ps = placed(1), cs2 = L.capS || 0; c.textContent = T('mirrors') + ' ' + p + (mode === 'test' ? '' : '/' + L.cap) + (cs2 || ps ? '  ' + T('doubles') + ' ' + ps + (mode === 'test' ? '' : '/' + cs2) : ''); c.classList.toggle('warn', mode !== 'test' && p >= L.cap && ps >= cs2);
     $('bUndo').style.opacity = undo.length ? 1 : .4; $('hintAd').style.display = window.LumoAds ? '' : 'none';
   }
   function resolve(silent) {
@@ -167,7 +168,7 @@
   // ---------- jogo: toques ----------
   function cellAt(px, py) { const x = Math.floor((px - lay.ox) / lay.cs), y = Math.floor((py - lay.oy) / lay.cs); return x >= 0 && y >= 0 && x < L.w && y < L.h ? [x, y] : null; }
   function tap(e) {
-    if (screen !== 'game' || !L || won) return; ac(); const r = cv.getBoundingClientRect(); const c = cellAt(e.clientX - r.left, e.clientY - r.top); if (!c) return; const [x, y] = c; tipUntil = 0;
+    if (screen !== 'game' || !L || won || movesLeft() <= 0) return; ac(); const r = cv.getBoundingClientRect(); const c = cellAt(e.clientX - r.left, e.clientY - r.top); if (!c) return; const [x, y] = c; tipUntil = 0;
     const ch = L.cells[y][x]; if ((ch !== ' ' && ch !== 'c') || (x === L.src.x && y === L.src.y)) { bump(x, y); sfx.err(); return; }
     const mk = MASK[y][x], prev = M[y][x];
     if (mk === 1) { bump(x, y); sfx.err(); toast(T('fixedMsg')); return; }
@@ -178,12 +179,51 @@
       for (let k = 1; k <= 4; k++) { const v = order[(prev + k) % 5]; if (v === 0) { nx = 0; break; } if ((v <= 2 && canN) || (v >= 3 && canS)) { nx = v; break; } }
       if (prev === 0 && nx === 0) { bump(x, y); sfx.err(); toast(T('noMore')); return; } M[y][x] = nx; undo.push([x, y, prev]); (nx ? sfx.place : sfx.remove)(); }
     if (hint && hint.x === x && hint.y === y) hint = null;
-    parts.push({ x: x + .5, y: y + .5, vx: 0, vy: 0, life: .35, ring: 1, c: skinPal()[1] }); resolve(false); updateHud();
+    parts.push({ x: x + .5, y: y + .5, vx: 0, vy: 0, life: .35, ring: 1, c: skinPal()[1] }); MV.used++; resolve(false); updateHud();
+    if (MV.lim && !won && movesLeft() <= 0) setTimeout(outOfMoves, 650);
   }
   function bump(x, y) { shake[x + ',' + y] = performance.now(); buzz(25); }
   function doUndo() { if (!undo.length || won) return; const [x, y, p] = undo.pop(); M[y][x] = p; sfx.click(); resolve(true); updateHud(); }
-  function doReset() { if (won) return; if (mode === 'main' && cur >= 30 && placed() >= 1) { if (save.rstL !== cur) { save.rstL = cur; save.rst = 0; } save.rst = (save.rst || 0) + 1; } M = LV.initialM(L); undo = []; hint = null; sfx.click(); resolve(true); updateHud(); }
+  function doReset() { if (won) return; if (MV.lim && MV.used > 0) { loseLife(); if (lives() <= 0) { buildLevels(); showNoLives(); return; } MV.used = 0; MV.extra = 0; } if (mode === 'main' && cur >= 30 && placed() >= 1) { if (save.rstL !== cur) { save.rstL = cur; save.rst = 0; } save.rst = (save.rst || 0) + 1; } M = LV.initialM(L); undo = []; hint = null; sfx.click(); resolve(true); updateHud(); }
 
+  // ---------- vidas e jogadas (dá pra perder) ----------
+  Object.assign(TXT.pt, { moves: 'jogadas', outMoves: 'Acabaram as jogadas!', outMovesS: 'Você perdeu uma vida.', plus5: '+5 jogadas (anúncio)', tryAgain: 'Tentar de novo', quit: 'Sair', noLives: 'Sem vidas!', nextLife: 'Próxima vida em {t}', lifeAd: '+1 vida (anúncio)', lifeLost: '-1 vida', goal: 'Acenda todos os cristais', movesLim: 'Jogadas: {n}', movesFree: 'Jogadas livres', full: 'Cheio', quitWarn: 'Sair agora gasta 1 vida. Toque de novo para sair.' });
+  Object.assign(TXT.en, { moves: 'moves', outMoves: 'Out of moves!', outMovesS: 'You lost a life.', plus5: '+5 moves (ad)', tryAgain: 'Try again', quit: 'Quit', noLives: 'No lives!', nextLife: 'Next life in {t}', lifeAd: '+1 life (ad)', lifeLost: '-1 life', goal: 'Light up every crystal', movesLim: 'Moves: {n}', movesFree: 'Free moves', full: 'Full', quitWarn: 'Leaving now costs 1 life. Tap again to leave.' });
+  const LIVES = 5, REGEN = 20 * 60e3;
+  save.lv = save.lv || { n: LIVES, t: Date.now() };
+  function lives() { const v = save.lv, now = Date.now(); if (v.n >= LIVES) { v.n = LIVES; v.t = now; return LIVES; } const k = Math.floor((now - v.t) / REGEN); if (k > 0) { v.n = Math.min(LIVES, v.n + k); v.t = v.n >= LIVES ? now : v.t + k * REGEN; persist(); } return v.n; }
+  function lifeWait() { const ms = Math.max(0, REGEN - (Date.now() - save.lv.t)), m = Math.floor(ms / 60e3), sx = Math.floor(ms / 1e3) % 60; return m + ':' + String(sx).padStart(2, '0'); }
+  function loseLife() { lives(); if (save.lv.n >= LIVES) save.lv.t = Date.now(); save.lv.n = Math.max(0, save.lv.n - 1); persist(); toast(T('lifeLost')); livesUi(); }
+  function livesUi() { const n = lives(), h = '<img src="img/heart.png" alt=""><b>' + n + '</b>' + (n < LIVES ? '<small>' + lifeWait() + '</small>' : ''); document.querySelectorAll('.lives').forEach(e => e.innerHTML = h); }
+  setInterval(() => { if (screen === 'levels' || screen === 'title' || $('pNoLife').classList.contains('on')) { livesUi(); if ($('pNoLife').classList.contains('on')) { if (lives() > 0) closePop('pNoLife'); else $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); } } }, 1000);
+  // limite de jogadas: só nas fases principais a partir da 6ª
+  const MV = { lim: 0, used: 0, extra: 0 };
+  function movesFor(Lv, i) { if (i < 5) return 0; let opt = Lv.rotSol.length; for (const c of Lv.sol) opt += c.t || 1; return Math.max(8, Math.ceil(opt * 1.8) + 5); }
+  const movesLeft = () => MV.lim ? MV.lim + MV.extra - MV.used : Infinity;
+  function openPop(id) { $(id).classList.add('on'); }
+  function closePop(id) { $(id).classList.remove('on'); }
+  function outOfMoves() { if (won || movesLeft() > 0 || screen !== 'game') return; loseLife(); screen = 'out'; const A = window.LumoAds; $('omT').textContent = T('outMoves'); $('omS').textContent = T('outMovesS'); $('omAd').textContent = T('plus5'); $('omAd').style.display = A && A.rewardReady && A.rewardReady() ? '' : 'none'; $('omRetry').textContent = T('tryAgain'); $('omQuit').textContent = T('quit'); sfx.err(); buzz(80); openPop('pOut'); }
+  $('omAd').onclick = () => { sfx.click(); const A = window.LumoAds; if (A && A.rewardReady && A.rewardReady()) { pendingR = 'moves'; A.showReward(); } };
+  $('omRetry').onclick = () => { sfx.click(); closePop('pOut'); if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(cur); };
+  $('omQuit').onclick = () => { sfx.click(); closePop('pOut'); buildLevels(); };
+  function showNoLives() { $('nlH').textContent = T('noLives'); $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); const A = window.LumoAds; $('nlAd').textContent = T('lifeAd'); $('nlAd').style.display = A && A.rewardReady && A.rewardReady() ? '' : 'none'; $('nlOk').textContent = T('back'); openPop('pNoLife'); }
+  $('nlAd').onclick = () => { sfx.click(); const A = window.LumoAds; if (A && A.rewardReady && A.rewardReady()) { pendingR = 'life'; A.showReward(); } };
+  $('nlOk').onclick = () => { sfx.click(); closePop('pNoLife'); };
+  // janela da fase (antes de jogar) + tela de carregamento
+  function levelPop(i) {
+    if (lives() <= 0) { showNoLives(); return; }
+    const st = starsOf(i), Lv = LV.getLevel(i), lim = movesFor(Lv, i), w = world(i);
+    $('lpT').textContent = T('level') + ' ' + (i + 1); $('lpW').textContent = T('world') + ' ' + (w + 1);
+    $('lpS').innerHTML = [0, 1, 2].map(k => '<img src="img/star_' + (k < st ? 'on' : 'off') + '.png" alt="">').join('');
+    $('lpG').textContent = T('goal'); $('lpM').textContent = lim ? T('movesLim').replace('{n}', lim) : T('movesFree'); $('lpP').textContent = T('play');
+    $('pLevel').style.setProperty('--wc', WNODE[w]); $('lpP').onclick = () => { sfx.click(); closePop('pLevel'); loadingTo(i); }; openPop('pLevel');
+  }
+  $('lpX').onclick = () => { sfx.click(); closePop('pLevel'); };
+  function loadingTo(i) {
+    const w = world(i), ov = $('pLoad'); ov.style.setProperty('--wc', WNODE[w]); ov.style.background = w === 0 ? '#0d1130' : w === 9 ? '#202030' : 'hsl(' + WH[w] + ',45%,9%)';
+    $('ldT').textContent = T('level') + ' ' + (i + 1); $('ldW').textContent = T('world') + ' ' + (w + 1); ov.classList.remove('out'); openPop('pLoad'); sfx.click();
+    setTimeout(() => { load(i); $('stage').classList.remove('intro'); void $('stage').offsetWidth; $('stage').classList.add('intro'); ov.classList.add('out'); setTimeout(() => { closePop('pLoad'); ov.classList.remove('out'); }, 450); }, 1100);
+  }
   // ---------- dica (anuncio com recompensa) ----------
   function giveHint() {
     if (mode === 'test') { toast(T('noHintTest')); return; }
@@ -195,9 +235,9 @@
   }
   function askHint() {
     if (won || screen !== 'game') return; ac(); if (mode === 'test') { toast(T('noHintTest')); return; } if (mode === 'online' && (L.noSol || (ONL && ONL.meta.hardcore))) { toast(T('noHintHard')); sfx.err(); return; }
-    const A = window.LumoAds; if (A && A.rewardReady && A.rewardReady()) { pendingHint = true; A.showReward(); } else giveHint();
+    const A = window.LumoAds; if (A && A.rewardReady && A.rewardReady()) { pendingHint = true; pendingR = 'hint'; A.showReward(); } else giveHint();
   }
-  window.RewardDone = ok => { if (!pendingHint) return; pendingHint = false; if (ok) giveHint(); else toast(T('watch')); };
+  window.RewardDone = ok => { const r = pendingR; pendingR = ''; if (r === 'moves') { if (ok) { MV.extra += 5; closePop('pOut'); save.lv.n = Math.min(LIVES, save.lv.n + 1); persist(); screen = 'game'; updateHud(); } else toast(T('watch')); return; } if (r === 'life') { if (ok) { lives(); save.lv.n = Math.min(LIVES, save.lv.n + 1); persist(); livesUi(); closePop('pNoLife'); } else toast(T('watch')); return; } if (!pendingHint) return; pendingHint = false; if (ok) giveHint(); else toast(T('watch')); };
   window.AdDone = () => { };
 
   // ---------- vitoria ----------
@@ -213,7 +253,7 @@
     const A = window.LumoAds, now = Date.now(); if (!A || !A.isReady || save.wins < 3 || save.wins % 3 !== 0 || now - save.lastAd < 90000 || !A.isReady()) { done(); return; }
     save.lastAd = now; persist(); let fin = false; const go = () => { if (!fin) { fin = true; done(); } }; window.AdDone = go; setTimeout(go, 45000); A.show();
   }
-  function next() { maybeAd(() => load(Math.min(cur + 1, LV.TOTAL - 1))); }
+  function next() { maybeAd(() => { const n = Math.min(cur + 1, LV.TOTAL - 1); if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(n); }); }
 
 
   // ---------- fases personalizadas: lista, importar, compartilhar ----------
@@ -574,22 +614,27 @@
   function mapPos(i) { const w = Math.floor(i / PER_WORLD), k = i % PER_WORLD, nW = Math.ceil(LV.TOTAL / PER_WORLD); const yb = w * SEC + FIRST + k * STEP; return { x: 180 + 72 * Math.sin(i * 0.95 + 0.6), y: nW * SEC - yb }; }
   function buildLevels() {
     const g = $('lvgrid'); g.innerHTML = ''; g.className = 'map'; const un = unlocked(), nW = Math.ceil(LV.TOTAL / PER_WORLD), H = nW * SEC;
-    const sc = Math.min(g.parentNode.clientWidth || innerWidth, 480) / 360; g.style.width = 360 * sc + 'px'; g.style.height = H * sc + 'px';
+    const sc = Math.min(document.documentElement.clientWidth || innerWidth, 480) / 360; g.style.width = 360 * sc + 'px'; g.style.height = H * sc + 'px';
     const inner = document.createElement('div'); inner.className = 'mapin'; inner.style.transform = 'scale(' + sc + ')'; inner.style.height = H + 'px'; g.appendChild(inner);
         { const st = []; for (let w = 0; w < nW; w++) { const y0 = (w * SEC) / H * 100, y1 = ((w + 1) * SEC) / H * 100; st.push(WBG(w) + ' ' + (y0 + 3).toFixed(2) + '%', WBG(w) + ' ' + (y1 - 3).toFixed(2) + '%'); } inner.style.background = 'linear-gradient(to top,' + st.join(',') + ')'; }
-    { let sd = 7; const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296, ON = ['crystal_on', 'mirror_a', 'mirror_fixed', 'crystal_off', 'mirror_b'], used = new Set();
-      const cell = (x, y) => Math.round(x / 30) + ',' + Math.round(y / 30);
-      for (let w = 0; w < nW; w++) { const f = WFILT(w);
+    { let sd = 7; const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296, ON = ['crystal_on', 'mirror_a', 'mirror_fixed', 'crystal_off', 'mirror_b'];
+      const used = new Set(), cell = (x, y) => Math.round(x / 30) + ',' + Math.round(y / 30), dpr2 = Math.min(2, window.devicePixelRatio || 1) * sc;
+      for (let w = 0; w < nW; w++) {
+        const cv2 = document.createElement('canvas'); cv2.className = 'mdc'; cv2.width = Math.round(360 * dpr2); cv2.height = Math.round(SEC * dpr2); cv2.style.top = (H - (w + 1) * SEC) + 'px'; const c = cv2.getContext('2d'); c.imageSmoothingEnabled = false; c.scale(dpr2, dpr2);
+        const T0 = (WT && WT[w]) || { tile: IMG.tile, wall: IMG.wall }, f = WFILT(w), base = H - (w + 1) * SEC;
+        const draw1 = (img, x, y, a, tint) => { if (!img || !img.width) return; c.globalAlpha = a; if (tint && f !== 'none') c.filter = f; c.drawImage(img, x, y - base, 30, 30); c.filter = 'none'; };
         for (let k = 0; k < 16; k++) { const left = k % 2 === 0, bx = left ? 4 + Math.floor(rnd() * 2) * 30 : 266 + Math.floor(rnd() * 2) * 30, by = Math.round((H - w * SEC - 70 - rnd() * (SEC - 140)) / 30) * 30, cols = 1 + Math.floor(rnd() * 2), rows = 1 + Math.floor(rnd() * 3);
           let ok = true; for (let cx = -1; cx <= cols; cx++) for (let cy = -1; cy <= rows; cy++) if (used.has(cell(bx + cx * 30, by + cy * 30))) ok = false; if (!ok) continue;
-          for (let cx = 0; cx < cols; cx++) for (let cy = 0; cy < rows; cy++) { const x = bx + cx * 30, y = by + cy * 30; used.add(cell(x, y)); const im = document.createElement('img'); im.className = 'mdec'; const r = rnd(); im.src = 'img/' + (r < .78 ? 'tile' : 'wall') + '.png'; im.style.left = x + 'px'; im.style.top = y + 'px'; im.style.filter = f; inner.appendChild(im);
-            if (r < .78 && rnd() < .4) { const o = document.createElement('img'); o.className = 'mdec on'; o.src = 'img/' + ON[Math.floor(rnd() * ON.length)] + '.png'; o.style.left = x + 'px'; o.style.top = y + 'px'; o.style.filter = f; inner.appendChild(o); } }
-        } } }
+          for (let cx = 0; cx < cols; cx++) for (let cy = 0; cy < rows; cy++) { const x = bx + cx * 30, y = by + cy * 30; used.add(cell(x, y)); const r = rnd(); draw1(r < .78 ? T0.tile : T0.wall, x, y, .5);
+            if (r < .78 && rnd() < .4) draw1(IMG[ON[Math.floor(rnd() * ON.length)]], x, y, .75, true); }
+        }
+        inner.appendChild(cv2);
+      } }
     // trilha
     const pts = []; for (let i = 0; i < LV.TOTAL; i++) pts.push(mapPos(i));
     const curve = arr => { let d = 'M' + arr[0].x + ' ' + arr[0].y; for (let i = 1; i < arr.length; i++) { const p0 = arr[Math.max(0, i - 2)], p1 = arr[i - 1], p2 = arr[i], p3 = arr[Math.min(arr.length - 1, i + 1)]; d += ' C' + (p1.x + (p2.x - p0.x) / 6).toFixed(1) + ' ' + (p1.y + (p2.y - p0.y) / 6).toFixed(1) + ' ' + (p2.x - (p3.x - p1.x) / 6).toFixed(1) + ' ' + (p2.y - (p3.y - p1.y) / 6).toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1); } return d; };
     const all = curve(pts), lit = curve(pts.slice(0, un + 1));
-    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="28" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#262c5a" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#3a4384" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/>' + (un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round" class="mbeam"/>' : '') + '</svg>');
+    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="28" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#262c5a" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#3a4384" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/>' + (un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round"/>' : '') + '</svg>');
     // placas dos mundos
     for (let w = 0; w < nW; w++) { const pl = document.createElement('div'); pl.className = 'mplate'; pl.style.top = (H - w * SEC - 62) + 'px'; pl.innerHTML = T('world').toUpperCase() + ' ' + (w + 1); pl.style.setProperty('--wc', WNODE[w]); inner.appendChild(pl); }
     // fases
@@ -598,21 +643,21 @@
       b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; b.style.setProperty('--nc', WNODE[world(i)]);
       b.innerHTML = '<span class="mnum">' + (i > un ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : (i + 1)) + '</span>' + (i < un || st ? '<span class="mst">' + [0, 1, 2].map(k => '<img src="img/star_' + (k < st ? 'on' : 'off') + '.png" alt="">').join('') + '</span>' : '');
       if (i === un) b.insertAdjacentHTML('beforeend', '<img class="mav" src="img/crystal_on.png" alt="">');
-      if (i <= un) b.onclick = () => { sfx.click(); load(i); };
+      if (i <= un) b.onclick = () => { sfx.click(); levelPop(i); };
       inner.appendChild(b);
     }
-    let tot = 0; for (let i = 0; i < LV.TOTAL; i++) tot += starsOf(i); $('tLevels').innerHTML = T('levels') + ' <span class="mtot"><img src="img/star_on.png" alt="">' + tot + '/' + LV.TOTAL * 3 + '</span>';
+    let tot = 0; for (let i = 0; i < LV.TOTAL; i++) tot += starsOf(i); $('tLevels').innerHTML = '<span class="lives"></span>' + ' <span class="mtot"><img src="img/star_on.png" alt="">' + tot + '/' + LV.TOTAL * 3 + '</span>'; livesUi();
     show('lv'); screen = 'levels'; const scr = $('lv'); requestAnimationFrame(() => { scr.scrollTop = g.offsetTop + pts[un].y * sc - scr.clientHeight * .55; });
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
   function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : mode === 'daily' ? T('back') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
   function winBack() { if (mode === 'test') openEditor(); else if (mode === 'custom') openMy(); else if (mode === 'online') openComm(commTab); else if (mode === 'daily') { toTitle(); dailyBtn(); } else buildLevels(); }
   function closePause() { screen = 'game'; show(null); }
 
-  $('bPlay').onclick = () => { ac(); sfx.click(); load(unlocked()); };
+  $('bPlay').onclick = () => { ac(); sfx.click(); buildLevels(); levelPop(unlocked()); };
   $('bLevels').onclick = () => { ac(); sfx.click(); buildLevels(); };
   $('lvback').onclick = () => { sfx.click(); toTitle(); };
   $('bMusic').onclick = () => { save.music = save.music === false; persist(); sfx.click(); musicSet(musWant()); applyLang(); };
@@ -632,11 +677,11 @@
   $('bLang').onclick = () => { save.lang = save.lang === 'pt' ? 'en' : 'pt'; persist(); sfx.click(); applyLang(); };
   $('bMenu').onclick = () => { sfx.click(); openPause(); };
   $('bResume').onclick = () => { sfx.click(); closePause(); };
-  $('bToLevels').onclick = () => { sfx.click(); winBack(); };
+  $('bToLevels').onclick = () => { sfx.click(); if (mode === 'main' && MV.lim && MV.used > 0 && !won) { if (Date.now() - quitArm > 3000) { quitArm = Date.now(); toast(T('quitWarn')); return; } loseLife(); } winBack(); };
   $('bToTitle').onclick = () => { sfx.click(); toTitle(); };
   $('bUndo').onclick = doUndo; $('bReset').onclick = doReset; $('bHint').onclick = askHint;
   $('bNext').onclick = () => { sfx.click(); if (mode === 'test') saveTested(); else next(); };
-  $('bAgain').onclick = () => { sfx.click(); if (mode === 'main') load(cur); else startLevel(L, cur); };
+  $('bAgain').onclick = () => { sfx.click(); if (mode === 'main') { if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(cur); } else startLevel(L, cur); };
   $('bWinBack').onclick = () => { sfx.click(); winBack(); };
   cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(e); });
 
@@ -746,7 +791,7 @@
   }
   function draw(now) {
     timeT = now / 1000; mctx.setTransform(dpr, 0, 0, dpr, 0, 0); mctx.clearRect(0, 0, W, H);
-    if (!L || (screen !== 'game' && screen !== 'win' && screen !== 'pause')) return;
+    if (!L || (screen !== 'game' && screen !== 'win' && screen !== 'pause' && screen !== 'out')) return;
     const pix = artOk, ctx = pix ? octx : mctx;
     if (pix) { const ow = L.w * PX, oh = L.h * PX; if (off.width !== ow || off.height !== oh) { off.width = ow; off.height = oh; } octx.imageSmoothingEnabled = false; octx.setTransform(PX, 0, 0, PX, 0, 0); octx.clearRect(0, 0, L.w, L.h); }
     const pal = skinPal(), cs = lay.cs; ctx.save(); if (!pix) { ctx.translate(lay.ox, lay.oy); ctx.scale(cs, cs); }
