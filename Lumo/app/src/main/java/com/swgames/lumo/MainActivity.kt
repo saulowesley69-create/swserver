@@ -40,6 +40,7 @@ class MainActivity : Activity() {
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
+            override fun onPageFinished(view: WebView, url: String) { view.visibility = View.VISIBLE }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.host == "appassets.androidplatform.net") return false
                 try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: Exception) { }
@@ -49,7 +50,8 @@ class MainActivity : Activity() {
         web.webChromeClient = WebChromeClient()
 
         val banner = FrameLayout(this)
-        val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#0A0E1F")) }
+        val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        web.visibility = View.INVISIBLE // a tela de abertura (logo) fica até o jogo carregar
         raiz.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         raiz.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(raiz)

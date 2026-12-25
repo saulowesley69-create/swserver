@@ -227,6 +227,22 @@ img{-webkit-user-drag:none;pointer-events:auto}
 #shopList .shc .buy{min-width:92px;height:44px;font:inherit;font-size:17px;background:#3ad86a;color:#06240f;border:3px solid #070918;box-shadow:inset 0 -4px 0 #1f8a40,inset 0 3px 0 #a8ffc0;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px}
 #shopList .shc .buy img{width:18px;image-rendering:pixelated}#shopList .shc .buy:disabled{background:#4a5070;color:#c8cce0;box-shadow:inset 0 -4px 0 #30344a}
 #sTitle .big{height:50px;font-size:21px;margin:6px 0}#sTitle .big.daily .dl2{font-size:11px}#sTitle .logo{margin:0}#sTitle .pxart{width:96px;height:96px}
+.stars{position:relative}.stars img{transform:scale(0) rotate(-40deg);transition:transform .55s cubic-bezier(.2,1.9,.35,1),opacity .25s}
+.stars img.on{transform:scale(1) rotate(0)}.stars img.gold.on{animation:stglow 1.6s ease-in-out .6s infinite}.stars img.off.on{opacity:.45}
+.stars img:nth-child(2){margin-top:-14px}
+.spark{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;pointer-events:none;background:#fff;box-shadow:0 -26px 0 #ffd84a,0 26px 0 #ffd84a,-26px 0 0 #ffd84a,26px 0 0 #ffd84a,-18px -18px 0 #fff3b0,18px -18px 0 #fff3b0,-18px 18px 0 #fff3b0,18px 18px 0 #fff3b0;animation:spk .65s ease-out forwards}
+@keyframes spk{from{transform:scale(.2);opacity:1}to{transform:scale(2.2);opacity:0}}
+@keyframes stglow{50%{filter:drop-shadow(0 0 16px rgba(255,210,90,.95)) brightness(1.15)}}
+.omw{position:relative;width:64px;height:76px}.omw img{position:absolute;left:0;top:0;width:64px;image-rendering:pixelated}.omw .omoff{opacity:0}
+#omIc.drain{animation:drain 1.3s ease-in forwards}#omIc.drain+.omoff{animation:offin .4s 1s forwards}
+@keyframes drain{0%{transform:none}10%{transform:translateX(-5px) rotate(-6deg)}20%{transform:translateX(5px) rotate(6deg)}30%{transform:translateX(-5px)}40%{transform:translateX(4px);filter:brightness(2)}55%{transform:scale(1.25);filter:brightness(3) drop-shadow(0 0 14px #ffd84a)}100%{transform:translateY(60px) scale(.3) rotate(80deg);opacity:0}}
+@keyframes offin{to{opacity:.8}}
+#boot{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 80% at 50% 35%,#1b1f4a 0%,#0a0e1f 62%);display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity .45s}
+#boot.out{opacity:0;pointer-events:none}.bt-in{display:flex;flex-direction:column;align-items:center;gap:10px}
+.bt-in img{width:96px;image-rendering:pixelated;animation:ldspin 1.2s ease-in-out infinite;filter:drop-shadow(0 0 18px #35e6ff)}
+.bt-logo{font-size:52px;letter-spacing:8px;background:linear-gradient(90deg,#35e6ff,#8aa8ff,#ff6ad5);-webkit-background-clip:text;color:transparent;filter:drop-shadow(3px 3px 0 #070918)}
+.bt-bar{width:200px;height:12px;background:rgba(255,255,255,.1);border:3px solid #070918;margin-top:10px}.bt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#35e6ff,#7af6ff);transition:width .25s}
+#btTxt{font-size:15px;opacity:.7}.bt-sw{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-size:13px;letter-spacing:3px;opacity:.45}
 </style>
 </head>
 <body>
@@ -244,6 +260,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
   </div>
 </div>
 
+<div id="boot"><div class="bt-in"><img src="img/crystal_on.png" alt=""><div class="bt-logo">LUMO</div><div class="bt-bar"><i id="btFill"></i></div><small id="btTxt">0%</small></div><div class="bt-sw">SW GAMES STUDIOS</div></div>
 <div class="screen on" id="sTitle">
   <span class="lives tlives"></span><span id="bStore" style="display:none"><span id="bStoreT"></span></span>
   <div class="coinchip"><img src="img/coin.png" alt=""><span class="coinv">0</span><i class="plus">+</i></div>
@@ -261,7 +278,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 
 
 <div class="pop" id="pLevel"><div class="card lp"><button class="lpx" id="lpX">✕</button><small id="lpW"></small><h2 id="lpT"></h2><div class="lps" id="lpS"></div><p id="lpG"></p><p class="lpm" id="lpM"></p><div class="lives"></div><button class="big" id="lpP">Jogar</button></div></div>
-<div class="pop" id="pOut"><div class="card"><h2 id="omT"></h2><img src="img/energy_off.png" alt="" style="width:52px;image-rendering:pixelated"><p id="omS"></p><button class="big" id="omAd"></button><button class="big alt" id="omRetry"></button><button class="big alt" id="omQuit" style="height:46px;font-size:16px"></button></div></div>
+<div class="pop" id="pOut"><div class="card"><h2 id="omT"></h2><div class="omw"><img id="omIc" src="img/energy.png" alt=""><img class="omoff" src="img/energy_off.png" alt=""></div><p id="omS"></p><button class="big" id="omAd"></button><button class="big alt" id="omRetry"></button><button class="big alt" id="omQuit" style="height:46px;font-size:16px"></button></div></div>
 <div class="pop" id="pNoLife"><div class="card"><h2 id="nlH"></h2><img src="img/energy_off.png" alt="" style="width:64px;image-rendering:pixelated"><p id="nlT"></p><button class="big" id="nlAd"></button><button class="big alt" id="nlOk"></button></div></div>
 <div class="pop load" id="pLoad"><img class="ldc" src="img/crystal_on.png" alt=""><small id="ldW"></small><h2 id="ldT"></h2><div class="ldbar"><i></i></div></div>
 <div class="screen over" id="sWin"><div class="card">
