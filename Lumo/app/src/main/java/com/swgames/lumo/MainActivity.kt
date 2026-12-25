@@ -65,6 +65,7 @@ class MainActivity : Activity() {
 
         if (saved == null || web.restoreState(saved) == null) web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         ads.iniciar()
+        val loja = Loja(this, web) { ads.desligar() }; web.addJavascriptInterface(loja, "LumoShop"); loja.iniciar()
         nat.playGames()
         Lembrete.canal(this)
         // Android 13+: pede permissão de notificação na segunda vez que o jogo abre (não logo de cara)

@@ -81,7 +81,7 @@
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let hintsN = 0, goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
-    $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('shop'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
+    $('tSub').textContent = T('sub'); $('bStoreT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('shop'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
     $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); try { $('bMusic').textContent = save.music !== false ? T('musOn') : T('musOff'); } catch (e) { } $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
@@ -194,8 +194,8 @@
   function lives() { const v = save.lv, now = Date.now(); if (v.n >= LIVES) { v.n = LIVES; v.t = now; return LIVES; } const k = Math.floor((now - v.t) / REGEN); if (k > 0) { v.n = Math.min(LIVES, v.n + k); v.t = v.n >= LIVES ? now : v.t + k * REGEN; persist(); } return v.n; }
   function lifeWait() { const ms = Math.max(0, REGEN - (Date.now() - save.lv.t)), m = Math.floor(ms / 60e3), sx = Math.floor(ms / 1e3) % 60; return m + ':' + String(sx).padStart(2, '0'); }
   function loseLife() { lives(); if (save.lv.n >= LIVES) save.lv.t = Date.now(); save.lv.n = Math.max(0, save.lv.n - 1); persist(); toast(T('lifeLost')); livesUi(); }
-  function livesUi() { const n = lives(), h = '<img src="img/energy.png" alt=""><b>' + n + '</b>' + (n < LIVES ? '<small>' + lifeWait() + '</small>' : ''); document.querySelectorAll('.lives').forEach(e => e.innerHTML = h); }
-  setInterval(() => { if (screen === 'levels' || screen === 'title' || $('pNoLife').classList.contains('on')) { livesUi(); if ($('pNoLife').classList.contains('on')) { if (lives() > 0) closePop('pNoLife'); else $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); } } }, 1000);
+  function livesUi() { const n = lives(), h = '<img src="img/energy.png" alt=""><b>' + n + '</b>' + (n < LIVES ? '<small>' + lifeWait() + '</small>' : '') + '<i class="plus">+</i>'; document.querySelectorAll('.lives').forEach(e => e.innerHTML = h); }
+  setInterval(() => { if (screen === 'levels' || screen === 'title' || screen === 'shop' || $('pNoLife').classList.contains('on')) { livesUi(); if ($('pNoLife').classList.contains('on')) { if (lives() > 0) closePop('pNoLife'); else $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); } } }, 1000);
   // limite de jogadas: só nas fases principais a partir da 6ª
   const MV = { lim: 0, used: 0, extra: 0 };
   function movesFor(Lv, i) { if (i < 5) return 0; let opt = Lv.rotSol.length; for (const c of Lv.sol) opt += c.t || 1; return Math.max(8, Math.ceil(opt * 1.8) + 5); }
@@ -250,7 +250,7 @@
     $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if (mode === 'main' && save.rstL === cur && (save.rst || 0) >= 50) unlock('secreta'); if (mode === 'main') { save.rst = 0; save.rstL = -1; } persist(); if (mode === 'main') setTimeout(achCheck, 1200);
   }
   function maybeAd(done) {
-    const A = window.LumoAds, now = Date.now(); if (!A || !A.isReady || save.wins < 3 || save.wins % 3 !== 0 || now - save.lastAd < 90000 || !A.isReady()) { done(); return; }
+    const A = window.LumoAds, now = Date.now(); if (save.noAds || !A || !A.isReady || save.wins < 3 || save.wins % 3 !== 0 || now - save.lastAd < 90000 || !A.isReady()) { done(); return; }
     save.lastAd = now; persist(); let fin = false; const go = () => { if (!fin) { fin = true; done(); } }; window.AdDone = go; setTimeout(go, 45000); A.show();
   }
   function next() { maybeAd(() => { const n = Math.min(cur + 1, LV.TOTAL - 1); if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(n); }); }
@@ -552,16 +552,39 @@
   function showGain(g) { const el = $('wCoins'); if (!el) return; if (g > 0) { el.innerHTML = '<img src="img/coin.png" alt="">' + T('gain').replace('{n}', g); el.style.display = ''; } else el.style.display = 'none'; updCoins(); }
   function updCoins() { document.querySelectorAll('.coinv').forEach(e => e.textContent = save.coins); }
   let shopRaf = 0;
-  function openShop() {
-    $('tShop').textContent = T('shop'); $('shopBack').textContent = T('back'); $('shopHow').textContent = T('howCoins'); updCoins();
-    const box = $('shopList'); box.innerHTML = '';
+  // ---------- loja: energia, moedas (compra real) e sem anúncios ----------
+  Object.assign(TXT.pt, { store: 'Loja', tEn: 'Energia', tCo: 'Moedas', tLi: 'Luzes', en1: '+1 energia', en5: 'Encher energia', enHow: 'Energia recarrega sozinha a cada 20 min, ou compre com moedas.', coS: 'Saquinho', coM: 'Baú', coL: 'Tesouro', popular: 'MAIS VENDIDO', best: 'MELHOR OFERTA', noAdsT: 'Sem anúncios', noAdsD: 'Tira o banner e os anúncios entre as fases. Para sempre!', owned: 'Comprado', soon: 'Em breve', buyOk: 'Compra feita! Valeu!', buyFail: 'Compra não concluída.', fullEn: 'Energia cheia!' });
+  Object.assign(TXT.en, { store: 'Shop', tEn: 'Energy', tCo: 'Coins', tLi: 'Lights', en1: '+1 energy', en5: 'Refill energy', enHow: 'Energy recharges every 20 min, or buy it with coins.', coS: 'Pouch', coM: 'Chest', coL: 'Treasure', popular: 'BEST SELLER', best: 'BEST VALUE', noAdsT: 'No ads', noAdsD: 'Removes the banner and ads between levels. Forever!', owned: 'Owned', soon: 'Soon', buyOk: 'Purchase done! Thanks!', buyFail: 'Purchase not completed.', fullEn: 'Energy is full!' });
+  const PACKS = [{ id: 'lumo_coins_s', n: 1000, k: 'coS' }, { id: 'lumo_coins_m', n: 3000, k: 'coM', tag: 'popular' }, { id: 'lumo_coins_l', n: 8000, k: 'coL', tag: 'best' }];
+  const EN = [{ id: 'e1', n: 1, price: 200 }, { id: 'e5', n: 5, price: 800 }];
+  let shopTab = 'en', shopFrom = 'title';
+  const storePrices = () => { try { return JSON.parse(window.LumoShop ? LumoShop.prices() : '{}') || {}; } catch (e) { return {}; } };
+  window.LumoPrices = () => { if (screen === 'shop') openShop(shopTab, true); };
+  window.LumoOwned = id => { if (id === 'lumo_noads' && !save.noAds) { save.noAds = true; persist(); if (screen === 'shop') openShop(shopTab, true); } };
+  window.LumoBuy = (id, ok) => { const pk = PACKS.find(p => p.id === id); if (ok && pk) { save.coins += pk.n; persist(); updCoins(); showGain(pk.n); toast(T('buyOk')); sfx.win(); if (screen === 'shop') openShop(shopTab, true); } else if (!ok) toast(T('buyFail')); };
+  if (window.LumoAds && LumoAds.noAds && LumoAds.noAds()) save.noAds = true;
+  function shopCard(icon, title, desc, btnHtml, onBuy, extra) { const c = document.createElement('div'); c.className = 'shc' + (extra || ''); c.innerHTML = '<div class="shi">' + icon + '</div><div class="sht"><b>' + title + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</div>'; const b = document.createElement('button'); b.className = 'buy'; b.innerHTML = btnHtml; if (onBuy) b.onclick = () => { sfx.click(); onBuy(); }; else b.disabled = true; c.appendChild(b); return c; }
+  function openShop(tab, keep) {
+    if (tab) shopTab = tab; if (!keep && screen !== 'shop') shopFrom = screen === 'levels' ? 'levels' : 'title';
+    ['en', 'co', 'li'].forEach(t => { $('sht_' + t).classList.toggle('on', t === shopTab); $('sht_' + t).textContent = T('t' + t[0].toUpperCase() + t[1]); });
+    $('tShop').textContent = T('store'); $('shopBack').textContent = T('back'); updCoins(); livesUi();
+    if (shopTab !== 'li') { const box = $('shopList'); box.innerHTML = ''; cancelAnimationFrame(shopRaf);
+      if (shopTab === 'en') { $('shopHow').textContent = T('enHow');
+        for (const e of EN) { const full = lives() >= LIVES; box.appendChild(shopCard('<img src="img/energy.png" alt="">' + (e.n > 1 ? '<i>x' + e.n + '</i>' : ''), T(e.id === 'e1' ? 'en1' : 'en5'), '', full ? T('full') : '<img src="img/coin.png" alt="">' + e.price, full ? null : () => { if (save.coins < e.price) { toast(T('noCoins')); sfx.err(); return; } lives(); save.coins -= e.price; save.lv.n = Math.min(LIVES, save.lv.n + e.n); if (save.lv.n >= LIVES) save.lv.t = Date.now(); persist(); sfx.win(); toast(T('bought')); openShop('en', true); })); }
+      } else { $('shopHow').textContent = ''; const pr = storePrices();
+        box.appendChild(shopCard('<img src="img/noads.png" alt="">', T('noAdsT'), T('noAdsD'), save.noAds ? T('owned') : (pr.lumo_noads || T('soon')), save.noAds || !pr.lumo_noads ? null : () => LumoShop.buy('lumo_noads'), ' gold'));
+        for (const pk of PACKS) box.appendChild(shopCard('<img src="img/coin.png" alt=""><i>' + (pk.n >= 3000 ? (pk.n >= 8000 ? '+++' : '++') : '') + '</i>', T(pk.k) + ' · ' + pk.n.toLocaleString(save.lang === 'en' ? 'en' : 'pt-BR'), pk.tag ? '<span class="shtag">' + T(pk.tag) + '</span>' : '', pr[pk.id] || T('soon'), pr[pk.id] ? () => LumoShop.buy(pk.id) : null));
+      }
+      screen = 'shop'; show('sShop'); return; }
+    $('tShop').textContent = T('store'); $('shopBack').textContent = T('back'); $('shopHow').textContent = T('howCoins'); updCoins();
+    const box = $('shopList'); box.innerHTML = ''; if (!keep && screen !== 'shop') shopFrom = screen === 'levels' ? 'levels' : 'title';
     for (const sk of SKINS) {
       const own = save.skins.includes(sk.id), on = save.skin === sk.id, card = document.createElement('div'); card.className = 'skc' + (on ? ' on' : '');
       const cv2 = document.createElement('canvas'); cv2.width = 160; cv2.height = 60; cv2.dataset.sk = sk.id; card.appendChild(cv2);
       const nm = document.createElement('b'); nm.textContent = T('s_' + sk.id); card.appendChild(nm);
       const bt = document.createElement('button'); bt.className = own ? (on ? 'dim' : '') : 'buy';
       bt.innerHTML = own ? (on ? T('using') : T('equip')) : '<img src="img/coin.png" alt="">' + sk.price;
-      bt.onclick = () => { sfx.click(); if (own) { save.skin = sk.id; persist(); openShop(); return; } if (save.coins < sk.price) { toast(T('noCoins')); sfx.err(); return; } save.coins -= sk.price; save.skins.push(sk.id); save.skin = sk.id; persist(); toast(T('bought')); sfx.win(); openShop(); };
+      bt.onclick = () => { sfx.click(); if (own) { save.skin = sk.id; persist(); openShop('li', true); return; } if (save.coins < sk.price) { toast(T('noCoins')); sfx.err(); return; } save.coins -= sk.price; save.skins.push(sk.id); save.skin = sk.id; persist(); toast(T('bought')); sfx.win(); openShop('li', true); };
       card.appendChild(bt);
       if (sk.custom && own) {
         const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 359; r.value = save.cHue; r.className = 'hue'; r.oninput = () => { save.cHue = +r.value; persist(); };
@@ -581,8 +604,9 @@
       g.globalAlpha = 1; if (artOk) { const ti = TINT.crystal_on[skinIdxOf(cv2.dataset.sk, t)]; if (ti) g.drawImage(ti, 136, 30, 28, 28); }
     });
   }
-  $('bShop').onclick = () => { sfx.click(); openShop(); };
-  $('shopBack').onclick = () => { sfx.click(); toTitle(); };
+  $('bShop').onclick = () => { sfx.click(); openShop('li'); }; $('bStore').onclick = () => { sfx.click(); openShop('en'); }; ['en', 'co', 'li'].forEach(t => $('sht_' + t).onclick = () => { sfx.click(); openShop(t, true); });
+  document.addEventListener('click', e => { const l = e.target.closest('.lives'); if (l && !l.closest('#sShop')) { e.stopPropagation(); sfx.click(); closePop('pLevel'); closePop('pNoLife'); openShop('en'); return; } const c = e.target.closest('.coinchip'); if (c && !c.closest('#sShop')) { sfx.click(); openShop('co'); } }, true);
+  $('shopBack').onclick = () => { sfx.click(); shopFrom === 'levels' ? buildLevels() : toTitle(); };
   setTimeout(updCoins, 300);
   function copyText(t) { try { if (window.LumoNative && window.LumoNative.copy) { window.LumoNative.copy(t); return; } } catch (e) { } try { navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } }
   // ---------- desafio diário: uma fase nova por dia, igual para todo mundo ----------
@@ -650,7 +674,7 @@
     show('lv'); screen = 'levels'; const scr = $('lv'); requestAnimationFrame(() => { scr.scrollTop = g.offsetTop + pts[un].y * sc - scr.clientHeight * .55; });
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { $('shopBack').click(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
   function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : mode === 'daily' ? T('back') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }

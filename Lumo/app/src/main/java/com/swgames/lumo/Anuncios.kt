@@ -31,6 +31,11 @@ class Anuncios(private val act: Activity, private val banner: FrameLayout, priva
     private var carregandoRec = false
     private var iniciado = false
     private val h = Handler(Looper.getMainLooper())
+    private val pref = act.getSharedPreferences("lumo", Activity.MODE_PRIVATE)
+    private fun semAds() = pref.getBoolean("semAds", false)
+    // chamado quando a pessoa compra "sem anúncios": some o banner e a tela cheia entre fases
+    fun desligar() { pref.edit().putBoolean("semAds", true).apply(); act.runOnUiThread { banner.removeAllViews(); banner.visibility = android.view.View.GONE }; inter = null }
+    @JavascriptInterface fun noAds(): Boolean = semAds()
 
     fun iniciar() {
         // consentimento (obrigatorio na Europa e no Reino Unido; no Brasil normalmente nem aparece)
@@ -47,6 +52,7 @@ class Anuncios(private val act: Activity, private val banner: FrameLayout, priva
     }
 
     private fun criarBanner() {
+        if (semAds()) { banner.visibility = android.view.View.GONE; return }
         val dm = DisplayMetrics(); @Suppress("DEPRECATION") act.windowManager.defaultDisplay.getMetrics(dm)
         val largura = (dm.widthPixels / dm.density).toInt()
         val v = AdView(act)
@@ -80,7 +86,7 @@ class Anuncios(private val act: Activity, private val banner: FrameLayout, priva
     @JavascriptInterface fun privacyOptions() {
         h.post { UserMessagingPlatform.showPrivacyOptionsForm(act) { _ -> } }
     }
-    @JavascriptInterface fun isReady(): Boolean = inter != null
+    @JavascriptInterface fun isReady(): Boolean = inter != null && !semAds()
     @JavascriptInterface fun rewardReady(): Boolean = rec != null
 
     @JavascriptInterface fun show() {
