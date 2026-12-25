@@ -390,10 +390,15 @@
     } finally { ICONING = false; sim = sv; }
   }
   // ---- tela da comunidade ----
+  // ---------- dificuldade pela porcentagem de quem passa ----------
+  Object.assign(TXT.pt, { tTop: 'Top 10', tr0: 'NOVA', tr1: 'FÁCIL', tr2: 'NORMAL', tr3: 'DIFÍCIL', tr4: 'INSANA', tr5: 'EXTREMA', tr6: 'IMPOSSÍVEL', trX: 'NINGUÉM ZEROU', beatBy: '{n} zeraram', pExt: 'Fases Extremas/Impossíveis zeradas', topInfo: 'As 10 fases mais difíceis do mundo' });
+  Object.assign(TXT.en, { tTop: 'Top 10', tr0: 'NEW', tr1: 'EASY', tr2: 'NORMAL', tr3: 'HARD', tr4: 'INSANE', tr5: 'EXTREME', tr6: 'IMPOSSIBLE', trX: 'UNBEATEN', beatBy: '{n} beat it', pExt: 'Extreme/Impossible levels beaten', topInfo: "The world's 10 hardest levels" });
+  function tierOf(m) { const p = m.qplays || 0, w = m.qwins || 0; if (p < 10) return 0; if (!w) return 'X'; const r = w / p; return r >= .5 ? 1 : r >= .25 ? 2 : r >= .1 ? 3 : r >= .03 ? 4 : r >= .01 ? 5 : 6; }
+  function tierTag(m) { const t = tierOf(m), e = document.createElement('span'); e.className = 'tag tr tr' + t; e.textContent = T('tr' + t); return e; }
   let ONL = null, commTab = 'new', commOff = 0, commList = [];
   function openComm(tab) {
     if (tab) { commTab = tab; commOff = 0; commList = []; }
-    ['new', 'pop', 'hard'].forEach(t => $('ct_' + t).classList.toggle('on', t === commTab));
+    ['new', 'pop', 'hard', 'top'].forEach(t => $('ct_' + t).classList.toggle('on', t === commTab)); $('ct_top').textContent = T('tTop');
     $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + T('tHard'); $('tComm').textContent = T('comm'); $('commBack').textContent = T('back');
     screen = 'comm'; show('sComm'); if (!commList.length) commLoad(); else commRender();
   }
@@ -406,13 +411,15 @@
   function commRender(more) {
     const box = $('commList'); box.innerHTML = '';
     if (!commList.length) { const e = document.createElement('div'); e.className = 'emp'; e.textContent = T('none'); box.appendChild(e); }
+    if (commTab === 'top' && commList.length) { const h = document.createElement('div'); h.className = 'emp'; h.textContent = T('topInfo'); box.appendChild(h); }
+    let rank = 0;
     for (const lv of commList) {
-      const row = document.createElement('div'); row.className = 'mi cm' + (lv.hardcore ? ' hc' : '');
+      rank++; const row = document.createElement('div'); row.className = 'mi cm' + (lv.hardcore ? ' hc' : '');
       const th = document.createElement('canvas'); th.className = 'thumb'; th.width = th.height = 168; try { const d = LV.decode(lv.thumb, { puzzle: true }); if (d.L) drawThumb(th, d.L); } catch (e) { }
-      const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = lv.name || T('noName'); nm.appendChild(tt);
+      const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = (commTab === 'top' ? '#' + rank + ' ' : '') + (lv.name || T('noName')); nm.appendChild(tt);
       if (lv.hardcore) { const tg = document.createElement('span'); tg.className = 'tag hard'; tg.innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + 'HARDCORE'; nm.appendChild(tg); const bd = document.createElement('img'); bd.className = 'hcb'; bd.src = 'img/hardcore.png'; th.after && 0; row.classList.add('hasb'); row.appendChild(bd); }
       if (save.hw[lv.id] || (save.ow && save.ow[lv.id])) { const tg = document.createElement('span'); tg.className = 'tag ok'; tg.textContent = T('done'); nm.appendChild(tg); }
-      const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; const rw = document.createElement('span'); rw.className = 'tag rw'; rw.innerHTML = '<img src="img/coin.png" alt="">' + commReward(lv); nm.appendChild(rw); sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : ''); nm.appendChild(sm);
+      nm.appendChild(tierTag(lv)); const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; const rw = document.createElement('span'); rw.className = 'tag rw'; rw.innerHTML = '<img src="img/coin.png" alt="">' + commReward(lv); nm.appendChild(rw); sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : '') + (commTab === 'top' ? ' · ' + T('beatBy').replace('{n}', lv.qwins || 0) : ''); nm.appendChild(sm);
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { sfx.click(); commPlay(lv, bp); };
       row.append(th, nm, bp); box.appendChild(row);
     }
@@ -430,7 +437,7 @@
     if (!ONL) return; const m = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (MASK[y][x] !== 1 && M[y][x]) m.push([x, y, M[y][x]]);
     const id = ONL.id, hard = ONL.meta.hardcore, meta = ONL.meta, hn = hintsN, r = await api('win', { id, m });
     if (r && r.err === 'net') { save.pendW = (save.pendW || []).filter(p => p.id !== id).concat([{ id, m, meta, hn }]).slice(-20); persist(); return; }
-    if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = Math.max(2, commReward(ONL.meta) - hintsN * 4); save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); achRemote(); }
+    if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = Math.max(2, commReward(ONL.meta) - hintsN * 4); save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; { const t = tierOf(ONL.meta); if (t === 5 || t === 6) { save.xw = save.xw || {}; save.xw[id] = 1; } } persist(); achCheck(); achRemote(); }
   }
   // recompensa da comunidade: cresce com a dificuldade; hardcore vale bem mais, e mais ainda se quase ninguém zerou
   function commReward(m) { const d = (m && m.diff) || 1, qp = (m && m.qplays) || 0, pct = qp >= 10 && m.qwins >= 1 ? m.qwins / qp : 1; if (m && m.hardcore) return 60 + d * 10 + (pct < .1 ? 60 : pct < .25 ? 30 : 0); return 10 + d * 3; }
@@ -450,7 +457,7 @@
   $('bPubOk').onclick = () => { sfx.click(); doPub(); };
   $('bPubCancel').onclick = () => { sfx.click(); closePub(); };
   $('bComm').onclick = () => { sfx.click(); openComm(commTab); };
-  ['new', 'pop', 'hard'].forEach(t => $('ct_' + t).onclick = () => { sfx.click(); openComm(t); });
+  ['new', 'pop', 'hard', 'top'].forEach(t => $('ct_' + t).onclick = () => { sfx.click(); openComm(t); });
   $('commMore').onclick = () => { sfx.click(); commLoad(); };
   $('commBack').onclick = () => { sfx.click(); toTitle(); };
   $('bReport').onclick = async () => { if (!ONL) return; sfx.click(); const r = await api('report', { id: ONL.id }); toast(r.ok ? T('reported') : T('offline')); closePause(); };
@@ -477,7 +484,7 @@
     let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
     $('tProf').textContent = T('prof'); $('profName').value = save.pname; $('bProfSave').textContent = T('pSave'); $('profBack').textContent = T('back');
-    const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length);
+    const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length) + row('pExt', Object.keys(save.xw || {}).length);
     $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); $('profId').textContent = T('pid') + ': ' + save.pid; $('profId').onclick = () => { copyText(save.pid); toast(T('idCopied')); sfx.click(); }; screen = 'prof'; show('sProf');
     const r = await api('me'); if (screen !== 'prof') return;
     $('profStats').innerHTML = base + row('pPub', r.err ? '-' : r.published) + row('pPlays', r.err ? '-' : (r.totalPlays != null ? r.totalPlays : r.maxPlays));

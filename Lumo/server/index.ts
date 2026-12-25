@@ -52,12 +52,13 @@ Deno.serve(async (req) => {
   const a = b.action, player = b.player;
   try {
     if (a === "list") {
-      const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : "new"; const off = Math.max(0, Math.min(5000, Number(b.offset) | 0));
+      const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : b.tab === "top" ? "top" : "new"; const off = Math.max(0, Math.min(5000, Number(b.offset) | 0));
       let q = db.from("levels").select(COLS + ",puzzle").eq("hidden", false);
-      if (tab === "hard") q = q.eq("hardcore", true).order("plays", { ascending: false }).order("created_at", { ascending: false });
+      if (tab === "top") { if (off > 0) return out({ levels: [] }); q = q.gte("qplays", 20).gte("qwins", 1).order("wr", { ascending: true }).order("qplays", { ascending: false }); }
+      else if (tab === "hard") q = q.eq("hardcore", true).order("plays", { ascending: false }).order("created_at", { ascending: false });
       else if (tab === "pop") q = q.order("plays", { ascending: false }).order("created_at", { ascending: false });
       else q = q.order("created_at", { ascending: false });
-      const { data, error } = await q.range(off, off + 29); if (error) throw error;
+      const { data, error } = await (tab === "top" ? q.range(0, 9) : q.range(off, off + 29)); if (error) throw error;
       return out({ levels: (data || []).map((l: Record<string, unknown>) => { const { puzzle, ...m } = l; return { ...m, thumb: puzzle }; }) });
     }
     if (a === "campaign") {

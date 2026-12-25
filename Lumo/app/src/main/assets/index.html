@@ -136,7 +136,7 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 #hud .mid b{font-size:24px}#hud .mid small{font-size:14px}.chip{font-size:16px}.pill{font-size:19px}.card h2{font-size:32px}.sub{font-size:19px}#tutB{font-size:18px}#toast{font-size:17px}.mi .nm{font-size:18px}.mi button{font-size:17px}.wh{font-size:18px}
 
 #commList{width:min(340px,92vw);max-height:58vh;overflow:auto;margin:6px 0 10px}
-.ctabs{display:flex;gap:6px;margin:4px 0}.ctabs .pill{font-size:15px;padding:0 10px}.ctabs .pill.on{--bg:#35c8ff;--lo:#1a7fae;--hi:#a6f4ff;--fg:#06101e}
+.ctabs{display:flex;gap:5px;margin:4px 0;max-width:94vw;justify-content:center}.ctabs .pill{font-size:12.5px;padding:0 7px;flex:0 1 auto;white-space:nowrap;min-width:0;margin:0}.ctabs .pill.on{--bg:#35c8ff;--lo:#1a7fae;--hi:#a6f4ff;--fg:#06101e}
 .mi.hc{border-color:#ff5a6a;background:rgba(255,90,106,.10)}
 #pubName,.pubin{width:100%;box-sizing:border-box;height:44px;border-radius:10px;border:2px solid #070918;background:#0d1330;color:#fff;font:inherit;font-size:18px;padding:0 10px;margin:4px 0 10px}
 #bPubHard.hot{--bg:#ff5a6a;--lo:#9e2a36;--hi:#ffb3ba;--fg:#fff}
@@ -171,6 +171,8 @@ img{-webkit-user-drag:none;pointer-events:auto}
 .tag.t0{background:#7f8bb0;color:#0a0e1f}.tag.t1{background:#35c8ff;color:#06101e}.tag.t2{background:#b06bff;color:#fff}.tag.t3{background:#ffd84a;color:#141a3a}.tag.t4{background:#ff5a6a;color:#fff}.tag.t5{background:#141a3a;color:#fff;border:1px solid #fff}
 .apct{display:block;color:#ffd84a;opacity:.85}
 .big.daily{--bg:#b06bff;--lo:#5e2f9e;--hi:#e2c6ff;--fg:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}.big.daily .dl2{font-size:13px;opacity:.85;margin-top:2px}.big.daily.done{--bg:#4a4f72;--lo:#2a2d45;--hi:#8a90b8}
+.tag.tr{color:#fff}.tag.tr0{background:#5a6a8a}.tag.tr1{background:#2fae5a}.tag.tr2{background:#2f8fd6}.tag.tr3{background:#e08a1e}.tag.tr4{background:#d6452f}.tag.tr5{background:#9a2fd6}.tag.tr6{background:#111;box-shadow:0 0 0 1px #ff3b3b inset;color:#ff6b6b}.tag.trX{background:#000;color:#ffd84a}
+#sComm .ctabs #ct_top{--bg:#ffd84a;--lo:#a8841a;--hi:#fff3b0;--fg:#3a2a00}
 </style>
 </head>
 <body>
@@ -243,7 +245,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 </div></div>
 <div class="screen" id="sComm">
   <h2 id="tComm">Comunidade</h2>
-  <div class="ctabs"><button class="pill" id="ct_new">Novas</button><button class="pill" id="ct_pop">Populares</button><button class="pill" id="ct_hard">Hardcore</button></div>
+  <div class="ctabs"><button class="pill" id="ct_new">Novas</button><button class="pill" id="ct_pop">Populares</button><button class="pill" id="ct_hard">Hardcore</button><button class="pill" id="ct_top">Top 10</button></div>
   <div id="commList"></div>
   <button class="big alt" id="commMore" style="height:44px;font-size:16px;margin:4px 0;display:none">Ver mais</button>
   <button class="big alt" id="commBack" style="height:48px;font-size:17px;margin:4px 0">Voltar</button>
