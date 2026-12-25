@@ -197,7 +197,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 #lv{padding-left:0!important;padding-right:0!important;overflow-x:hidden;touch-action:pan-y}
 #lv h2#tLevels{left:0;right:0}
 .mdc{position:absolute;left:0;width:360px;height:1350px;image-rendering:pixelated;pointer-events:none}
-.lives{display:inline-flex;align-items:center;gap:5px;font-size:20px;color:#fff}.lives img{width:24px;image-rendering:pixelated}.lives small{font-size:13px;color:#ffb0c0;margin-left:2px}
+.lives{display:inline-flex;align-items:center;gap:5px;font-size:20px;color:#fff}.lives img{width:20px;image-rendering:pixelated}.lives small{font-size:13px;color:#ffe08a;margin-left:2px}
 .pop{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(4,6,18,.72);flex-direction:column}.pop.on{display:flex;animation:pin .18s ease-out}
 .pop .card{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;animation:cin .28s cubic-bezier(.2,1.6,.4,1)}
 .pop .card h2{margin:0;font-size:34px}.pop .card p{margin:0;font-size:18px;opacity:.9}
@@ -247,8 +247,8 @@ img{-webkit-user-drag:none;pointer-events:auto}
 
 
 <div class="pop" id="pLevel"><div class="card lp"><button class="lpx" id="lpX">✕</button><small id="lpW"></small><h2 id="lpT"></h2><div class="lps" id="lpS"></div><p id="lpG"></p><p class="lpm" id="lpM"></p><div class="lives"></div><button class="big" id="lpP">Jogar</button></div></div>
-<div class="pop" id="pOut"><div class="card"><h2 id="omT"></h2><img src="img/heart_off.png" alt="" style="width:52px;image-rendering:pixelated"><p id="omS"></p><button class="big" id="omAd"></button><button class="big alt" id="omRetry"></button><button class="big alt" id="omQuit" style="height:46px;font-size:16px"></button></div></div>
-<div class="pop" id="pNoLife"><div class="card"><h2 id="nlH"></h2><img src="img/heart_off.png" alt="" style="width:64px;image-rendering:pixelated"><p id="nlT"></p><button class="big" id="nlAd"></button><button class="big alt" id="nlOk"></button></div></div>
+<div class="pop" id="pOut"><div class="card"><h2 id="omT"></h2><img src="img/energy_off.png" alt="" style="width:52px;image-rendering:pixelated"><p id="omS"></p><button class="big" id="omAd"></button><button class="big alt" id="omRetry"></button><button class="big alt" id="omQuit" style="height:46px;font-size:16px"></button></div></div>
+<div class="pop" id="pNoLife"><div class="card"><h2 id="nlH"></h2><img src="img/energy_off.png" alt="" style="width:64px;image-rendering:pixelated"><p id="nlT"></p><button class="big" id="nlAd"></button><button class="big alt" id="nlOk"></button></div></div>
 <div class="pop load" id="pLoad"><img class="ldc" src="img/crystal_on.png" alt=""><small id="ldW"></small><h2 id="ldT"></h2><div class="ldbar"><i></i></div></div>
 <div class="screen over" id="sWin"><div class="card">
   <h2 id="tWin">Fase completa!</h2>
