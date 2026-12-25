@@ -565,14 +565,40 @@
   setTimeout(loadDaily, 800); setTimeout(dailyBtn, 300);
   if (!MUS_ON && $('bMusic')) $('bMusic').style.display = 'none';
   // ---------- menus ----------
+  // ---------- mapa das fases (estilo trilha, de baixo pra cima) ----------
+  const WN = { pt: ['Vale Cristal', 'Floresta Neon', 'Deserto dos Espelhos', 'Geleira Prisma', 'Cavernas de Lava', 'Ilhas no Céu', 'Cidade Holográfica', 'Recife Luminoso', 'Pântano dos Vagalumes', 'Estação Estelar'],
+    en: ['Crystal Valley', 'Neon Forest', 'Mirror Desert', 'Prism Glacier', 'Lava Caves', 'Sky Islands', 'Hologram City', 'Glow Reef', 'Firefly Swamp', 'Star Station'] };
+  const WC = ['#4caf5a', '#163a3e', '#e9c27a', '#e8f3fb', '#3a2624', '#7cc6f2', '#1c1d3a', '#15467a', '#22412e', '#120c2e'];
+  const WNODE = ['#35c8ff', '#ff4fd8', '#ff9a2a', '#4aa8ff', '#ff5a3a', '#ff6a8a', '#b45aff', '#2ad8c8', '#c8e83a', '#8a6aff'];
+  const SEC = 1350, STEP = 82, FIRST = 110;
+  function mapPos(i) { const w = Math.floor(i / PER_WORLD), k = i % PER_WORLD, nW = Math.ceil(LV.TOTAL / PER_WORLD); const yb = w * SEC + FIRST + k * STEP; return { x: 180 + 72 * Math.sin(i * 0.95 + 0.6), y: nW * SEC - yb }; }
   function buildLevels() {
-    const g = $('lvgrid'); g.innerHTML = ''; const un = unlocked();
-    for (let i = 0; i < LV.TOTAL; i++) {
-      if (i % PER_WORLD === 0) { const h = document.createElement('div'); h.className = 'wh'; h.textContent = T('world') + ' ' + (i / PER_WORLD + 1); g.appendChild(h); }
-      const b = document.createElement('button'), st = starsOf(i); b.className = 'lb' + (i > un ? ' lock' : '') + (i === un ? ' cur' : ''); b.innerHTML = (i > un ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>' : (i + 1)) + '<small>' + (i > un ? '' : '\u2605'.repeat(st) + '\u2606'.repeat(3 - st)) + '</small>';
-      if (i <= un) b.onclick = () => { sfx.click(); load(i); }; g.appendChild(b);
+    const g = $('lvgrid'); g.innerHTML = ''; g.className = 'map'; const un = unlocked(), nW = Math.ceil(LV.TOTAL / PER_WORLD), H = nW * SEC;
+    const sc = Math.min(g.parentNode.clientWidth || innerWidth, 480) / 360; g.style.width = 360 * sc + 'px'; g.style.height = H * sc + 'px';
+    const inner = document.createElement('div'); inner.className = 'mapin'; inner.style.transform = 'scale(' + sc + ')'; inner.style.height = H + 'px'; g.appendChild(inner);
+    const lang = save.lang === 'en' ? 'en' : 'pt';
+    for (let w = 0; w < nW; w++) {
+      const bg = document.createElement('div'); bg.className = 'mbg'; bg.style.top = (H - (w + 1) * SEC) + 'px'; bg.style.backgroundImage = 'url(img/map/w' + (w + 1) + '.png)'; inner.appendChild(bg);
+      if (w > 0) { const f = document.createElement('div'); f.className = 'mfade'; f.style.top = (H - w * SEC - 40) + 'px'; f.style.background = 'linear-gradient(' + WC[w] + ',' + WC[w - 1] + ')'; inner.appendChild(f); }
     }
-    show('lv'); screen = 'levels'; const c = g.querySelector('.cur'); if (c) setTimeout(() => c.scrollIntoView({ block: 'center' }), 30);
+    // trilha
+    const pts = []; for (let i = 0; i < LV.TOTAL; i++) pts.push(mapPos(i));
+    const curve = arr => { let d = 'M' + arr[0].x + ' ' + arr[0].y; for (let i = 1; i < arr.length; i++) { const p0 = arr[Math.max(0, i - 2)], p1 = arr[i - 1], p2 = arr[i], p3 = arr[Math.min(arr.length - 1, i + 1)]; d += ' C' + (p1.x + (p2.x - p0.x) / 6).toFixed(1) + ' ' + (p1.y + (p2.y - p0.y) / 6).toFixed(1) + ' ' + (p2.x - (p3.x - p1.x) / 6).toFixed(1) + ' ' + (p2.y - (p3.y - p1.y) / 6).toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1); } return d; };
+    const all = curve(pts), lit = curve(pts.slice(0, un + 1));
+    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="26" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#f3ead2" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#d8c9a4" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/>' + (un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round" class="mbeam"/>' : '') + '</svg>');
+    // placas dos mundos
+    for (let w = 0; w < nW; w++) { const pl = document.createElement('div'); pl.className = 'mplate'; pl.style.top = (H - w * SEC - 62) + 'px'; pl.innerHTML = '<small>' + T('world').toUpperCase() + ' ' + (w + 1) + '</small>' + WN[lang][w]; pl.style.setProperty('--wc', WNODE[w]); inner.appendChild(pl); }
+    // fases
+    for (let i = 0; i < LV.TOTAL; i++) {
+      const p = pts[i], st = starsOf(i), b = document.createElement('button'); b.className = 'mn' + (i > un ? ' lock' : '') + (i === un ? ' cur' : '') + (st === 3 ? ' full' : '');
+      b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; b.style.setProperty('--nc', WNODE[world(i)]);
+      b.innerHTML = '<span class="mnum">' + (i > un ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : (i + 1)) + '</span>' + (i < un || st ? '<span class="mst">' + [0, 1, 2].map(k => '<img src="img/star_' + (k < st ? 'on' : 'off') + '.png" alt="">').join('') + '</span>' : '');
+      if (i === un) b.insertAdjacentHTML('beforeend', '<img class="mav" src="img/crystal_on.png" alt="">');
+      if (i <= un) b.onclick = () => { sfx.click(); load(i); };
+      inner.appendChild(b);
+    }
+    let tot = 0; for (let i = 0; i < LV.TOTAL; i++) tot += starsOf(i); $('tLevels').innerHTML = T('levels') + ' <span class="mtot"><img src="img/star_on.png" alt="">' + tot + '/' + LV.TOTAL * 3 + '</span>';
+    show('lv'); screen = 'levels'; const scr = $('lv'); requestAnimationFrame(() => { scr.scrollTop = g.offsetTop + pts[un].y * sc - scr.clientHeight * .55; });
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
   window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
