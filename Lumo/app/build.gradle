@@ -34,8 +34,8 @@ android {
         buildConfigField 'String', 'ADMOB_BANNER', "\"${ADMOB_BANNER}\""
         buildConfigField 'String', 'ADMOB_INTERSTITIAL', "\"${ADMOB_INTERSTITIAL}\""
         buildConfigField 'String', 'ADMOB_REWARDED', "\"${ADMOB_REWARDED}\""
-        versionCode 9
-        versionName '1.2.4'
+        versionCode 10
+        versionName '1.2.5'
     }
 
     signingConfigs {

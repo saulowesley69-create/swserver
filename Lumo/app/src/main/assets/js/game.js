@@ -248,7 +248,7 @@
     setTimeout(() => { load(i); $('stage').classList.remove('intro'); void $('stage').offsetWidth; $('stage').classList.add('intro'); ov.classList.add('out'); setTimeout(() => { closePop('pLoad'); ov.classList.remove('out'); }, 450); }, 1100);
   }
   // ---------- tela de carregamento de verdade (imagens, fonte, fases) ----------
-  let bootN = 0; const bootT0 = Date.now(), BOOT_TOTAL = 15;
+  let bootN = 0; const bootT0 = Date.now(), BOOT_TOTAL = 16;
   function bootStep() { bootN++; const pct = Math.min(100, Math.round(bootN / BOOT_TOTAL * 100)), f = $('btFill'); if (f) { f.style.width = pct + '%'; $('btTxt').textContent = pct + '%'; } if (bootN >= BOOT_TOTAL) setTimeout(() => { const b = $('boot'); if (b && !b.classList.contains('out')) { b.classList.add('out'); setTimeout(() => b.remove(), 500); } }, Math.max(0, 1300 - (Date.now() - bootT0))); }
   try { document.fonts.ready.then(bootStep, bootStep); } catch (e) { bootStep(); }
   ['img/energy.png', 'img/coin.png'].forEach(src => { const im = new Image(); im.onload = im.onerror = bootStep; im.src = src; });
@@ -666,13 +666,15 @@
   const WNODE = WH.map((h, w) => w === 0 ? '#35c8ff' : w === 9 ? '#e8ecff' : 'hsl(' + h + ',82%,56%)');
   const SEC = 1350, STEP = 82, FIRST = 110;
   function mapPos(i) { const w = Math.floor(i / PER_WORLD), k = i % PER_WORLD, nW = Math.ceil(LV.TOTAL / PER_WORLD); const yb = w * SEC + FIRST + k * STEP; return { x: 180 + 72 * Math.sin(i * 0.95 + 0.6), y: nW * SEC - yb }; }
-  function buildLevels() {
-    const g = $('lvgrid'); g.innerHTML = ''; g.className = 'map'; const un = unlocked(), nW = Math.ceil(LV.TOTAL / PER_WORLD), H = nW * SEC;
+  let MAPC = null;
+  // parte pesada do mapa (fundo, blocos, trilha, placas): feita uma vez só, na tela de carregamento
+  function mapStatic() {
+    const g = $('lvgrid'); g.innerHTML = ''; g.className = 'map'; const nW = Math.ceil(LV.TOTAL / PER_WORLD), H = nW * SEC;
     const sc = Math.min(document.documentElement.clientWidth || innerWidth, 480) / 360; g.style.width = 360 * sc + 'px'; g.style.height = H * sc + 'px';
     const inner = document.createElement('div'); inner.className = 'mapin'; inner.style.transform = 'scale(' + sc + ')'; inner.style.height = H + 'px'; g.appendChild(inner);
         { const st = []; for (let w = 0; w < nW; w++) { const y0 = (w * SEC) / H * 100, y1 = ((w + 1) * SEC) / H * 100; st.push(WBG(w) + ' ' + (y0 + 3).toFixed(2) + '%', WBG(w) + ' ' + (y1 - 3).toFixed(2) + '%'); } inner.style.background = 'linear-gradient(to top,' + st.join(',') + ')'; }
     { let sd = 7; const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296, ON = ['crystal_on', 'mirror_a', 'mirror_fixed', 'crystal_off', 'mirror_b'];
-      const used = new Set(), cell = (x, y) => Math.round(x / 30) + ',' + Math.round(y / 30), dpr2 = Math.min(2, window.devicePixelRatio || 1) * sc;
+      const used = new Set(), cell = (x, y) => Math.round(x / 30) + ',' + Math.round(y / 30), dpr2 = 1;
       for (let w = 0; w < nW; w++) {
         const cv2 = document.createElement('canvas'); cv2.className = 'mdc'; cv2.width = Math.round(360 * dpr2); cv2.height = Math.round(SEC * dpr2); cv2.style.top = (H - (w + 1) * SEC) + 'px'; const c = cv2.getContext('2d'); c.imageSmoothingEnabled = false; c.scale(dpr2, dpr2);
         const T0 = (WT && WT[w]) || { tile: IMG.tile, wall: IMG.wall }, f = WFILT(w), base = H - (w + 1) * SEC;
@@ -687,19 +689,23 @@
     // trilha
     const pts = []; for (let i = 0; i < LV.TOTAL; i++) pts.push(mapPos(i));
     const curve = arr => { let d = 'M' + arr[0].x + ' ' + arr[0].y; for (let i = 1; i < arr.length; i++) { const p0 = arr[Math.max(0, i - 2)], p1 = arr[i - 1], p2 = arr[i], p3 = arr[Math.min(arr.length - 1, i + 1)]; d += ' C' + (p1.x + (p2.x - p0.x) / 6).toFixed(1) + ' ' + (p1.y + (p2.y - p0.y) / 6).toFixed(1) + ' ' + (p2.x - (p3.x - p1.x) / 6).toFixed(1) + ' ' + (p2.y - (p3.y - p1.y) / 6).toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1); } return d; };
-    const all = curve(pts), lit = curve(pts.slice(0, un + 1));
-    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="28" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#262c5a" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#3a4384" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/>' + (un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round"/>' : '') + '</svg>');
+    const all = curve(pts);
+    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="28" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#262c5a" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#3a4384" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/></svg>');
     // placas dos mundos
     for (let w = 0; w < nW; w++) { const pl = document.createElement('div'); pl.className = 'mplate'; pl.style.top = (H - w * SEC - 62) + 'px'; pl.innerHTML = T('world').toUpperCase() + ' ' + (w + 1); pl.style.setProperty('--wc', WNODE[w]); inner.appendChild(pl); }
-    // fases
-    for (let i = 0; i < LV.TOTAL; i++) {
-      const p = pts[i], st = starsOf(i), b = document.createElement('button'); b.className = 'mn' + (i > un ? ' lock' : '') + (i === un ? ' cur' : '') + (st === 3 ? ' full' : '');
-      b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; b.style.setProperty('--nc', WNODE[world(i)]);
-      b.innerHTML = '<span class="mnum">' + (i > un ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' : (i + 1)) + '</span>' + (i < un || st ? '<span class="mst">' + [0, 1, 2].map(k => '<img src="img/star_' + (k < st ? 'on' : 'off') + '.png" alt="">').join('') + '</span>' : '');
-      if (i === un) b.insertAdjacentHTML('beforeend', '<img class="mav" src="img/crystal_on.png" alt="">');
-      if (i <= un) b.onclick = () => { sfx.click(); levelPop(i); };
-      inner.appendChild(b);
-    }
+    const nodes = document.createElement('div'); nodes.className = 'mnodes'; inner.appendChild(nodes);
+    nodes.onclick = e => { const b = e.target.closest('.mn'); if (!b || b.classList.contains('lock')) return; sfx.click(); levelPop(+b.dataset.i); };
+    const litSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); litSvg.setAttribute('class', 'msvg'); litSvg.setAttribute('width', 360); litSvg.setAttribute('height', H); litSvg.setAttribute('viewBox', '0 0 360 ' + H); inner.insertBefore(litSvg, nodes);
+    MAPC = { sc, pts, H, curve, litSvg, nodes, w: document.documentElement.clientWidth, lang: save.lang };
+  }
+  function buildLevels() {
+    if (!MAPC || MAPC.w !== document.documentElement.clientWidth || MAPC.lang !== save.lang) mapStatic();
+    const g = $('lvgrid'), un = unlocked(), { sc, pts, curve } = MAPC;
+    const lit = curve(pts.slice(0, un + 1)); MAPC.litSvg.innerHTML = un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round"/>' : '';
+    const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    let html = ''; for (let i = 0; i < LV.TOTAL; i++) { const p = pts[i], st = starsOf(i);
+      html += '<button class="mn' + (i > un ? ' lock' : '') + (i === un ? ' cur' : '') + (st === 3 ? ' full' : '') + '" data-i="' + i + '" style="left:' + p.x + 'px;top:' + p.y + 'px;--nc:' + WNODE[world(i)] + '"><span class="mnum">' + (i > un ? LOCK : (i + 1)) + '</span>' + (i < un || st ? '<span class="mst">' + [0, 1, 2].map(k => '<img src="img/star_' + (k < st ? 'on' : 'off') + '.png" alt="">').join('') + '</span>' : '') + (i === un ? '<img class="mav" src="img/crystal_on.png" alt="">' : '') + '</button>'; }
+    MAPC.nodes.innerHTML = html;
     let tot = 0; for (let i = 0; i < LV.TOTAL; i++) tot += starsOf(i); $('tLevels').innerHTML = '<span class="lives"></span>' + ' <span class="mtot"><img src="img/star_on.png" alt="">' + tot + '/' + LV.TOTAL * 3 + '</span>'; livesUi();
     show('lv'); screen = 'levels'; const scr = $('lv'); requestAnimationFrame(() => { scr.scrollTop = g.offsetTop + pts[un].y * sc - scr.clientHeight * .55; });
   }
@@ -754,7 +760,7 @@
     names.forEach(k => { const im = new Image(); im.onload = () => { bootStep(); if (++n === names.length) { artOk = true; makeTints(); } }; im.onerror = bootStep; im.src = 'img/' + k + '.png'; IMG[k] = im; }); })();
   const WFILT = w => w === 0 ? 'none' : w === 9 ? 'grayscale(1) brightness(1.3)' : 'hue-rotate(' + (WH[w] - 190) + 'deg)';
   let WT = null; const curT = () => (WT && WT[mode === 'main' ? world(cur) : 0]) || { tile: IMG.tile, wall: IMG.wall };
-  function makeTints() { WT = WH.map((h, w) => { const o = {}; for (const k of ['tile', 'wall']) { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); g.filter = WFILT(w); g.drawImage(IMG[k], 0, 0); o[k] = c; } return o; });
+  function makeTints() { setTimeout(() => { try { mapStatic(); } catch (e) { } bootStep(); }, 0); WT = WH.map((h, w) => { const o = {}; for (const k of ['tile', 'wall']) { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); g.filter = WFILT(w); g.drawImage(IMG[k], 0, 0); o[k] = c; } return o; });
     for (const k of ['crystal_on', 'emitter']) { TINT[k] = HUE.map(h => { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); if (h) g.filter = 'hue-rotate(' + h + 'deg)'; g.drawImage(IMG[k], 0, 0); return c; }); } }
   
   function spr(c, img, cx, cy, k, ang, flip) { const sz = k || 1; c.save(); c.translate(cx, cy); if (ang) c.rotate(ang); if (flip) c.scale(-1, 1); c.drawImage(img, -sz / 2, -sz / 2, sz, sz); c.restore(); }
