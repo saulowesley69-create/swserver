@@ -165,7 +165,7 @@
   }
   function bump(x, y) { shake[x + ',' + y] = performance.now(); buzz(25); }
   function doUndo() { if (!undo.length || won) return; const [x, y, p] = undo.pop(); M[y][x] = p; sfx.click(); resolve(true); updateHud(); }
-  function doReset() { if (won) return; save.rst = (save.rst || 0) + 1; M = LV.initialM(L); undo = []; hint = null; sfx.click(); resolve(true); updateHud(); }
+  function doReset() { if (won) return; if (mode === 'main' && cur >= 30 && placed() >= 1) { if (save.rstL !== cur) { save.rstL = cur; save.rst = 0; } save.rst = (save.rst || 0) + 1; } M = LV.initialM(L); undo = []; hint = null; sfx.click(); resolve(true); updateHud(); }
 
   // ---------- dica (anuncio com recompensa) ----------
   function giveHint() {
@@ -174,7 +174,7 @@
     const sol = LV.solutionM(L); let best = null;
     for (const r of L.rotSol) if (M[r.y][r.x] !== r.t) { best = { x: r.x, y: r.y, t: r.t, rot: true }; break; }
     if (!best) for (const s of L.sol) if (M[s.y][s.x] !== s.t) { best = { x: s.x, y: s.y, t: s.t }; if (M[s.y][s.x] === 0) break; }
-    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; hintsN++; toast(best.rot ? T('hintRot') : T('hintPlace')); sfx.click();
+    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; hintsN++; if (mode === 'main') { save.hl = save.hl || {}; save.hl[cur] = 1; persist(); } toast(best.rot ? T('hintRot') : T('hintPlace')); sfx.click();
   }
   function askHint() {
     if (won || screen !== 'game') return; ac(); if (mode === 'test') { toast(T('noHintTest')); return; } if (mode === 'online' && (L.noSol || (ONL && ONL.meta.hardcore))) { toast(T('noHintHard')); sfx.err(); return; }
@@ -187,10 +187,10 @@
   function winScreen() {
     if (mode === 'test') { testWon(); return; }
     $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = '';
-    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, stars = hintUsedLevel ? Math.min(st, 2) : st; let gain = 0; if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hintUsedLevel) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
+    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), stars = hinted ? Math.min(st, 2) : st; let gain = 0; if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
     const box = $('wStars'); box.innerHTML = ''; for (let k = 0; k < 3; k++) { const s = document.createElement('img'); s.src = 'img/' + (k < stars ? 'star_on' : 'star_off') + '.png'; s.className = k < stars ? 'gold' : 'off'; box.appendChild(s); setTimeout(() => s.classList.add('on'), 250 + k * 280); if (k < stars) setTimeout(() => tone(SC[k * 2], .3, 'sine', .14), 250 + k * 280); }
     showGain(gain);
-    $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if ((save.rst || 0) >= 50) unlock('secreta'); save.rst = 0; persist(); if (mode === 'main') setTimeout(achCheck, 1200);
+    $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if (mode === 'main' && save.rstL === cur && (save.rst || 0) >= 50) unlock('secreta'); if (mode === 'main') { save.rst = 0; save.rstL = -1; } persist(); if (mode === 'main') setTimeout(achCheck, 1200);
   }
   function maybeAd(done) {
     const A = window.LumoAds, now = Date.now(); if (!A || !A.isReady || save.wins < 3 || save.wins % 3 !== 0 || now - save.lastAd < 90000 || !A.isReady()) { done(); return; }
@@ -347,12 +347,11 @@
     if (won >= 1) unlock('first'); if (won >= 10) unlock('apr'); if (won >= 50) unlock('mestre'); if (won >= LV.TOTAL) unlock('lenda'); if (three >= LV.TOTAL) unlock('brilho');
     let m = true; for (let i = LV.TOTAL - 10; i < LV.TOTAL; i++) if (!save.nh[i]) m = false; if (m) unlock('mente');
     for (let w = 6; w * PER_WORLD < LV.TOTAL; w++) { let ok = true; for (let i = w * PER_WORLD; i < Math.min(LV.TOTAL, (w + 1) * PER_WORLD); i++) if (!save.nh[i]) ok = false; if (ok) { unlock('semajuda'); break; } }
-    if (Object.keys(save.hw).length >= 10) unlock('cacador');
     // reenvia ao Play Games o que ja foi ganho (caso tenha ganho offline ou antes do login)
     try { if (window.LumoNative && window.LumoNative.unlock) for (const k in save.ach) window.LumoNative.unlock(k); } catch (e) { }
   }
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
-  async function achRemote() { const r = await api('me'); claimGifts(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.published > 0) unlock('criador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
+  async function achRemote() { const r = await api('me'); claimGifts(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.published > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
   setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
@@ -413,7 +412,7 @@
   async function onlineWin() {
     if (!ONL) return; const m = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (MASK[y][x] !== 1 && M[y][x]) m.push([x, y, M[y][x]]);
     const id = ONL.id, hard = ONL.meta.hardcore, r = await api('win', { id, m });
-    if (r && r.won) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = commReward(ONL.meta); save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); }
+    if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[id]) { const g = Math.max(2, commReward(ONL.meta) - hintsN * 4); save.coins += g; showGain(g); } save.ow[id] = 1; if (hard) save.hw[id] = 1; persist(); achCheck(); achRemote(); }
   }
   // recompensa da comunidade: cresce com a dificuldade; hardcore vale bem mais, e mais ainda se quase ninguém zerou
   function commReward(m) { const d = (m && m.diff) || 1, qp = (m && m.qplays) || 0, pct = qp >= 10 && m.qwins >= 1 ? m.qwins / qp : 1; if (m && m.hardcore) return 60 + d * 10 + (pct < .1 ? 60 : pct < .25 ? 30 : 0); return 10 + d * 3; }

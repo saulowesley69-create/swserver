@@ -33,6 +33,17 @@ function difficulty(L: any) {
   return { score: Math.round(score * 100) / 100, par, level: Math.max(1, Math.min(10, Math.round(score / 2.5))) };
 }
 const HARD_MIN = 18, HARD_PAR = 12;
+// conquistas que o servidor confere sozinho (não dá pra trapacear pelo celular)
+// deno-lint-ignore no-explicit-any
+async function serverStats(player: string): Promise<any> {
+  const { data: mine } = await db.from("levels").select("id,hardcore,qplays,qwins").eq("author_id", player);
+  const lv = mine || [];
+  const { data: wins } = await db.from("results").select("level_id").eq("player_id", player).eq("won", true).eq("qualified", true).limit(2000);
+  let hardWins = 0; const ids = (wins || []).map((w: { level_id: number }) => w.level_id);
+  if (ids.length) { const { count } = await db.from("levels").select("id", { count: "exact", head: true }).in("id", ids).eq("hardcore", true).neq("author_id", player); hardWins = count || 0; }
+  return { published: lv.length, maxPlays: lv.reduce((m: number, l: { qplays: number }) => Math.max(m, l.qplays), 0), unbeatable: lv.some((l: { hardcore: boolean; qplays: number; qwins: number }) => l.hardcore && l.qplays >= 100 && l.qwins >= 1 && l.qwins * 100 < l.qplays), hardWins };
+}
+
 const COLS = "id,name,author,hardcore,w,h,plays,wins,qplays,qwins,created_at,diff";
 
 Deno.serve(async (req) => {
@@ -80,6 +91,7 @@ Deno.serve(async (req) => {
     if (a === "ach") {
       const ALL = ["first","apr","mestre","lenda","brilho","mente","semajuda","criador","cacador","famoso","imbativel","secreta"];
       const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k: unknown) => typeof k === "string" && ALL.includes(k as string)).slice(0, 12);
+      const SRV = ["criador", "famoso", "imbativel", "cacador"]; if (keys.some((k: string) => SRV.includes(k))) { const st = await serverStats(player as string); const okk: Record<string, boolean> = { criador: st.published > 0, famoso: st.maxPlays >= 100, imbativel: st.unbeatable, cacador: st.hardWins >= 10 }; for (let i = keys.length - 1; i >= 0; i--) if (SRV.includes(keys[i]) && !okk[keys[i]]) keys.splice(i, 1); }
       if (keys.length) { const { error } = await db.from("ach").upsert(keys.map((k: string) => ({ player_id: player, key: k })), { onConflict: "player_id,key", ignoreDuplicates: true }); if (error) throw error; }
       return out({ ok: true });
     }
@@ -120,7 +132,7 @@ Deno.serve(async (req) => {
       return out({ id: data.id, level: D.level });
     }
     if (a === "play" || a === "win" || a === "attempt") {
-      const id = Number(b.id); const { data, error } = await db.from("levels").select("code").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
+      const id = Number(b.id); const { data, error } = await db.from("levels").select("code,author_id").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
       let won = false;
       if (a === "win") {
         const L = LV.decode(data.code).L; if (!L) return out({ err: "format" }, 400);
@@ -137,12 +149,12 @@ Deno.serve(async (req) => {
         won = !!LV.simulate(L, M).win; if (!won) return out({ err: "nowin" }, 400);
       }
       const { error: e2 } = await db.rpc("lumo_play", { p_level: id, p_player: player, p_won: won, p_qual: a === "attempt" || won }); if (e2) throw e2;
-      return out({ ok: true, won });
+      return out({ ok: true, won, own: data.author_id === player });
     }
     if (a === "report") { const { error } = await db.rpc("lumo_report", { p_level: Number(b.id), p_player: player }); if (error) throw error; return out({ ok: true }); }
     if (a === "me") {
-      const { data, error } = await db.from("levels").select("id,hardcore,plays,wins,qplays,qwins").eq("author_id", player); if (error) throw error;
-      const lv = data || []; const { data: pr } = await db.from("players").select("name").eq("player_id", player).maybeSingle(); return out({ name: pr ? pr.name : null, published: lv.length, totalPlays: lv.reduce((m, l) => m + l.plays, 0), maxPlays: lv.reduce((m, l) => Math.max(m, l.qplays), 0), unbeatable: lv.some(l => l.hardcore && l.qplays >= 100 && l.qwins >= 1 && l.qwins * 100 < l.qplays) });
+      const st = await serverStats(player as string); const { data: pr } = await db.from("players").select("name").eq("player_id", player).maybeSingle();
+      return out({ name: pr ? pr.name : null, ...st });
     }
     return out({ err: "action" }, 400);
   } catch (e) { console.error(e); return out({ err: "server" }, 500); }
