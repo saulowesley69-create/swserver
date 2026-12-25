@@ -57,7 +57,9 @@
   // música de fundo: faixas instrumentais calmas (piano, cordas, flauta, celesta) em arquivo
   const MUS = { el: null, on: false, list: ['musica/lumo_1.mp3', 'musica/lumo_2.mp3', 'musica/lumo_3.mp3'], i: Math.floor(Math.random() * 3), fade: 0 };
   function musFade(to) { clearInterval(MUS.fade); const el = MUS.el; MUS.fade = setInterval(() => { const v = el.volume + Math.sign(to - el.volume) * Math.min(.03, Math.abs(to - el.volume)); el.volume = Math.max(0, Math.min(1, v)); if (Math.abs(el.volume - to) < .005) { clearInterval(MUS.fade); if (to === 0) el.pause(); } }, 60); }
+  const MUS_ON = false; // música desligada por enquanto (volta numa próxima versão)
   function musicSet(on) {
+    if (!MUS_ON) return;
     if (!MUS.el) { MUS.el = new Audio(); MUS.el.preload = 'auto'; MUS.el.volume = 0; MUS.el.addEventListener('ended', () => { MUS.i = (MUS.i + 1) % MUS.list.length; MUS.el.src = MUS.list[MUS.i]; if (MUS.on) MUS.el.play().catch(() => { }); }); MUS.el.src = MUS.list[MUS.i]; }
     if (on && !MUS.on) { MUS.on = true; const pr = MUS.el.play(); if (pr && pr.catch) pr.catch(() => { MUS.on = false; }); musFade(.45); }
     else if (!on && MUS.on) { MUS.on = false; musFade(0); }
@@ -554,6 +556,7 @@
   }
   $('bDaily').onclick = () => { sfx.click(); playDaily(); };
   setTimeout(loadDaily, 800); setTimeout(dailyBtn, 300);
+  if (!MUS_ON && $('bMusic')) $('bMusic').style.display = 'none';
   // ---------- menus ----------
   function buildLevels() {
     const g = $('lvgrid'); g.innerHTML = ''; const un = unlocked();
