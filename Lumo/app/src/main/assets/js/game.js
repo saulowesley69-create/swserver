@@ -52,6 +52,20 @@
   function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
   function tone(f, d, type, vol, when, slide) { if (!save.sound) return; const a = ac(); if (!a) return; const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.05); }
   const SC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+
+  // ---------- música de fundo calma (gerada na hora, sem arquivo e sem direitos autorais) ----------
+  // música de fundo: faixas instrumentais calmas (piano, cordas, flauta, celesta) em arquivo
+  const MUS = { el: null, on: false, list: ['musica/lumo_1.mp3', 'musica/lumo_2.mp3', 'musica/lumo_3.mp3'], i: Math.floor(Math.random() * 3), fade: 0 };
+  function musFade(to) { clearInterval(MUS.fade); const el = MUS.el; MUS.fade = setInterval(() => { const v = el.volume + Math.sign(to - el.volume) * Math.min(.03, Math.abs(to - el.volume)); el.volume = Math.max(0, Math.min(1, v)); if (Math.abs(el.volume - to) < .005) { clearInterval(MUS.fade); if (to === 0) el.pause(); } }, 60); }
+  function musicSet(on) {
+    if (!MUS.el) { MUS.el = new Audio(); MUS.el.preload = 'auto'; MUS.el.volume = 0; MUS.el.addEventListener('ended', () => { MUS.i = (MUS.i + 1) % MUS.list.length; MUS.el.src = MUS.list[MUS.i]; if (MUS.on) MUS.el.play().catch(() => { }); }); MUS.el.src = MUS.list[MUS.i]; }
+    if (on && !MUS.on) { MUS.on = true; const pr = MUS.el.play(); if (pr && pr.catch) pr.catch(() => { MUS.on = false; }); musFade(.45); }
+    else if (!on && MUS.on) { MUS.on = false; musFade(0); }
+  }
+  const musWant = () => save.music !== false && !document.hidden;
+  document.addEventListener('visibilitychange', () => musicSet(musWant()));
+  const musFirst = () => { musicSet(musWant()); removeEventListener('pointerdown', musFirst); };
+  addEventListener('pointerdown', musFirst);
   const sfx = { place: () => tone(420, .09, 'triangle', .16, 0, 640), remove: () => tone(380, .09, 'triangle', .13, 0, 220), rot: () => tone(520, .08, 'square', .06, 0, 700), err: () => tone(130, .16, 'square', .09, 0, 90), crystal: n => tone(SC[Math.min(n, 6)], .5, 'sine', .2), win: () => [0, 2, 4, 5, 7].forEach((k, i) => tone(SC[Math.min(k, 6)] * (k > 6 ? 2 : 1), .5, 'sine', .18, i * .11)), click: () => tone(600, .05, 'sine', .08) };
   const buzz = ms => { try { if (save.vibr !== false && navigator.vibrate) navigator.vibrate(ms); } catch (e) { } };
 
@@ -68,7 +82,7 @@
     $('tSub').textContent = T('sub'); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('shop'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
-    $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
+    $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); try { $('bMusic').textContent = save.music !== false ? T('musOn') : T('musOff'); } catch (e) { } $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
   }
 
   // ---------- fases ----------
@@ -134,7 +148,7 @@
   $('tutOk').onclick = e => { e.stopPropagation(); sfx.click(); if (!tut) return; tut.i++; if (tut.i >= tut.st.length) tutFinish(); else tutCheck(); };
   const placed = (sp) => { let n = 0; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (M[y][x] && !MASK[y][x] && ((M[y][x] >= 3) === !!sp)) n++; return n; };
   function updateHud() {
-    if (!L) return; const p = placed(), c = $('hMir'); if (mode === 'main') { $('hLevel').textContent = T('level') + ' ' + (cur + 1); $('hSub').textContent = T('world') + ' ' + (world(cur) + 1); } else if (mode === 'test') { $('hLevel').textContent = T('testing'); $('hSub').textContent = T('editor'); } else if (mode === 'online' && ONL) { $('hLevel').textContent = (ONL.meta.name || T('noName')); $('hSub').textContent = T('by') + ' ' + ONL.meta.author; } else { $('hLevel').textContent = (save.custom[cur] && save.custom[cur].n) || T('noName'); $('hSub').textContent = T('byYou'); } const ps = placed(1), cs2 = L.capS || 0; c.textContent = T('mirrors') + ' ' + p + (mode === 'test' ? '' : '/' + L.cap) + (cs2 || ps ? '  ' + T('doubles') + ' ' + ps + (mode === 'test' ? '' : '/' + cs2) : ''); c.classList.toggle('warn', mode !== 'test' && p >= L.cap && ps >= cs2);
+    if (!L) return; const p = placed(), c = $('hMir'); if (mode === 'main') { $('hLevel').textContent = T('level') + ' ' + (cur + 1); $('hSub').textContent = T('world') + ' ' + (world(cur) + 1); } else if (mode === 'test') { $('hLevel').textContent = T('testing'); $('hSub').textContent = T('editor'); } else if (mode === 'daily') { $('hLevel').textContent = T('daily'); $('hSub').textContent = today().split('-').reverse().join('/'); } else if (mode === 'online' && ONL) { $('hLevel').textContent = (ONL.meta.name || T('noName')); $('hSub').textContent = T('by') + ' ' + ONL.meta.author; } else { $('hLevel').textContent = (save.custom[cur] && save.custom[cur].n) || T('noName'); $('hSub').textContent = T('byYou'); } const ps = placed(1), cs2 = L.capS || 0; c.textContent = T('mirrors') + ' ' + p + (mode === 'test' ? '' : '/' + L.cap) + (cs2 || ps ? '  ' + T('doubles') + ' ' + ps + (mode === 'test' ? '' : '/' + cs2) : ''); c.classList.toggle('warn', mode !== 'test' && p >= L.cap && ps >= cs2);
     $('bUndo').style.opacity = undo.length ? 1 : .4; $('hintAd').style.display = window.LumoAds ? '' : 'none';
   }
   function resolve(silent) {
@@ -186,8 +200,8 @@
   // ---------- vitoria ----------
   function winScreen() {
     if (mode === 'test') { testWon(); return; }
-    $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = '';
-    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), stars = hinted ? Math.min(st, 2) : st; let gain = 0; if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
+    $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = mode === 'daily' ? 'none' : '';
+    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), stars = hinted ? Math.min(st, 2) : st; let gain = 0; if (mode === 'daily') gain = dailyWin(stars); else if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
     const box = $('wStars'); box.innerHTML = ''; for (let k = 0; k < 3; k++) { const s = document.createElement('img'); s.src = 'img/' + (k < stars ? 'star_on' : 'star_off') + '.png'; s.className = k < stars ? 'gold' : 'off'; box.appendChild(s); setTimeout(() => s.classList.add('on'), 250 + k * 280); if (k < stars) setTimeout(() => tone(SC[k * 2], .3, 'sine', .14), 250 + k * 280); }
     showGain(gain);
     $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if (mode === 'main' && save.rstL === cur && (save.rst || 0) >= 50) unlock('secreta'); if (mode === 'main') { save.rst = 0; save.rstL = -1; } persist(); if (mode === 'main') setTimeout(achCheck, 1200);
@@ -521,6 +535,25 @@
   $('shopBack').onclick = () => { sfx.click(); toTitle(); };
   setTimeout(updCoins, 300);
   function copyText(t) { try { if (window.LumoNative && window.LumoNative.copy) { window.LumoNative.copy(t); return; } } catch (e) { } try { navigator.clipboard.writeText(t); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); } }
+  // ---------- desafio diário: uma fase nova por dia, igual para todo mundo ----------
+  Object.assign(TXT.pt, { daily: 'Desafio diário', dailyDone: 'Feito hoje! Volte amanhã', streak: 'Sequência: {n} dia(s)', dailyOff: 'Sem internet para baixar o desafio de hoje.', dailyBy: 'Fase de hoje' });
+  Object.assign(TXT.en, { daily: 'Daily challenge', dailyDone: 'Done today! Come back tomorrow', streak: 'Streak: {n} day(s)', dailyOff: 'No internet to download today\'s challenge.', dailyBy: "Today's level" });
+  const DAILY_URL = 'https://saulowesley69-create.github.io/swserver/lumo/daily.json';
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const dayNum = ds => Math.floor(Date.parse(ds + 'T12:00:00Z') / 864e5);
+  save.dly = save.dly || { last: '', streak: 0 };
+  let DPOOL = null; try { DPOOL = JSON.parse(localStorage.getItem('lumo_daily') || 'null'); } catch (e) { }
+  async function loadDaily() { try { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 10000); const r = await fetch(DAILY_URL + '?d=' + today(), { signal: ctl.signal }); const j = await r.json(); if (j && Array.isArray(j.levels) && j.levels.length) { DPOOL = j; try { localStorage.setItem('lumo_daily', JSON.stringify(j)); } catch (e) { } } } catch (e) { } dailyBtn(); }
+  function dailyBtn() { const b = $('bDaily'); if (!b) return; const done = save.dly.last === today(); b.querySelector('.dl1').textContent = T('daily'); b.querySelector('.dl2').textContent = done ? T('dailyDone') : (save.dly.streak ? T('streak').replace('{n}', save.dly.streak) : ''); b.classList.toggle('done', done); }
+  function dailyLevel() { if (!DPOOL) return null; const n = DPOOL.levels.length, i = ((dayNum(today()) - dayNum(DPOOL.start || '2026-12-25')) % n + n) % n; const d = LV.decode(DPOOL.levels[i]); return d.L ? { L: d.L, i } : null; }
+  function playDaily() { if (save.dly.last === today()) { toast(T('dailyDone')); return; } const d = dailyLevel(); if (!d) { toast(T('dailyOff')); loadDaily(); return; } mode = 'daily'; startLevel(d.L, d.i % 90); }
+  function dailyWin(stars) {
+    const t = today(), y = new Date(Date.now() - 864e5), yd = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+    if (save.dly.last === t) return 0; save.dly.streak = save.dly.last === yd ? save.dly.streak + 1 : 1; save.dly.last = t;
+    const g = Math.max(5, 20 + stars * 10 + Math.min(save.dly.streak, 10) * 5 - hintsN * 4); save.coins += g; persist(); return g;
+  }
+  $('bDaily').onclick = () => { sfx.click(); playDaily(); };
+  setTimeout(loadDaily, 800); setTimeout(dailyBtn, 300);
   // ---------- menus ----------
   function buildLevels() {
     const g = $('lvgrid'); g.innerHTML = ''; const un = unlocked();
@@ -535,13 +568,14 @@
   window.lumoBack = function () { if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { toTitle(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
-  function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
-  function winBack() { if (mode === 'test') openEditor(); else if (mode === 'custom') openMy(); else if (mode === 'online') openComm(commTab); else buildLevels(); }
+  function openPause() { screen = 'pause'; $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : mode === 'daily' ? T('back') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
+  function winBack() { if (mode === 'test') openEditor(); else if (mode === 'custom') openMy(); else if (mode === 'online') openComm(commTab); else if (mode === 'daily') { toTitle(); dailyBtn(); } else buildLevels(); }
   function closePause() { screen = 'game'; show(null); }
 
   $('bPlay').onclick = () => { ac(); sfx.click(); load(unlocked()); };
   $('bLevels').onclick = () => { ac(); sfx.click(); buildLevels(); };
   $('lvback').onclick = () => { sfx.click(); toTitle(); };
+  $('bMusic').onclick = () => { save.music = save.music === false; persist(); sfx.click(); musicSet(musWant()); applyLang(); };
   $('bSound').onclick = () => { save.sound = !save.sound; persist(); ac(); sfx.click(); applyLang(); };
   $('bSettings').onclick = () => { sfx.click(); openSet('title'); };
   $('bToSet').onclick = () => { sfx.click(); openSet('pause'); };
