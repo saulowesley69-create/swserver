@@ -247,6 +247,10 @@ img{-webkit-user-drag:none;pointer-events:auto}
 .tag.st.pending{background:#ffd84a;color:#3a2a00}.tag.st.ok{background:#3ad86a;color:#06240f}.tag.st.rejected{background:#ff4f5a;color:#fff}.mph{margin-top:14px;color:#7af6ff}
 .modb{display:flex;flex-direction:column;gap:4px}.modb button{height:30px;font-size:13px;padding:0 8px}
 #sComm .ctabs #ct_mod{--bg:#3ad86a;--lo:#1f8a40;--hi:#a8ffc0;--fg:#06240f}
+.lims input{width:76px!important;height:32px;font:inherit;font-size:15px;text-align:center;padding:0 4px;margin:0 4px;box-sizing:border-box;background:#141a3a;color:#fff;border:3px solid #070918}
+.clk{width:20px;image-rendering:pixelated;vertical-align:middle}.mn .mclk{position:absolute;right:-9px;top:-9px;width:24px;image-rendering:pixelated}
+.tag.lim{background:#ff9a2a;color:#2a1400}.tag.lim img{width:13px;vertical-align:middle;margin-right:3px;image-rendering:pixelated}
+#stage.blind canvas{visibility:hidden}.edu{font-size:17px;color:#ffd36a;margin:0}
 </style>
 </head>
 <body>
@@ -313,6 +317,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 <div class="screen" id="sEd">
   <input id="edName" maxlength="20" autocomplete="off" placeholder="Nome da fase">
   <div class="szrow"><span id="tW">Largura</span><button class="sq" id="wMinus">-</button><b id="vW">5</b><button class="sq" id="wPlus">+</button><span id="tH" style="margin-left:10px">Altura</span><button class="sq" id="hMinus">-</button><b id="vH">6</b><button class="sq" id="hPlus">+</button></div>
+  <div class="szrow lims"><span id="tMv">Jogadas</span><input id="edMv" inputmode="numeric" maxlength="3" autocomplete="off"><span id="tTm">Tempo (s)</span><input id="edTm" inputmode="numeric" maxlength="4" autocomplete="off"></div>
   <div id="edGrid"></div>
   <div id="edTools"></div>
   <div class="row" style="margin-top:8px"><button class="pill" id="bEdClear">Limpar</button><button class="pill" id="bEdBack">Voltar</button><button class="pill hot" id="bEdTest">Testar</button></div>
