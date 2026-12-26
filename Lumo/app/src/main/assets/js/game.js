@@ -236,11 +236,15 @@
   const movesLeft = () => MV.lim ? MV.lim + MV.extra - MV.used : Infinity;
   function openPop(id) { $(id).classList.add('on'); }
   function closePop(id) { $(id).classList.remove('on'); }
-  function outOfMoves() { if (won || movesLeft() > 0 || screen !== 'game') return; loseLife(); screen = 'out'; const A = window.LumoAds; $('omT').textContent = T('outMoves'); $('omS').textContent = T('outMovesS'); $('omAd').textContent = T('plus5'); $('omAd').style.display = A && A.rewardReady && A.rewardReady() ? '' : 'none'; $('omRetry').textContent = T('tryAgain'); $('omQuit').textContent = T('quit'); sfx.lose(); buzz([60, 40, 90]); openPop('pOut'); const ic = $('omIc'); ic.classList.remove('drain'); void ic.offsetWidth; ic.classList.add('drain'); setTimeout(sfx.zap, 520); }
+  // botão de anúncio sempre aparece; se o anúncio ainda não carregou, mostra "carregando" e libera sozinho quando ficar pronto
+  Object.assign(TXT.pt, { adLoading: 'Carregando anúncio...' }); Object.assign(TXT.en, { adLoading: 'Loading ad...' });
+  const adReady = () => { try { const A = window.LumoAds; return !!(A && A.rewardReady && A.rewardReady()); } catch (e) { return false; } };
+  function adBtn(id, key) { const b = $(id); clearInterval(b._t); const upd = () => { const ok = adReady(); b.disabled = !ok; b.innerHTML = (ok ? '<span class="adtag">AD</span> ' + T(key) : T('adLoading')); b.style.opacity = ok ? 1 : .6; if (ok) clearInterval(b._t); }; upd(); b._t = setInterval(() => { if (!b.closest('.pop.on')) { clearInterval(b._t); return; } upd(); }, 1000); }
+  function outOfMoves() { if (won || movesLeft() > 0 || screen !== 'game') return; loseLife(); screen = 'out'; const A = window.LumoAds; $('omT').textContent = T('outMoves'); $('omS').textContent = T('outMovesS'); adBtn('omAd', 'plus5'); $('omRetry').textContent = T('tryAgain'); $('omQuit').textContent = T('quit'); sfx.lose(); buzz([60, 40, 90]); openPop('pOut'); const ic = $('omIc'); ic.classList.remove('drain'); void ic.offsetWidth; ic.classList.add('drain'); setTimeout(sfx.zap, 520); }
   $('omAd').onclick = () => { sfx.click(); const A = window.LumoAds; if (A && A.rewardReady && A.rewardReady()) { pendingR = 'moves'; A.showReward(); } };
   $('omRetry').onclick = () => { sfx.click(); closePop('pOut'); if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(cur); };
   $('omQuit').onclick = () => { sfx.click(); closePop('pOut'); buildLevels(); };
-  function showNoLives() { $('nlH').textContent = T('noLives'); $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); const A = window.LumoAds; $('nlAd').textContent = T('lifeAd'); $('nlAd').style.display = A && A.rewardReady && A.rewardReady() ? '' : 'none'; $('nlOk').textContent = T('back'); openPop('pNoLife'); }
+  function showNoLives() { $('nlH').textContent = T('noLives'); $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); const A = window.LumoAds; adBtn('nlAd', 'lifeAd'); $('nlOk').textContent = T('back'); openPop('pNoLife'); }
   $('nlAd').onclick = () => { sfx.click(); const A = window.LumoAds; if (A && A.rewardReady && A.rewardReady()) { pendingR = 'life'; A.showReward(); } };
   $('nlOk').onclick = () => { sfx.click(); closePop('pNoLife'); };
   // janela da fase (antes de jogar) + tela de carregamento
