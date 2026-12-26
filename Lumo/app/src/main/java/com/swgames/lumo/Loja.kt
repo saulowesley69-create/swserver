@@ -14,8 +14,16 @@ class Loja(private val act: Activity, private val web: WebView, private val semA
         const val SEM_ADS = "lumo_noads"
     }
     private val cliente: BillingClient = BillingClient.newBuilder(act).setListener(this)
-        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).build()
-    private val detalhes = HashMap<String, ProductDetails>()
+        .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).enableAutoServiceReconnection().build()
+    private val detalhes = java.util.concurrent.ConcurrentHashMap<String, ProductDetails>()
+    // compras de moedas pagas: token -> "c:id" (consumindo) ou "p:id" (pronta pra entregar). Só sai daqui quando o jogo confirma.
+    private val fila = act.getSharedPreferences("compras", Activity.MODE_PRIVATE)
+    @JavascriptInterface fun pending(): String {
+        val a = org.json.JSONArray()
+        for ((t, v) in fila.all) { val s = v as? String ?: continue; if (s.startsWith("p:")) a.put(JSONObject().put("t", t).put("id", s.substring(2))) }
+        return a.toString()
+    }
+    @JavascriptInterface fun delivered(t: String) { fila.edit().remove(t).commit() }
 
     fun iniciar() {
         cliente.startConnection(object : BillingClientStateListener {
@@ -31,7 +39,15 @@ class Loja(private val act: Activity, private val web: WebView, private val semA
         }
     }
     private fun restaurar() {
-        cliente.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()) { _, compras -> for (p in compras) tratar(p, false) }
+        cliente.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()) { r, compras ->
+            if (r.responseCode == BillingClient.BillingResponseCode.OK) {
+                // o app fechou no meio do consumo: se o Google já não lista a compra, ela foi consumida e falta entregar
+                val abertas = compras.map { it.purchaseToken }.toSet(); val ed = fila.edit(); var tem = false
+                for ((t, v) in fila.all) { val s = v as? String ?: continue; if (s.startsWith("c:") && t !in abertas) { ed.putString(t, "p:" + s.substring(2)); tem = true } }
+                ed.commit(); if (tem) js("window.LumoBuy&&LumoBuy('',true)")
+                for (p in compras) tratar(p, false)
+            }
+        }
     }
     @JavascriptInterface fun prices(): String { val o = JSONObject(); for ((k, d) in detalhes) o.put(k, d.oneTimePurchaseOfferDetails?.formattedPrice ?: ""); return o.toString() }
     @JavascriptInterface fun buy(id: String) {
@@ -53,9 +69,9 @@ class Loja(private val act: Activity, private val web: WebView, private val semA
                 semAnuncios(); js("window.LumoOwned&&LumoOwned('$id')")
                 if (!p.isAcknowledged) cliente.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.purchaseToken).build()) { }
             } else if (id in MOEDAS) {
-                // consome e só então entrega as moedas (assim não entrega duas vezes)
+                fila.edit().putString(p.purchaseToken, "c:$id").commit()
                 cliente.consumeAsync(ConsumeParams.newBuilder().setPurchaseToken(p.purchaseToken).build()) { res, _ ->
-                    if (res.responseCode == BillingClient.BillingResponseCode.OK) js("window.LumoBuy&&LumoBuy('$id',true)")
+                    if (res.responseCode == BillingClient.BillingResponseCode.OK) { fila.edit().putString(p.purchaseToken, "p:$id").commit(); js("window.LumoBuy&&LumoBuy('$id',true)") }
                 }
             }
         }

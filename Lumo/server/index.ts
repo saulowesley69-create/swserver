@@ -8,7 +8,8 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const out = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const BAD = ["porra","caralho","merda","puta","puto","buceta","boceta","cu ","viado","viadinho","foder","fodase","foda-se","pinto","rola","piroca","xoxota","vagabund","arrombad","cacete","bosta","fuck","shit","bitch","dick","pussy","cunt","nigg","fag","whore","slut","asshole","nazi","hitler","sex","porn","penis","vagina"];
 const norm = (t: string) => " " + t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[0@]/g, "o").replace(/[1!]/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5\$/g, "s").replace(/[^a-z ]/g, "") + " ";
-const MODS = ["pqos1z04yajh2wbbefebs3n0"]; // quem aprova as fases da comunidade
+// quem aprova as fases fica na tabela mods (nunca no código, que é público)
+const isMod = async (p: string) => { const { data } = await db.from("mods").select("player_id").eq("player_id", p).maybeSingle(); return !!data; };
 const clean = (t: string) => { const n = norm(t), nj = n.replace(/ /g, ""); return !BAD.some(b => n.includes(b) || nj.includes(b.trim())); };
 const okId = (p: unknown) => typeof p === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(p);
 async function sha(s: string) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
@@ -37,7 +38,7 @@ const HARD_MIN = 18, HARD_PAR = 12;
 // conquistas que o servidor confere sozinho (não dá pra trapacear pelo celular)
 // deno-lint-ignore no-explicit-any
 async function serverStats(player: string): Promise<any> {
-  const { data: mine } = await db.from("levels").select("id,hardcore,qplays,qwins,diff,hidden").eq("author_id", player);
+  const { data: mine } = await db.from("levels").select("id,hardcore,qplays,qwins,diff,hidden").eq("author_id", player).eq("status", "ok");
   const lv = mine || [];
   const { data: wins } = await db.from("results").select("level_id").eq("player_id", player).eq("won", true).eq("qualified", true).limit(2000);
   let hardWins = 0; const ids = (wins || []).map((w: { level_id: number }) => w.level_id);
@@ -130,9 +131,9 @@ Deno.serve(async (req) => {
       const D = difficulty(L);
       if (b.hardcore && (D.score < HARD_MIN || D.par < HARD_PAR)) return out({ err: "nothard", level: D.level, need: Math.round(HARD_MIN / 2.5) }, 400);
       const hash = await sha(JSON.stringify([L.w, L.h, L.src, L.cells, L.fixed, L.rot]));
-      const { data, error } = await db.from("levels").insert({ code: LV.encode(L, name), puzzle: LV.encodePuzzle(L, name), hash, name, author, author_id: player, hardcore: !!b.hardcore, w: L.w, h: L.h, diff: D.level, score: D.score, status: MODS.includes(player as string) ? "ok" : "pending" }).select("id").single();
+      const { data, error } = await db.from("levels").insert({ code: LV.encode(L, name), puzzle: LV.encodePuzzle(L, name), hash, name, author, author_id: player, hardcore: !!b.hardcore, w: L.w, h: L.h, diff: D.level, score: D.score, status: (await isMod(player as string)) ? "ok" : "pending" }).select("id").single();
       if (error) { if ((error as { code?: string }).code === "23505") return out({ err: "dup" }, 409); throw error; }
-      return out({ id: data.id, level: D.level, status: MODS.includes(player as string) ? "ok" : "pending" });
+      return out({ id: data.id, level: D.level, status: (await isMod(player as string)) ? "ok" : "pending" });
     }
     if (a === "play" || a === "win" || a === "attempt") {
       const id = Number(b.id); const { data, error } = await db.from("levels").select("code,author_id").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
@@ -162,24 +163,29 @@ Deno.serve(async (req) => {
     }
     if (a === "delete") {
       const id = Number(b.id); const { data } = await db.from("levels").select("author_id").eq("id", id).maybeSingle(); if (!data) return out({ err: "notfound" }, 404);
-      if (data.author_id !== player && !MODS.includes(player as string)) return out({ err: "forbidden" }, 403);
+      if (data.author_id !== player && !(await isMod(player as string))) return out({ err: "forbidden" }, 403);
       const { error } = await db.from("levels").delete().eq("id", id); if (error) throw error; return out({ ok: true });
     }
     // moderação: fases novas só aparecem depois de aprovadas
     if (a === "modlist") {
-      if (!MODS.includes(player as string)) return out({ err: "forbidden" }, 403);
-      const { data, error } = await db.from("levels").select(COLS + ",puzzle").eq("status", "pending").order("created_at", { ascending: true }).limit(50); if (error) throw error;
+      if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);
+      const { data, error } = await db.from("levels").select(COLS + ",puzzle").or("status.eq.pending,and(status.eq.ok,reports.gte.5)").order("created_at", { ascending: true }).limit(50); if (error) throw error;
       return out({ levels: (data || []).map((l: Record<string, unknown>) => { const { puzzle, ...m } = l; return { ...m, thumb: puzzle }; }) });
     }
     if (a === "modset") {
-      if (!MODS.includes(player as string)) return out({ err: "forbidden" }, 403);
-      const id = Number(b.id), st = b.ok ? "ok" : "rejected"; const upd: Record<string, unknown> = { status: st };
+      if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);
+      const id = Number(b.id), st = b.ok ? "ok" : "rejected"; const upd: Record<string, unknown> = { status: st, reports: 0 };
       if (b.name) { const nm = String(b.name).trim().slice(0, 20); if (nm.length >= 3 && clean(nm)) upd.name = nm; }
       const { error } = await db.from("levels").update(upd).eq("id", id); if (error) throw error; return out({ ok: true });
     }
+    if (a === "rotate") {
+      const to = b.to; if (!okId(to) || to === player) return out({ err: "id" }, 400);
+      const { data, error } = await db.rpc("lumo_rotate", { p_old: player, p_new: to }); if (error) throw error; return out({ ok: data === true });
+    }
     if (a === "me") {
       const st = await serverStats(player as string); const { data: pr } = await db.from("players").select("name").eq("player_id", player).maybeSingle();
-      return out({ name: pr ? pr.name : null, mod: MODS.includes(player as string), ...st });
+      const { data: ro } = await db.from("rotations").select("to_id").eq("player_id", player).maybeSingle();
+      return out({ name: pr ? pr.name : null, rotate: !!ro, mod: (await isMod(player as string)), ...st });
     }
     return out({ err: "action" }, 400);
   } catch (e) { console.error(e); return out({ err: "server" }, 500); }

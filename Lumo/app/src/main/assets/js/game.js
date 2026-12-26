@@ -463,7 +463,11 @@
   }
   async function flushWins() { const q = save.pendW || []; if (!q.length) return; save.pendW = []; persist(); for (const p of q) { const r = await api('win', { id: p.id, m: p.m }); if (r && r.err === 'net') { save.pendW.push(p); continue; } if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[p.id]) { const g = Math.max(2, commReward(p.meta) - (p.hn || 0) * 4); save.coins += g; toast(T('gain').replace('{n}', g)); } save.ow[p.id] = 1; if (p.meta.hardcore) save.hw[p.id] = 1; } } persist(); updCoins(); }
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
-  async function achRemote() { const r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
+  async function rotateId() {
+    if (!save.pidNext) { const a = 'abcdefghijklmnopqrstuvwxyz0123456789', v = crypto.getRandomValues(new Uint32Array(27)); save.pidNext = 'q' + [...v].map(x => a[x % 36]).join(''); persist(); }
+    const r = await api('rotate', { to: save.pidNext }); if (!r || !r.ok) return false; save.pid = save.pidNext; delete save.pidNext; persist(); return true;
+  }
+  async function achRemote() { let r = await api('me'); if (r && r.rotate && await rotateId()) r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
   setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
@@ -621,7 +625,15 @@
   const storePrices = () => { try { return JSON.parse(window.LumoShop ? LumoShop.prices() : '{}') || {}; } catch (e) { return {}; } };
   window.LumoPrices = () => { if (screen === 'shop') openShop(shopTab, true); };
   window.LumoOwned = id => { if (id === 'lumo_noads' && !save.noAds) { save.noAds = true; persist(); if (screen === 'shop') openShop(shopTab, true); } };
-  window.LumoBuy = (id, ok) => { const pk = PACKS.find(p => p.id === id); if (ok && pk) { save.coins += pk.n; persist(); updCoins(); showGain(pk.n); toast(T('buyOk')); sfx.win(); if (screen === 'shop') openShop(shopTab, true); } else if (!ok) toast(T('buyFail')); };
+  // compras: o Android guarda o que foi pago até o jogo confirmar que entregou; o token evita entregar duas vezes
+  function claimBuys() {
+    if (!window.LumoShop || !LumoShop.pending) return; let list = []; try { list = JSON.parse(LumoShop.pending()) || []; } catch (e) { return; }
+    save.got = save.got || []; let sum = 0;
+    for (const q of list) { const pk = PACKS.find(p => p.id === q.id); if (!pk) continue; if (!save.got.includes(q.t)) { save.coins += pk.n; sum += pk.n; save.got = save.got.concat([q.t]).slice(-100); persist(); } try { LumoShop.delivered(q.t); } catch (e) { } }
+    if (sum) { updCoins(); showGain(sum); toast(T('buyOk')); sfx.win(); if (screen === 'shop') openShop(shopTab, true); }
+  }
+  window.LumoBuy = (id, ok) => { if (ok) claimBuys(); else toast(T('buyFail')); };
+  setTimeout(claimBuys, 2500); document.addEventListener('visibilitychange', () => { if (!document.hidden) claimBuys(); });
   if (window.LumoAds && LumoAds.noAds && LumoAds.noAds()) save.noAds = true;
   function shopCard(icon, title, desc, btnHtml, onBuy, extra) { const c = document.createElement('div'); c.className = 'shc' + (extra || ''); c.innerHTML = '<div class="shi">' + icon + '</div><div class="sht"><b>' + title + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</div>'; const b = document.createElement('button'); b.className = 'buy'; b.innerHTML = btnHtml; if (onBuy) b.onclick = () => { sfx.click(); onBuy(); }; else b.disabled = true; c.appendChild(b); return c; }
   function openShop(tab, keep) {
