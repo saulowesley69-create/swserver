@@ -244,6 +244,9 @@ img{-webkit-user-drag:none;pointer-events:auto}
 .bt-bar{width:200px;height:12px;background:rgba(255,255,255,.1);border:3px solid #070918;margin-top:10px}.bt-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#35e6ff,#7af6ff);transition:width .25s}
 #btTxt{font-size:15px;opacity:.7}.bt-sw{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));font-size:13px;letter-spacing:3px;opacity:.45}
 .adtag{display:inline-block;background:#ffd84a;color:#3a2a00;font-size:13px;padding:1px 5px;border:2px solid #070918;margin-right:4px;vertical-align:middle}
+.tag.st.pending{background:#ffd84a;color:#3a2a00}.tag.st.ok{background:#3ad86a;color:#06240f}.tag.st.rejected{background:#ff4f5a;color:#fff}.mph{margin-top:14px;color:#7af6ff}
+.modb{display:flex;flex-direction:column;gap:4px}.modb button{height:30px;font-size:13px;padding:0 8px}
+#sComm .ctabs #ct_mod{--bg:#3ad86a;--lo:#1f8a40;--hi:#a8ffc0;--fg:#06240f}
 </style>
 </head>
 <body>
@@ -323,13 +326,15 @@ img{-webkit-user-drag:none;pointer-events:auto}
 </div></div>
 <div class="screen" id="sComm">
   <h2 id="tComm">Comunidade</h2>
-  <div class="ctabs"><button class="pill" id="ct_new">Novas</button><button class="pill" id="ct_pop">Populares</button><button class="pill" id="ct_hard">Hardcore</button><button class="pill" id="ct_top">Top 10</button></div>
+  <div class="ctabs"><button class="pill" id="ct_new">Novas</button><button class="pill" id="ct_pop">Populares</button><button class="pill" id="ct_hard">Hardcore</button><button class="pill" id="ct_top">Top 10</button><button class="pill" id="ct_mod" style="display:none">Aprovar</button></div>
   <div id="commList"></div>
   <button class="big alt" id="commMore" style="height:44px;font-size:16px;margin:4px 0;display:none">Ver mais</button>
   <button class="big alt" id="commBack" style="height:48px;font-size:17px;margin:4px 0">Voltar</button>
 </div>
 <div class="screen over" id="sPub" style="z-index:7"><div class="card">
   <h2 id="tPub">Publicar fase</h2>
+  <label id="pubLvlLbl" style="font-size:14px;opacity:.8">Nome da fase *</label>
+  <input id="pubLvl" maxlength="20" autocomplete="off">
   <label id="pubLbl" style="font-size:14px;opacity:.8">Seu nome de criador</label>
   <input id="pubName" maxlength="16" autocomplete="off">
   <button class="big alt" id="bPubHard" style="height:48px;font-size:15px">Modo hardcore: desligado</button>

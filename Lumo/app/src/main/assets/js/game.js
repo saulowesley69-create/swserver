@@ -317,7 +317,16 @@
       const bu = document.createElement('button'); bu.className = 'g'; bu.textContent = it.pub ? T('pubbedS') : T('pubS'); if (it.pub) bu.classList.add('dim'); bu.title = it.pub ? T('pubbed') : T('publish'); bu.onclick = () => { sfx.click(); if (it.pub) { toast(T('pubbed')); return; } openPub(i); };
       row.append(nm, bp, bu, bs, bx); box.appendChild(row);
     });
-    screen = 'my'; show('sMy'); applyLangLite();
+    screen = 'my'; show('sMy'); applyLangLite(); myPubLoad();
+  }
+  async function myPubLoad() {
+    const r = await api('mine'); if (screen !== 'my' || !r || !r.levels || !r.levels.length) return; const box = $('myList');
+    const h = document.createElement('div'); h.className = 'emp mph'; h.textContent = T('myPub'); box.appendChild(h);
+    for (const lv of r.levels) { const row = document.createElement('div'); row.className = 'mi';
+      const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = lv.name; nm.appendChild(tt); const sm = document.createElement('small'); const tg = document.createElement('span'); tg.className = 'tag st ' + lv.status; tg.textContent = T(lv.status === 'ok' ? 'stOk' : lv.status === 'rejected' ? 'stRej' : 'stPend'); sm.appendChild(tg); sm.appendChild(document.createTextNode(' ' + lv.plays + ' ' + T('plays'))); nm.appendChild(sm);
+      const bx = document.createElement('button'); bx.className = 'x'; bx.textContent = T('delServer'); let armed = false;
+      bx.onclick = async () => { if (!armed) { armed = true; bx.textContent = T('delAsk2'); setTimeout(() => { armed = false; bx.textContent = T('delServer'); }, 3000); return; } sfx.click(); bx.disabled = true; const d = await api('delete', { id: lv.id }); if (d && d.ok) { save.custom.forEach(c => { if (c.pub === lv.id) delete c.pub; }); persist(); toast(T('deleted')); row.remove(); } else { bx.disabled = false; toast(T('offline')); } };
+      row.append(nm, bx); box.appendChild(row); }
   }
   function applyLangLite() { $('tMy').textContent = T('mine'); }
   function shareCode(code) {
@@ -454,7 +463,7 @@
   }
   async function flushWins() { const q = save.pendW || []; if (!q.length) return; save.pendW = []; persist(); for (const p of q) { const r = await api('win', { id: p.id, m: p.m }); if (r && r.err === 'net') { save.pendW.push(p); continue; } if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[p.id]) { const g = Math.max(2, commReward(p.meta) - (p.hn || 0) * 4); save.coins += g; toast(T('gain').replace('{n}', g)); } save.ow[p.id] = 1; if (p.meta.hardcore) save.hw[p.id] = 1; } } persist(); updCoins(); }
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
-  async function achRemote() { const r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
+  async function achRemote() { const r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
   setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
@@ -484,19 +493,19 @@
   let ONL = null, commTab = 'new', commOff = 0, commList = [];
   function openComm(tab) {
     if (tab) { commTab = tab; commOff = 0; commList = []; }
-    ['new', 'pop', 'hard', 'top'].forEach(t => $('ct_' + t).classList.toggle('on', t === commTab)); $('ct_top').textContent = T('tTop');
+    ['new', 'pop', 'hard', 'top', 'mod'].forEach(t => $('ct_' + t).classList.toggle('on', t === commTab)); $('ct_top').textContent = T('tTop'); $('ct_mod').textContent = T('tMod'); $('ct_mod').style.display = save.isMod ? '' : 'none';
     $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + T('tHard'); $('tComm').textContent = T('comm'); $('commBack').textContent = T('back');
     screen = 'comm'; show('sComm'); if (!commList.length) commLoad(); else commRender();
   }
   async function commLoad() {
     const box = $('commList'); if (!commList.length) box.innerHTML = '<div class="emp">' + T('loading') + '</div>'; $('commMore').style.display = 'none';
-    const tab = commTab, r = await api('list', { tab, offset: commOff }); if (tab !== commTab || screen !== 'comm') return;
+    const tab = commTab, r = tab === 'mod' ? await api('modlist') : await api('list', { tab, offset: commOff }); if (tab !== commTab || screen !== 'comm') return;
     if (r.err || !r.levels) { box.innerHTML = ''; const e = document.createElement('div'); e.className = 'emp'; e.textContent = T('offline'); box.appendChild(e); return; }
     commList = commList.concat(r.levels); commOff += r.levels.length; commRender(r.levels.length >= 30);
   }
   function commRender(more) {
     const box = $('commList'); box.innerHTML = '';
-    if (!commList.length) { const e = document.createElement('div'); e.className = 'emp'; e.textContent = T('none'); box.appendChild(e); }
+    if (!commList.length) { const e = document.createElement('div'); e.className = 'emp'; e.textContent = commTab === 'mod' ? T('modNone') : T('none'); box.appendChild(e); }
     if (commTab === 'top' && commList.length) { const h = document.createElement('div'); h.className = 'emp'; h.textContent = T('topInfo'); box.appendChild(h); }
     let rank = 0;
     for (const lv of commList) {
@@ -507,6 +516,9 @@
       if (save.hw[lv.id] || (save.ow && save.ow[lv.id])) { const tg = document.createElement('span'); tg.className = 'tag ok'; tg.textContent = T('done'); nm.appendChild(tg); }
       nm.appendChild(tierTag(lv)); const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; const rw = document.createElement('span'); rw.className = 'tag rw'; rw.innerHTML = '<img src="img/coin.png" alt="">' + commReward(lv); nm.appendChild(rw); sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : '') + (commTab === 'top' ? ' · ' + T('beatBy').replace('{n}', lv.qwins || 0) : ''); nm.appendChild(sm);
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { sfx.click(); commPlay(lv, bp); };
+      if (commTab === 'mod') { const ok = document.createElement('button'); ok.className = 'g'; ok.textContent = T('approve'); const no = document.createElement('button'); no.className = 'x'; no.textContent = T('reject');
+        const act = async v => { ok.disabled = no.disabled = true; const rr = await api('modset', { id: lv.id, ok: v }); if (rr && rr.ok) { commList = commList.filter(q => q.id !== lv.id); row.remove(); toast(v ? T('approve') + ' ✓' : T('reject')); } else { ok.disabled = no.disabled = false; toast(T('offline')); } };
+        ok.onclick = () => { sfx.click(); act(true); }; no.onclick = () => { sfx.click(); act(false); }; const col = document.createElement('div'); col.className = 'modb'; col.append(bp, ok, no); row.append(th, nm, col); box.appendChild(row); continue; }
       row.append(th, nm, bp); box.appendChild(row);
     }
     $('commMore').style.display = more ? '' : 'none'; $('commMore').textContent = T('more');
@@ -527,15 +539,18 @@
   }
   // recompensa da comunidade: cresce com a dificuldade; hardcore vale bem mais, e mais ainda se quase ninguém zerou
   function commReward(m) { const d = (m && m.diff) || 1, qp = (m && m.qplays) || 0, pct = qp >= 10 && m.qwins >= 1 ? m.qwins / qp : 1; if (m && m.hardcore) return 60 + d * 10 + (pct < .1 ? 60 : pct < .25 ? 30 : 0); return 10 + d * 3; }
+  Object.assign(TXT.pt, { lvName: 'Nome da fase', needName: 'Dê um nome pra fase (mínimo 3 letras).', pubWait: 'Enviada! Ela aparece na comunidade depois de aprovada.', stPend: 'EM ANÁLISE', stOk: 'APROVADA', stRej: 'RECUSADA', myPub: 'Publicadas na comunidade', delServer: 'Apagar', delAsk2: 'Apagar?', deleted: 'Fase apagada da comunidade.', tMod: 'Aprovar', approve: 'Aprovar', reject: 'Recusar', modNone: 'Nenhuma fase esperando aprovação.' });
+  Object.assign(TXT.en, { lvName: 'Level name', needName: 'Give the level a name (at least 3 letters).', pubWait: 'Sent! It shows up in the community once approved.', stPend: 'IN REVIEW', stOk: 'APPROVED', stRej: 'REJECTED', myPub: 'Published in the community', delServer: 'Delete', delAsk2: 'Delete?', deleted: 'Level deleted from the community.', tMod: 'Approve', approve: 'Approve', reject: 'Reject', modNone: 'No levels waiting for approval.' });
   // ---- publicar ----
   let pubIdx = -1, pubHard = false;
-  function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').value = save.pname; $('pubName').placeholder = T('pubName'); $('pubLbl').textContent = T('pubName'); pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
+  function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').value = save.pname; $('pubName').placeholder = T('pubName'); $('pubLbl').textContent = T('pubName'); { const it = save.custom[i]; $('pubLvl').value = it && it.n && it.n !== T('noName') && !/^(unnamed|fase sem nome)/i.test(it.n) ? it.n : ''; $('pubLvl').placeholder = T('lvName'); $('pubLvlLbl').textContent = T('lvName') + ' *'; } pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
   function pubHardTxt() { const b = $('bPubHard'); b.innerHTML = (pubHard ? '<img class="hci" src="img/hardcore.png" alt="">' : '') + (pubHard ? T('hardOn') : T('hardOff')); b.classList.toggle('hot', pubHard); }
   function closePub() { $('sPub').classList.remove('on'); screen = prevScreen; }
   async function doPub() {
-    const it = save.custom[pubIdx]; if (!it) return closePub(); const nm = $('pubName').value.trim().slice(0, 16); if (nm && nm !== save.pname) { const rn = await regName(nm); if (!rn) return; save.nameSet = 1; }
-    $('bPubOk').disabled = true; const r = await api('publish', { code: it.code, name: it.n, author: save.pname, hardcore: pubHard }); $('bPubOk').disabled = false;
-    if (r.id) { it.pub = r.id; persist(); closePub(); openMy(); toast(T('pubDone')); achRemote(); return; }
+    const it = save.custom[pubIdx]; if (!it) return closePub(); const ln = $('pubLvl').value.trim().slice(0, 20); if (ln.length < 3 || ln === T('noName')) { toast(T('needName')); sfx.err(); $('pubLvl').focus(); return; } it.n = ln; const nm = $('pubName').value.trim().slice(0, 16); if (nm && nm !== save.pname) { const rn = await regName(nm); if (!rn) return; save.nameSet = 1; }
+    $('bPubOk').disabled = true; const r = await api('publish', { code: it.code, name: ln, author: save.pname, hardcore: pubHard }); $('bPubOk').disabled = false;
+    if (r.id) { it.pub = r.id; persist(); closePub(); openMy(); toast(r.status === 'pending' ? T('pubWait') : T('pubDone')); achRemote(); return; }
+    if (r.err === 'lvname') { toast(T('needName')); sfx.err(); return; }
     if (r.err === 'nothard') { toast(T('notHard').replace('{a}', r.level).replace('{b}', r.need)); sfx.err(); return; }
     toast(r.err === 'name' ? T('errName') : r.err === 'dup' ? T('errDup') : r.err === 'limit' ? T('errLimit') : r.err === 'net' || r.err === 'server' ? T('offline') : errMsg(r.err));
   }
@@ -543,7 +558,7 @@
   $('bPubOk').onclick = () => { sfx.click(); doPub(); };
   $('bPubCancel').onclick = () => { sfx.click(); closePub(); };
   $('bComm').onclick = () => { sfx.click(); openComm(commTab); };
-  ['new', 'pop', 'hard', 'top'].forEach(t => $('ct_' + t).onclick = () => { sfx.click(); openComm(t); });
+  ['new', 'pop', 'hard', 'top', 'mod'].forEach(t => $('ct_' + t).onclick = () => { sfx.click(); openComm(t); });
   $('commMore').onclick = () => { sfx.click(); commLoad(); };
   $('commBack').onclick = () => { sfx.click(); toTitle(); };
   $('bReport').onclick = async () => { if (!ONL) return; sfx.click(); const r = await api('report', { id: ONL.id }); toast(r.ok ? T('reported') : T('offline')); closePause(); };
