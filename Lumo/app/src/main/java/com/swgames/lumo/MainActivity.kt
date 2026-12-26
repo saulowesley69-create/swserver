@@ -105,14 +105,50 @@ class Nativo(private val act: Activity, private val web: WebView) {
         if (!pgsOk) return
         try {
             com.google.android.gms.games.PlayGamesSdk.initialize(act)
-            com.google.android.gms.games.PlayGames.getGamesSignInClient(act).isAuthenticated.addOnCompleteListener { t ->
-                logado = t.isSuccessful && t.result?.isAuthenticated == true
-                if (logado) com.google.android.gms.games.PlayGames.getPlayersClient(act).currentPlayer.addOnSuccessListener { pl ->
-                    nome = pl.displayName ?: ""
-                    act.runOnUiThread { web.evaluateJavascript("window.LumoPlayer&&LumoPlayer(" + org.json.JSONObject.quote(nome) + ")", null) }
-                }
-            }
+            com.google.android.gms.games.PlayGames.getGamesSignInClient(act).isAuthenticated.addOnCompleteListener { t -> entrou(t.isSuccessful && t.result?.isAuthenticated == true) }
         } catch (_: Throwable) { }
+    }
+    private fun entrou(ok: Boolean) {
+        logado = ok; if (!ok) return
+        com.google.android.gms.games.PlayGames.getPlayersClient(act).currentPlayer.addOnSuccessListener { pl ->
+            conta = pl.playerId ?: ""; nome = pl.displayName ?: ""
+            js("window.LumoPlayer&&LumoPlayer(" + org.json.JSONObject.quote(nome) + ")")
+        }
+    }
+    @Volatile private var conta = ""
+    private fun js(c: String) { act.runOnUiThread { web.evaluateJavascript(c, null) } }
+    // botão "Entrar no Play Games" (quando o login automático não rolou)
+    @android.webkit.JavascriptInterface fun signIn() {
+        if (!pgsOk) return
+        act.runOnUiThread { try { com.google.android.gms.games.PlayGames.getGamesSignInClient(act).signIn().addOnCompleteListener { t -> val ok = t.isSuccessful && t.result?.isAuthenticated == true; entrou(ok); if (!ok) js("window.LumoSignFail&&LumoSignFail()") } } catch (_: Throwable) { js("window.LumoSignFail&&LumoSignFail()") } }
+    }
+    @android.webkit.JavascriptInterface fun account(): String = conta
+    // ---- backup do progresso: "Jogos salvos" do Play Games, guardado na conta Google do próprio jogador ----
+    private fun snap() = com.google.android.gms.games.PlayGames.getSnapshotsClient(act)
+    private fun abrir() = snap().open("lumo_progresso", true, com.google.android.gms.games.SnapshotsClient.RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED)
+    @android.webkit.JavascriptInterface fun cloudLoad() {
+        if (!pgsOk || !logado) { js("window.CloudData&&CloudData(false,'')"); return }
+        act.runOnUiThread { try {
+            abrir().addOnCompleteListener { t ->
+                try {
+                    val sn = t.result.data!!; val b = sn.snapshotContents.readFully() ?: ByteArray(0); snap().discardAndClose(sn)
+                    js("window.CloudData&&CloudData(true,'" + android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP) + "')")
+                } catch (_: Throwable) { js("window.CloudData&&CloudData(false,'')") }
+            }
+        } catch (_: Throwable) { js("window.CloudData&&CloudData(false,'')") } }
+    }
+    @android.webkit.JavascriptInterface fun cloudSave(b64: String, desc: String) {
+        if (!pgsOk || !logado) { js("window.CloudSaved&&CloudSaved(false)"); return }
+        act.runOnUiThread { try {
+            val dados = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+            abrir().addOnCompleteListener { t ->
+                try {
+                    val sn = t.result.data!!; sn.snapshotContents.writeBytes(dados)
+                    snap().commitAndClose(sn, com.google.android.gms.games.snapshot.SnapshotMetadataChange.Builder().setDescription(desc).build())
+                        .addOnCompleteListener { c -> js("window.CloudSaved&&CloudSaved(" + c.isSuccessful + ")") }
+                } catch (_: Throwable) { js("window.CloudSaved&&CloudSaved(false)") }
+            }
+        } catch (_: Throwable) { js("window.CloudSaved&&CloudSaved(false)") } }
     }
     // relógio que não dá pra mexer (tempo desde que o celular ligou) — usado para a energia não ser trapaceada
     @android.webkit.JavascriptInterface fun uptime(): Double = android.os.SystemClock.elapsedRealtime().toDouble()

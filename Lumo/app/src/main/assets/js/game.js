@@ -336,7 +336,7 @@
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { if (!d.L) return; sfx.click(); mode = 'custom'; startLevel(d.L, i); };
       const bs = document.createElement('button'); bs.className = 'g'; bs.textContent = T('share'); bs.onclick = () => { sfx.click(); shareCode(it.code); };
       const bx = document.createElement('button'); bx.className = 'x'; bx.textContent = 'X'; let armed = false;
-      bx.onclick = () => { if (!armed) { armed = true; bx.textContent = T('delAsk'); setTimeout(() => { armed = false; bx.textContent = 'X'; }, 3000); return; } sfx.click(); save.custom.splice(i, 1); persist(); openMy(); };
+      bx.onclick = () => { if (!armed) { armed = true; bx.textContent = T('delAsk'); setTimeout(() => { armed = false; bx.textContent = 'X'; }, 3000); return; } sfx.click(); save.ckDel = (save.ckDel || []).concat([it.code]).slice(-80); save.custom.splice(i, 1); persist(); openMy(); };
       const bu = document.createElement('button'); bu.className = 'g'; bu.textContent = it.pub ? T('pubbedS') : T('pubS'); if (it.pub) bu.classList.add('dim'); bu.title = it.pub ? T('pubbed') : T('publish'); bu.onclick = () => { sfx.click(); if (it.pub) { toast(T('pubbed')); return; } openPub(i); };
       row.append(nm, bp, bu, bs, bx); box.appendChild(row);
     });
@@ -477,10 +477,61 @@
   save.ach = save.ach || {}; save.nh = save.nh || {}; save.hw = save.hw || {}; save.rst = save.rst || 0;
   async function api(action, data) { const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 15000); try { const r = await fetch(API, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AKEY, apikey: AKEY }, body: JSON.stringify(Object.assign({ action, player: save.pid }, data || {})) }); const j = await r.json(); return j; } catch (e) { return { err: 'net' }; } finally { clearTimeout(tm); } }
   // nome único no servidor: se já existir, o servidor devolve Nome-2, Nome-3...
-  async function regName(n, quiet) { const r = await api('name', { name: n }); if (r && r.name) { const changed = r.name !== n; save.pname = r.name; save.nameReg = 1; persist(); try { $('profName').value = r.name; } catch (e) { } if (!quiet) toast(changed ? T('nameTaken').replace('{n}', r.name) : T('pSaved')); return r.name; } if (!quiet) toast(r && r.err === 'name' ? T('errName2') : T('offline')); return null; }
+  async function regName(n, quiet) { const r = await api('name', { name: n }); if (r && r.name) { const changed = r.name !== n; save.pname = r.name; save.nameReg = 1; persist(); try { $('profName').textContent = r.name; } catch (e) { } if (!quiet) toast(changed ? T('nameTaken').replace('{n}', r.name) : T('pSaved')); return r.name; } if (!quiet) toast(r && r.err === 'name' ? T('errName2') : T('offline')); return null; }
   // nome do Play Games, quando o app nativo informar
-  window.LumoPlayer = name => { if (name && typeof name === 'string' && !save.nameSet) { regName(name.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 16), true); } };
-  try { if (window.LumoNative && window.LumoNative.playerName) { const n = window.LumoNative.playerName(); if (n) window.LumoPlayer(n); } } catch (e) { }
+  Object.assign(TXT.pt, { nameAuto: 'O nome vem da sua conta do Play Games.', nameLogin: 'Entre no Play Games pra usar seu nome e salvar o progresso na nuvem.', signIn: 'Entrar no Play Games', signFail: 'Não deu pra entrar no Play Games.', ckOk: 'Progresso salvo na nuvem', ckWait: 'Salvando na nuvem...', ckFail: 'Backup na nuvem indisponível agora', ckOther: 'Este progresso é de outra conta do Play Games', restored: 'Progresso recuperado da nuvem!' });
+  Object.assign(TXT.en, { nameAuto: 'Your name comes from your Play Games account.', nameLogin: 'Sign in to Play Games to use your name and save progress to the cloud.', signIn: 'Sign in to Play Games', signFail: 'Could not sign in to Play Games.', ckOk: 'Progress saved to the cloud', ckWait: 'Saving to the cloud...', ckFail: 'Cloud backup unavailable right now', ckOther: 'This progress belongs to another Play Games account', restored: 'Progress restored from the cloud!' });
+  const NAT = window.LumoNative || {}, pgOn = () => { try { return !!(NAT.pgsOn && NAT.pgsOn()); } catch (e) { return false; } };
+  async function pgName(name) {
+    const n = String(name || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16); if (n.length < 3 || save.pgName === n) return;
+    if (await regName(n, true)) { save.pgName = n; persist(); if (screen === 'prof') openProf(); }
+  }
+  // ---- backup na nuvem (Jogos salvos do Play Games) ----
+  const CK = { st: 'off', ready: false, busy: false, t: 0, last: '' };
+  const enc = o => { const u = new TextEncoder().encode(JSON.stringify(o)); let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(b); };
+  const dec = b => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
+  const CKEYS = ['stars', 'wins', 'coins', 'skins', 'skin', 'cHue', 'cAnim', 'ach', 'nh', 'hl', 'hw', 'ow', 'xw', 'tips', 'custom', 'dly', 'got', 'pid', 'pname', 'pgName', 'nameReg', 'wipeAt'];
+  function cloudPack() { const o = { v: 1 }; for (const k of CKEYS) if (save[k] !== undefined) o[k] = save[k]; return o; }
+  function cloudMerge(c) {
+    if (!c || c.v !== 1) return false; const first = !save.ckBase, before = JSON.stringify(cloudPack()), un = (a, b) => Object.assign({}, b || {}, a || {});
+    const cw = c.wipeAt || 0, lw = save.wipeAt || 0;
+    if (cw > lw) { save.stars = c.stars || []; save.nh = c.nh || {}; save.hl = c.hl || {}; save.wins = c.wins || 0; save.wipeAt = cw; }
+    else if (cw === lw) { const s = [], a = save.stars || [], b = c.stars || []; for (let i = 0; i < Math.max(a.length || 0, b.length || 0); i++) s[i] = Math.max(a[i] || 0, b[i] || 0); save.stars = s; save.nh = un(save.nh, c.nh); save.hl = un(save.hl, c.hl); save.wins = Math.max(save.wins || 0, c.wins || 0); }
+    // moedas: o que tem na nuvem + o que este aparelho ganhou/gastou desde a última sincronia
+    save.coins = first ? Math.max(save.coins || 0, c.coins || 0) : Math.max(0, (c.coins || 0) + (save.coins || 0) - (save.ckCoins || 0));
+    save.skins = [...new Set((c.skins || []).concat(save.skins || []))]; if (first && c.skin) { save.skin = c.skin; save.cHue = c.cHue; save.cAnim = c.cAnim; }
+    for (const k of ['ach', 'hw', 'ow', 'xw', 'tips']) save[k] = un(save[k], c[k]);
+    save.got = [...new Set((c.got || []).concat(save.got || []))].slice(-100);
+    { const seen = new Set((save.custom || []).map(x => x.code)); for (const x of c.custom || []) if (!seen.has(x.code) && (first || !(save.ckDel || []).includes(x.code)) && save.custom.length < 60) save.custom.push(x); }
+    if (c.dly && c.dly.last > (save.dly.last || '')) save.dly = c.dly;
+    // celular novo: volta a ser o mesmo jogador (mesmas fases publicadas)
+    if (first && c.pid && c.pid !== save.pid) { save.pid = c.pid; save.pname = c.pname; save.pgName = c.pgName; save.nameReg = c.nameReg; delete save.pidNext; }
+    return JSON.stringify(cloudPack()) !== before;
+  }
+  function cloudStart() {
+    if (!NAT.cloudLoad || !pgOn() || CK.ready || CK.busy) return; const acc = NAT.account ? NAT.account() : ''; if (!acc) return;
+    if (save.pgAcc && save.pgAcc !== acc) { CK.st = 'ckOther'; ckUi(); return; }
+    CK.acc = acc; CK.busy = true; CK.st = 'ckWait'; ckUi(); NAT.cloudLoad();
+  }
+  window.CloudData = (ok, b64) => {
+    CK.busy = false; if (!ok) { CK.st = 'ckFail'; ckUi(); setTimeout(cloudStart, 60000); try { pgName(NAT.playerName()); } catch (e) { } return; }
+    let c = null; if (b64) { try { c = dec(b64); } catch (e) { CK.st = 'ckFail'; ckUi(); return; } }
+    if (screen === 'game' || screen === 'out') { CK.wait = b64; CK.st = 'ckWait'; const h = setInterval(() => { if (screen !== 'game' && screen !== 'out' && screen !== 'pause') { clearInterval(h); window.CloudData(true, b64); } }, 1500); return; }
+    const first = !save.ckBase, ch = c ? cloudMerge(c) : false; save.pgAcc = CK.acc; save.ckBase = 1; save.ckCoins = save.coins; save.ckDel = []; persist(); CK.ready = true;
+    if (ch) { updCoins(); applyLang(); if (screen === 'levels') buildLevels(); if (screen === 'prof') openProf(); if (first && c && (c.stars || []).some(x => x)) toast(T('restored')); achRemote(); }
+    cloudSave(true); try { pgName(NAT.playerName()); } catch (e) { }
+  };
+  // salva sozinho quando algo muda (no máximo a cada 20s) e ao sair do app
+  function cloudSave(now) {
+    if (!CK.ready || CK.busy) return; const j = JSON.stringify(cloudPack()); if (j === CK.last) { CK.st = 'ckOk'; return ckUi(); } if (!now && Date.now() - CK.t < 20000) return;
+    CK.t = Date.now(); CK.busy = true; CK.pend = j; CK.pendC = save.coins; CK.st = 'ckWait'; ckUi(); let n = 0; for (const x of save.stars) if (x) n++; NAT.cloudSave(enc(JSON.parse(j)), 'Lumo · ' + n + '/' + LV.TOTAL);
+  }
+  window.CloudSaved = ok => { CK.busy = false; if (ok) { CK.last = CK.pend; save.ckCoins = CK.pendC; persist(); CK.st = 'ckOk'; } else CK.st = 'ckFail'; ckUi(); };
+  setInterval(() => cloudSave(false), 5000); document.addEventListener('visibilitychange', () => { if (document.hidden) cloudSave(true); });
+  function ckUi() { const e = $('profCk'); if (!e) return; const on = pgOn(); e.textContent = on && CK.st !== 'off' ? T(CK.st) : ''; e.className = 'ck ' + CK.st; $('profHint').textContent = T(on ? 'nameAuto' : 'nameLogin'); $('bSign').textContent = T('signIn'); $('bSign').style.display = !on && NAT.signIn ? '' : 'none'; }
+  window.LumoSignFail = () => toast(T('signFail'));
+  window.LumoPlayer = name => { ckUi(); const other = save.pgAcc && NAT.account && NAT.account() !== save.pgAcc; if (!other && (!NAT.cloudLoad || save.ckBase)) pgName(name); cloudStart(); };
+  setTimeout(() => { try { const n = NAT.playerName ? NAT.playerName() : ''; if (n) window.LumoPlayer(n); } catch (e) { } $('bSign').onclick = () => { sfx.click(); NAT.signIn(); }; }, 0);
   // conquistas: guardadas aqui e enviadas pro Play Games pelo app nativo
   const ACH_ALL = ['first', 'apr', 'mestre', 'lenda', 'brilho', 'mente', 'semajuda', 'criador', 'cacador', 'famoso', 'imbativel', 'secreta'];
   let achQ = [], achBusy = false;
@@ -580,11 +631,11 @@
   Object.assign(TXT.en, { lvName: 'Level name', needName: 'Give the level a name (at least 3 letters).', pubWait: 'Sent! It shows up in the community once approved.', stPend: 'IN REVIEW', stOk: 'APPROVED', stRej: 'REJECTED', myPub: 'Published in the community', delServer: 'Delete', delAsk2: 'Delete?', deleted: 'Level deleted from the community.', tMod: 'Approve', approve: 'Approve', reject: 'Reject', modNone: 'No levels waiting for approval.' });
   // ---- publicar ----
   let pubIdx = -1, pubHard = false;
-  function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').value = save.pname; $('pubName').placeholder = T('pubName'); $('pubLbl').textContent = T('pubName'); { const it = save.custom[i]; $('pubLvl').value = it && it.n && it.n !== T('noName') && !/^(unnamed|fase sem nome)/i.test(it.n) ? it.n : ''; $('pubLvl').placeholder = T('lvName'); $('pubLvlLbl').textContent = T('lvName') + ' *'; } pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
+  function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').textContent = T('by') + ' ' + save.pname; { const it = save.custom[i]; $('pubLvl').value = it && it.n && it.n !== T('noName') && !/^(unnamed|fase sem nome)/i.test(it.n) ? it.n : ''; $('pubLvl').placeholder = T('lvName'); $('pubLvlLbl').textContent = T('lvName') + ' *'; } pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
   function pubHardTxt() { const b = $('bPubHard'); b.innerHTML = (pubHard ? '<img class="hci" src="img/hardcore.png" alt="">' : '') + (pubHard ? T('hardOn') : T('hardOff')); b.classList.toggle('hot', pubHard); }
   function closePub() { $('sPub').classList.remove('on'); screen = prevScreen; }
   async function doPub() {
-    const it = save.custom[pubIdx]; if (!it) return closePub(); const ln = $('pubLvl').value.trim().slice(0, 20); if (ln.length < 3 || ln === T('noName')) { toast(T('needName')); sfx.err(); $('pubLvl').focus(); return; } it.n = ln; const nm = $('pubName').value.trim().slice(0, 16); if (nm && nm !== save.pname) { const rn = await regName(nm); if (!rn) return; save.nameSet = 1; }
+    const it = save.custom[pubIdx]; if (!it) return closePub(); const ln = $('pubLvl').value.trim().slice(0, 20); if (ln.length < 3 || ln === T('noName')) { toast(T('needName')); sfx.err(); $('pubLvl').focus(); return; } it.n = ln;
     $('bPubOk').disabled = true; const r = await api('publish', { code: it.code, name: ln, author: save.pname, hardcore: pubHard }); $('bPubOk').disabled = false;
     if (r.id) { it.pub = r.id; persist(); closePub(); openMy(); toast(r.status === 'pending' ? T('pubWait') : T('pubDone')); achRemote(); return; }
     if (r.err === 'lvname') { toast(T('needName')); sfx.err(); return; }
@@ -621,14 +672,13 @@
   async function openProf() {
     let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
-    $('tProf').textContent = T('prof'); $('profName').value = save.pname; $('bProfSave').textContent = T('pSave'); $('profBack').textContent = T('back');
+    $('tProf').textContent = T('prof'); $('profName').textContent = save.pname; ckUi(); $('profBack').textContent = T('back');
     const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length) + row('pExt', Object.keys(save.xw || {}).length);
     $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); $('profId').textContent = T('pid') + ': ' + save.pid; $('profId').onclick = () => { copyText(save.pid); toast(T('idCopied')); sfx.click(); }; screen = 'prof'; show('sProf');
     const r = await api('me'); if (screen !== 'prof') return;
     $('profStats').innerHTML = base + row('pPub', r.err ? '-' : r.published) + row('pPlays', r.err ? '-' : (r.totalPlays != null ? r.totalPlays : r.maxPlays));
   }
   $('bProf').onclick = () => { sfx.click(); openProf(); };
-  $('bProfSave').onclick = async () => { const n = $('profName').value.trim().slice(0, 16); if (!n) return; sfx.click(); const b = $('bProfSave'); b.disabled = true; const r = await regName(n); b.disabled = false; if (r) { save.nameSet = 1; persist(); } };
   $('profBack').onclick = () => { sfx.click(); toTitle(); };
   // ---- fases oficiais online: baixa a lista do servidor; mundos novos chegam sem atualizar o app ----
   Object.assign(TXT.pt, { newLv: 'Fases novas chegaram!' }); Object.assign(TXT.en, { newLv: 'New levels arrived!' });
@@ -807,7 +857,7 @@
   $('bWipe').onclick = () => { sfx.click(); $('tWipe').textContent = T('wipeT'); $('wipeMsg').textContent = T('wipeMsg'); $('wipeIn').value = ''; $('wipeIn').placeholder = T('wipeWord'); $('bWipeOk').textContent = T('wipeBtn'); $('bWipeNo').textContent = T('cancel'); $('sWipe').classList.add('on'); prevScreen = screen; screen = 'wipe'; };
   function closeWipe() { $('sWipe').classList.remove('on'); screen = prevScreen; }
   $('bWipeNo').onclick = () => { sfx.click(); closeWipe(); };
-  $('bWipeOk').onclick = () => { if ($('wipeIn').value.trim().toUpperCase() !== T('wipeWord')) { sfx.err(); toast(T('wipeNo')); return; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; save.nh = {}; persist(); sfx.click(); closeWipe(); applyLang(); toast(T('wiped')); };
+  $('bWipeOk').onclick = () => { if ($('wipeIn').value.trim().toUpperCase() !== T('wipeWord')) { sfx.err(); toast(T('wipeNo')); return; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; save.nh = {}; save.wipeAt = Date.now(); persist(); cloudSave(true); sfx.click(); closeWipe(); applyLang(); toast(T('wiped')); };
   $('bTut').onclick = () => { sfx.click(); for (const k of ['t0', 't1', 't2', 'tF', 'tR', 'tO', 'tW', 'tS', 'tB', 'tT', 'tP', 'tI', 'tX', 'tD', 'tG']) delete save.tips[k]; persist(); toast(T('tutOn')); };
   $('bLang').onclick = () => { save.lang = save.lang === 'pt' ? 'en' : 'pt'; persist(); sfx.click(); applyLang(); };
   $('bMenu').onclick = () => { sfx.click(); openPause(); };
