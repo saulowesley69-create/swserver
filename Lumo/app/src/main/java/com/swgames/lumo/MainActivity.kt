@@ -15,6 +15,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 
 // Lumo: o jogo (assets/index.html) numa WebView, com o banner do AdMob embaixo.
@@ -24,6 +28,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (android.os.Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val loader = WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
 
@@ -40,7 +46,7 @@ class MainActivity : Activity() {
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = loader.shouldInterceptRequest(request.url)
-            override fun onPageFinished(view: WebView, url: String) { view.visibility = View.VISIBLE }
+            override fun onPageFinished(view: WebView, url: String) { (view.parent as? View)?.setBackgroundColor(Color.parseColor("#0A0E1F")); view.visibility = View.VISIBLE }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.host == "appassets.androidplatform.net") return false
                 try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: Exception) { }
@@ -55,6 +61,13 @@ class MainActivity : Activity() {
         raiz.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         raiz.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(raiz)
+        // o jogo nunca fica embaixo da câmera, do teclado ou das barras do sistema (quando elas estão fixas na tela)
+        ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, ins ->
+            val i = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            v.setPadding(i.left, i.top, i.right, i.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        telaCheia()
 
         val ads = Anuncios(this, banner, BuildConfig.ADMOB_BANNER, BuildConfig.ADMOB_INTERSTITIAL, BuildConfig.ADMOB_REWARDED,
             { ok -> runOnUiThread { web.evaluateJavascript("window.AdDone&&AdDone(" + ok + ")", null) } },
@@ -80,6 +93,15 @@ class MainActivity : Activity() {
             }
         }
     }
+    // tela cheia: esconde a barra de cima e os botões de navegação; deslizar da borda mostra por alguns segundos
+    private fun telaCheia() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    // depois de anúncio, compra, login ou teclado as barras podem voltar: esconde de novo
+    override fun onWindowFocusChanged(foco: Boolean) { super.onWindowFocusChanged(foco); if (foco) telaCheia() }
     override fun onStop() { super.onStop(); try { Lembrete.agendar(this) } catch (_: Throwable) { } }
 
     override fun onResume() { super.onResume(); web.onResume() }
