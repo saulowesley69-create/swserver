@@ -46,6 +46,16 @@ async function serverStats(player: string): Promise<any> {
   return { published: lv.length, realPublished: lv.filter((l: { diff: number; hidden: boolean }) => l.diff >= 3 && !l.hidden).length, maxPlays: lv.reduce((m: number, l: { qplays: number }) => Math.max(m, l.qplays), 0), unbeatable: lv.some((l: { hardcore: boolean; qplays: number; qwins: number }) => l.hardcore && l.qplays >= 100 && l.qwins >= 1 && l.qwins * 100 < l.qplays), hardWins };
 }
 
+// capa de perfil: 11 letras (capa, cores, estampa, fundo, contorno, moldura; "-" = original)
+const A64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", CMAX = [15, 48, 48, 48, 48, 12, 48, 12, 48, 10, 48];
+const okCover = (c: unknown) => typeof c === "string" && c.length === 11 && [...c].every((ch, i) => (i > 0 && ch === "-") || (A64.indexOf(ch) >= 0 && A64.indexOf(ch) < CMAX[i]));
+// põe a capa e o selo do autor em cada fase, sem nunca mandar o ID dele
+// deno-lint-ignore no-explicit-any
+async function withCover(rows: any[]) {
+  const ids = [...new Set(rows.map(l => l.author_id).filter(Boolean))]; const m = new Map();
+  if (ids.length) { const { data } = await db.from("players").select("player_id,cover,pro").in("player_id", ids); for (const p of data || []) m.set(p.player_id, p); }
+  return rows.map(l => { const { puzzle, author_id, ...r } = l; const p = m.get(author_id); return { ...r, thumb: puzzle, cover: p?.cover || null, pro: !!p?.pro }; });
+}
 const COLS = "id,name,author,hardcore,w,h,plays,wins,qplays,qwins,created_at,diff";
 
 Deno.serve(async (req) => {
@@ -56,13 +66,13 @@ Deno.serve(async (req) => {
     if (a === "time") return out({ now: Date.now() });
     if (a === "list") {
       const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : b.tab === "top" ? "top" : "new"; const off = Math.max(0, Math.min(5000, Number(b.offset) | 0));
-      let q = db.from("levels").select(COLS + ",puzzle").eq("hidden", false).eq("status", "ok");
+      let q = db.from("levels").select(COLS + ",puzzle,author_id").eq("hidden", false).eq("status", "ok");
       if (tab === "top") { if (off > 0) return out({ levels: [] }); q = q.gte("qplays", 20).gte("qwins", 1).order("wr", { ascending: true }).order("qplays", { ascending: false }); }
       else if (tab === "hard") q = q.eq("hardcore", true).order("plays", { ascending: false }).order("created_at", { ascending: false });
       else if (tab === "pop") q = q.order("plays", { ascending: false }).order("created_at", { ascending: false });
       else q = q.order("created_at", { ascending: false });
       const { data, error } = await (tab === "top" ? q.range(0, 9) : q.range(off, off + 29)); if (error) throw error;
-      return out({ levels: (data || []).map((l: Record<string, unknown>) => { const { puzzle, ...m } = l; return { ...m, thumb: puzzle }; }) });
+      return out({ levels: await withCover(data || []) });
     }
     if (a === "campaign") {
       // fases oficiais vindas do servidor (dá pra lançar mundos novos sem atualizar o app)
@@ -120,6 +130,12 @@ Deno.serve(async (req) => {
       }
       return out({ err: "name" }, 400);
     }
+    if (a === "cover") {
+      const pro = b.pro === true; let c = b.cover; if (!okCover(c)) return out({ err: "cover" }, 400);
+      if (!pro) c = (c as string)[0] + "----------"; // cores e estampas são do PRO
+      const { data, error } = await db.from("players").update({ cover: c, pro }).eq("player_id", player).select("name"); if (error) throw error;
+      return data && data.length ? out({ ok: true }) : out({ err: "noname" }, 404);
+    }
     if (a === "publish") {
       const name = String(b.name || "").trim().slice(0, 20); if (name.length < 3 || /^(unnamed|fase sem nome|sem nome|no name|level|fase)\b/i.test(name)) return out({ err: "lvname" }, 400); const { data: reg } = await db.from("players").select("name").eq("player_id", player).maybeSingle(); const author = reg ? reg.name : (String(b.author || "").trim().slice(0, 20) || "Jogador");
       if (!clean(name) || !clean(author)) return out({ err: "name" }, 400);
@@ -169,8 +185,8 @@ Deno.serve(async (req) => {
     // moderação: fases novas só aparecem depois de aprovadas
     if (a === "modlist") {
       if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);
-      const { data, error } = await db.from("levels").select(COLS + ",puzzle").or("status.eq.pending,and(status.eq.ok,reports.gte.5)").order("created_at", { ascending: true }).limit(50); if (error) throw error;
-      return out({ levels: (data || []).map((l: Record<string, unknown>) => { const { puzzle, ...m } = l; return { ...m, thumb: puzzle }; }) });
+      const { data, error } = await db.from("levels").select(COLS + ",puzzle,author_id").or("status.eq.pending,and(status.eq.ok,reports.gte.5)").order("created_at", { ascending: true }).limit(50); if (error) throw error;
+      return out({ levels: await withCover(data || []) });
     }
     if (a === "modset") {
       if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);

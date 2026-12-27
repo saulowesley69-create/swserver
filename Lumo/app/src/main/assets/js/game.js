@@ -81,7 +81,7 @@
   const world = i => Math.floor(i / PER_WORLD), pw = i => skinIdx(), unlocked = () => { let n = 0; while (n < LV.TOTAL && (save.stars[n] || 0) > 0) n++; return Math.min(n, LV.TOTAL - 1); };
   const starsOf = i => save.stars[i] || 0;
 
-  function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch', 'sProf', 'sShop'].forEach(s => $(s).classList.toggle('on', s === id)); }
+  function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch', 'sProf', 'sShop', 'sCap'].forEach(s => $(s).classList.toggle('on', s === id)); }
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let hintsN = 0, goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
@@ -399,7 +399,7 @@
     const box = $('edTools'); box.innerHTML = '';
     for (const [k, img, flip] of TOOLS) {
       const b = document.createElement('button'); b.className = 'tl' + (ED.tool === k ? ' on' : '');
-      if (img) { const i = document.createElement('img'); i.src = img.startsWith('sp:') ? iconFor(img.slice(3)) : 'img/' + img + '.png'; if (flip) i.style.transform = 'scaleX(-1)'; b.appendChild(i); } else b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      if (img) { const i = document.createElement('img'); i.src = img.startsWith('sp:') ? iconFor(img.slice(3)) : 'img/' + img + '.png'; if (flip) i.style.transform = 'scaleX(-1)'; b.appendChild(i); } else b.innerHTML = '<img src="img/ui/ic_apagar.png" alt="">';
       b.onclick = () => { sfx.click(); ED.tool = k; edTools(); }; box.appendChild(b);
     }
   }
@@ -490,7 +490,7 @@
   const CK = { st: 'off', ready: false, busy: false, t: 0, last: '' };
   const enc = o => { const u = new TextEncoder().encode(JSON.stringify(o)); let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(b); };
   const dec = b => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
-  const CKEYS = ['stars', 'wins', 'coins', 'skins', 'skin', 'cHue', 'cAnim', 'ach', 'nh', 'hl', 'hw', 'ow', 'xw', 'tips', 'custom', 'dly', 'got', 'pid', 'pname', 'pgName', 'nameReg', 'wipeAt'];
+  const CKEYS = ['stars', 'wins', 'coins', 'skins', 'skin', 'cHue', 'cAnim', 'ach', 'nh', 'hl', 'hw', 'ow', 'xw', 'tips', 'custom', 'dly', 'got', 'pid', 'pname', 'pgName', 'nameReg', 'wipeAt', 'cvs', 'cv', 'cvCol', 'cvPat', 'cvEd'];
   function cloudPack() { const o = { v: 1 }; for (const k of CKEYS) if (save[k] !== undefined) o[k] = save[k]; return o; }
   function cloudMerge(c) {
     if (!c || c.v !== 1) return false; const first = !save.ckBase, before = JSON.stringify(cloudPack()), un = (a, b) => Object.assign({}, b || {}, a || {});
@@ -501,6 +501,8 @@
     save.coins = first ? Math.max(save.coins || 0, c.coins || 0) : Math.max(0, (c.coins || 0) + (save.coins || 0) - (save.ckCoins || 0));
     save.skins = [...new Set((c.skins || []).concat(save.skins || []))]; if (first && c.skin) { save.skin = c.skin; save.cHue = c.cHue; save.cAnim = c.cAnim; }
     for (const k of ['ach', 'hw', 'ow', 'xw', 'tips']) save[k] = un(save[k], c[k]);
+    // capas compradas somam; coleção junta as dos dois aparelhos (menos as que foram apagadas aqui)
+    save.cvs = [...new Set((c.cvs || []).concat(save.cvs || []))]; save.cvCol = [...new Set((save.cvCol || []).concat((c.cvCol || []).filter(x => first || !(save.cvDel || []).includes(x))))].slice(0, 60); if (first) { if (c.cv) save.cv = c.cv; save.cvPat = c.cvPat || save.cvPat; save.cvEd = Object.assign({}, save.cvEd || {}, c.cvEd || {}); }
     save.got = [...new Set((c.got || []).concat(save.got || []))].slice(-100);
     { const seen = new Set((save.custom || []).map(x => x.code)); for (const x of c.custom || []) if (!seen.has(x.code) && (first || !(save.ckDel || []).includes(x.code)) && save.custom.length < 60) save.custom.push(x); }
     if (c.dly && c.dly.last > (save.dly.last || '')) save.dly = c.dly;
@@ -517,7 +519,7 @@
     CK.busy = false; if (!ok) { CK.st = 'ckFail'; ckUi(); setTimeout(cloudStart, 60000); try { pgName(NAT.playerName()); } catch (e) { } return; }
     let c = null; if (b64) { try { c = dec(b64); } catch (e) { CK.st = 'ckFail'; ckUi(); return; } }
     if (screen === 'game' || screen === 'out') { CK.wait = b64; CK.st = 'ckWait'; const h = setInterval(() => { if (screen !== 'game' && screen !== 'out' && screen !== 'pause') { clearInterval(h); window.CloudData(true, b64); } }, 1500); return; }
-    const first = !save.ckBase, ch = c ? cloudMerge(c) : false; save.pgAcc = CK.acc; save.ckBase = 1; save.ckCoins = save.coins; save.ckDel = []; persist(); CK.ready = true;
+    const first = !save.ckBase, ch = c ? cloudMerge(c) : false; save.pgAcc = CK.acc; save.ckBase = 1; save.ckCoins = save.coins; save.ckDel = []; save.cvDel = []; persist(); CK.ready = true;
     if (ch) { updCoins(); applyLang(); if (screen === 'levels') buildLevels(); if (screen === 'prof') openProf(); if (first && c && (c.stars || []).some(x => x)) toast(T('restored')); achRemote(); }
     cloudSave(true); try { pgName(NAT.playerName()); } catch (e) { }
   };
@@ -551,7 +553,7 @@
     if (!save.pidNext) { const a = 'abcdefghijklmnopqrstuvwxyz0123456789', v = crypto.getRandomValues(new Uint32Array(27)); save.pidNext = 'q' + [...v].map(x => a[x % 36]).join(''); persist(); }
     const r = await api('rotate', { to: save.pidNext }); if (!r || !r.ok) return false; save.pid = save.pidNext; delete save.pidNext; persist(); return true;
   }
-  async function achRemote() { let r = await api('me'); if (r && r.rotate && await rotateId()) r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
+  async function achRemote() { let r = await api('me'); if (r && r.rotate && await rotateId()) r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } coverSync(); if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); } }
   setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
@@ -602,7 +604,7 @@
       const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = (commTab === 'top' ? '#' + rank + ' ' : '') + (lv.name || T('noName')); nm.appendChild(tt);
       if (lv.hardcore) { const tg = document.createElement('span'); tg.className = 'tag hard'; tg.innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + 'HARDCORE'; nm.appendChild(tg); const bd = document.createElement('img'); bd.className = 'hcb'; bd.src = 'img/hardcore.png'; th.after && 0; row.classList.add('hasb'); row.appendChild(bd); }
       if (save.hw[lv.id] || (save.ow && save.ow[lv.id])) { const tg = document.createElement('span'); tg.className = 'tag ok'; tg.textContent = T('done'); nm.appendChild(tg); }
-      nm.appendChild(tierTag(lv)); if (lt && (lt.lm || lt.lt)) { const g = document.createElement('span'); g.className = 'tag lim'; g.innerHTML = (lt.lt ? '<img src="img/clock.png" alt="">' + fmtT(lt.lt) : '') + (lt.lm ? (lt.lt ? ' · ' : '') + lt.lm + ' ' + T('moves') : ''); nm.appendChild(g); } const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; const rw = document.createElement('span'); rw.className = 'tag rw'; rw.innerHTML = '<img src="img/coin.png" alt="">' + commReward(lv); nm.appendChild(rw); sm.textContent = T('by') + ' ' + lv.author + ' · ' + T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : '') + (commTab === 'top' ? ' · ' + T('beatBy').replace('{n}', lv.qwins || 0) : ''); nm.appendChild(sm);
+      nm.appendChild(tierTag(lv)); if (lt && (lt.lm || lt.lt)) { const g = document.createElement('span'); g.className = 'tag lim'; g.innerHTML = (lt.lt ? '<img src="img/clock.png" alt="">' + fmtT(lt.lt) : '') + (lt.lm ? (lt.lt ? ' · ' : '') + lt.lm + ' ' + T('moves') : ''); nm.appendChild(g); } const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; const rw = document.createElement('span'); rw.className = 'tag rw'; rw.innerHTML = '<img src="img/coin.png" alt="">' + commReward(lv); nm.appendChild(rw); nm.appendChild(whoRow(lv)); sm.textContent = T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : '') + (commTab === 'top' ? ' · ' + T('beatBy').replace('{n}', lv.qwins || 0) : ''); nm.appendChild(sm);
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { sfx.click(); commPlay(lv, bp); };
       if (commTab === 'mod') { const ok = document.createElement('button'); ok.className = 'g'; ok.textContent = T('approve'); const no = document.createElement('button'); no.className = 'x'; no.textContent = T('reject');
         const act = async v => { ok.disabled = no.disabled = true; const rr = await api('modset', { id: lv.id, ok: v }); if (rr && rr.ok) { commList = commList.filter(q => q.id !== lv.id); row.remove(); toast(v ? T('approve') + ' ✓' : T('reject')); } else { ok.disabled = no.disabled = false; toast(T('offline')); } };
@@ -672,7 +674,7 @@
   async function openProf() {
     let beat = 0, st = 0; for (let i = 0; i < LV.TOTAL; i++) { const v = save.stars[i] || 0; if (v) beat++; st += v; }
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
-    $('tProf').textContent = T('prof'); $('profName').textContent = save.pname; ckUi(); $('profBack').textContent = T('back');
+    $('tProf').textContent = T('prof'); profCover(); $('profName').textContent = save.pname; if (save.pro) $('profName').insertAdjacentHTML('beforeend', SELO); ckUi(); $('profBack').textContent = T('back');
     const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length) + row('pExt', Object.keys(save.xw || {}).length);
     $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); $('profId').textContent = T('pid') + ': ' + save.pid; $('profId').onclick = () => { copyText(save.pid); toast(T('idCopied')); sfx.click(); }; screen = 'prof'; show('sProf');
     const r = await api('me'); if (screen !== 'prof') return;
@@ -707,7 +709,7 @@
   let shopTab = 'en', shopFrom = 'title';
   const storePrices = () => { try { return JSON.parse(window.LumoShop ? LumoShop.prices() : '{}') || {}; } catch (e) { return {}; } };
   window.LumoPrices = () => { if (screen === 'shop') openShop(shopTab, true); };
-  window.LumoOwned = id => { if (id === 'lumo_noads' && !save.noAds) { save.noAds = true; persist(); if (screen === 'shop') openShop(shopTab, true); } };
+  window.LumoOwned = id => { if (id === 'lumo_pro' && !save.pro) { save.pro = save.noAds = true; persist(); closePop('pPro'); toast(T('proOk')); sfx.win(); coverSync(); if (screen === 'cap') capUi(); if (screen === 'shop') openShop(shopTab, true); if (screen === 'prof') openProf(); } if (id === 'lumo_noads' && !save.noAds) { save.noAds = true; persist(); if (screen === 'shop') openShop(shopTab, true); } };
   // compras: o Android guarda o que foi pago até o jogo confirmar que entregou; o token evita entregar duas vezes
   function claimBuys() {
     if (!window.LumoShop || !LumoShop.pending) return; let list = []; try { list = JSON.parse(LumoShop.pending()) || []; } catch (e) { return; }
@@ -721,13 +723,13 @@
   function shopCard(icon, title, desc, btnHtml, onBuy, extra) { const c = document.createElement('div'); c.className = 'shc' + (extra || ''); c.innerHTML = '<div class="shi">' + icon + '</div><div class="sht"><b>' + title + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</div>'; const b = document.createElement('button'); b.className = 'buy'; b.innerHTML = btnHtml; if (onBuy) b.onclick = () => { sfx.click(); onBuy(); }; else b.disabled = true; c.appendChild(b); return c; }
   function openShop(tab, keep) {
     if (tab) shopTab = tab; if (!keep && screen !== 'shop') shopFrom = screen === 'levels' ? 'levels' : 'title';
-    ['en', 'co', 'li'].forEach(t => { $('sht_' + t).classList.toggle('on', t === shopTab); $('sht_' + t).textContent = T('t' + t[0].toUpperCase() + t[1]); });
-    $('tShop').textContent = T('store'); $('shopBack').textContent = T('back'); updCoins(); livesUi();
+    ['en', 'co', 'li', 'ca'].forEach(t => { $('sht_' + t).classList.toggle('on', t === shopTab); $('sht_' + t).textContent = T('t' + t[0].toUpperCase() + t[1]); });
+    $('tShop').textContent = T('store'); $('shopBack').textContent = T('back'); updCoins(); livesUi(); $('shopList').className = shopTab === 'ca' ? 'ca' : ''; if (shopTab === 'ca') { shopCovers(keep); return; }
     if (shopTab !== 'li') { const box = $('shopList'); box.innerHTML = ''; cancelAnimationFrame(shopRaf);
       if (shopTab === 'en') { $('shopHow').textContent = T('enHow');
         for (const e of EN) { const full = lives() >= MAXE; box.appendChild(shopCard('<img src="img/energy.png" alt="">' + (e.n > 1 ? '<i>x' + e.n + '</i>' : ''), '+' + e.n + ' ' + T('tEn').toLowerCase(), lives() + e.n > MAXE ? T('maxE') : '', full ? T('full') : '<img src="img/coin.png" alt="">' + e.price, full ? null : () => { if (save.coins < e.price) { toast(T('noCoins')); sfx.err(); return; } lives(); save.coins -= e.price; save.lv.n = Math.min(MAXE, save.lv.n + e.n); if (save.lv.n >= LIVES) save.lv.t = clockNow(); persist(); sfx.win(); toast(T('enBought')); livesUi(); openShop('en', true); })); }
       } else { $('shopHow').textContent = ''; const pr = storePrices();
-        box.appendChild(shopCard('<img src="img/noads.png" alt="">', T('noAdsT'), T('noAdsD'), save.noAds ? T('owned') : (pr.lumo_noads || T('soon')), save.noAds || !pr.lumo_noads ? null : () => LumoShop.buy('lumo_noads'), ' gold'));
+        box.appendChild(proCard()); box.appendChild(shopCard('<img src="img/noads.png" alt="">', T('noAdsT'), T('noAdsD'), save.noAds ? T('owned') : (pr.lumo_noads || T('soon')), save.noAds || !pr.lumo_noads ? null : () => LumoShop.buy('lumo_noads'), ' gold'));
         for (const pk of PACKS) box.appendChild(shopCard('<img src="img/coin.png" alt=""><i>' + (pk.n >= 3000 ? (pk.n >= 8000 ? '+++' : '++') : '') + '</i>', T(pk.k) + ' · ' + pk.n.toLocaleString(save.lang === 'en' ? 'en' : 'pt-BR'), pk.tag ? '<span class="shtag">' + T(pk.tag) + '</span>' : '', pr[pk.id] || T('soon'), pr[pk.id] ? () => LumoShop.buy(pk.id) : null));
       }
       screen = 'shop'; show('sShop'); return; }
@@ -750,6 +752,76 @@
     }
     screen = 'shop'; show('sShop'); cancelAnimationFrame(shopRaf); const loop = () => { if (screen !== 'shop') return; drawSwatches(); shopRaf = requestAnimationFrame(loop); }; loop();
   }
+  // carrega antes a arte dos botões (senão o 'apertado' piscaria no primeiro toque)
+  ['escuro', 'azul', 'claro', 'vinho', 'petroleo', 'vermelho', 'rubi', 'roxo', 'cinza', 'amarelo', 'verde', 'laranja'].forEach(n => ['', '_ap'].forEach(a => { (window._ui = window._ui || []).push(Object.assign(new Image(), { src: 'img/ui/btn_' + n + a + '.png' })); }));
+  // ---------- capas de perfil + Lumo PRO ----------
+  const CP = window.Capas, SELO = '<img class="selo" src="img/ui/selo_pro.png" alt="PRO">';
+  Object.assign(TXT.pt, { tCa: 'Capas', caHow: 'Sua capa aparece ao lado do seu nome na Comunidade.', inUse: 'Em uso', capT: 'Criar capa', capRnd: 'Sortear', capSave: 'Salvar', capSaved: 'Capa salva e em uso!', capUsing: 'Capa em uso!', capOrig: 'Voltar ao original', capCol: 'Minha coleção', capColV: 'As capas que você salvar ficam aqui.', capDel: 'Apagar esta da coleção', capMade: 'Estampas que você já fez', capAllE: 'Todas as estampas', capCorE: 'Cor da estampa', capFs: 'Desenho do fundo', capCorM: 'Cor da moldura', capNoO: 'Sem contorno', capChange: 'Mudar capa', tbE: 'Estampa', tbF: 'Fundo', tbO: 'Contorno', tbM: 'Moldura', capNew: 'Capa nova liberada!', capFull: 'Sua coleção está cheia (60). Apague uma pra salvar outra.',
+    proT: 'Lumo PRO', proD: 'Crie capas só suas e jogue sem anúncios entre as fases', proSub: 'Deixe sua capa com a sua cara', proL: ['Mude as cores das suas capas', 'Estampas, fundos e molduras', 'Coleção com até 60 capas', 'Selo PRO ao lado do nome', 'Sem anúncios entre as fases'], proOnce: 'Paga uma vez só', proNo: 'Agora não', proOk: 'Você é PRO! Aproveite!',
+    capN: ['Eclipse', 'Lua', 'Gema', 'Olho', 'Farol', 'Corvo', 'Serpente', 'Lobo', 'Pantera', 'Vigia', 'Cavaleiro', 'Samurai', 'Dragão', 'Buraco Negro', 'Rei Sombrio'],
+    capP: [['Anel', 'Estrelas'], ['Montanha', 'Lua'], ['Gema', 'Brilho'], ['Íris', 'Pupila', 'Olho'], ['Listras', 'Luz', 'Torre'], ['Penas', 'Olhos', 'Bico'], ['Pele', 'Olhos', 'Barriga'], ['Pelo', 'Olhos'], ['Pelo', 'Olhos', 'Nariz'], ['Capuz', 'Olhos'], ['Metal', 'Olhos', 'Detalhe'], ['Armadura', 'Olhos', 'Máscara'], ['Pele', 'Olhos', 'Chifres'], ['Disco', 'Estrelas'], ['Elmo', 'Olhos', 'Coroa']],
+    capE: ['Liso', 'Listras', 'Escamas', 'Manchas', 'Xadrez', 'Raios', 'Pontos', 'Trincas', 'Ondas', 'Estrelas', 'Pontas', 'Metade'], capF: ['Disco', 'Liso', 'Raios', 'Anéis', 'Losango', 'Faixas', 'Grade', 'Estrelas', 'Sol', 'Montanhas', 'Chuva', 'Alvo'], capM: ['Nenhuma', 'Simples', 'Dupla', 'Cantos', 'Tracejada', 'Pregos', 'Gema', 'Coroa', 'Chamas', 'Degraus'] });
+  Object.assign(TXT.en, { tCa: 'Covers', caHow: 'Your cover shows next to your name in the Community.', inUse: 'In use', capT: 'Create cover', capRnd: 'Shuffle', capSave: 'Save', capSaved: 'Cover saved and in use!', capUsing: 'Cover in use!', capOrig: 'Back to original', capCol: 'My collection', capColV: 'Covers you save show up here.', capDel: 'Delete this one', capMade: 'Patterns you made', capAllE: 'All patterns', capCorE: 'Pattern color', capFs: 'Background style', capCorM: 'Frame color', capNoO: 'No outline', capChange: 'Change cover', tbE: 'Pattern', tbF: 'Background', tbO: 'Outline', tbM: 'Frame', capNew: 'New cover unlocked!', capFull: 'Your collection is full (60). Delete one to save another.',
+    proT: 'Lumo PRO', proD: 'Create your own covers and play with no ads between levels', proSub: 'Make a cover that is all yours', proL: ['Change the colors of your covers', 'Patterns, backgrounds and frames', 'Collection of up to 60 covers', 'PRO badge next to your name', 'No ads between levels'], proOnce: 'One-time payment', proNo: 'Not now', proOk: 'You are PRO! Enjoy!',
+    capN: ['Eclipse', 'Moon', 'Gem', 'Eye', 'Lighthouse', 'Raven', 'Serpent', 'Wolf', 'Panther', 'Watcher', 'Knight', 'Samurai', 'Dragon', 'Black Hole', 'Shadow King'],
+    capP: [['Ring', 'Stars'], ['Mountain', 'Moon'], ['Gem', 'Shine'], ['Iris', 'Pupil', 'Eye'], ['Stripes', 'Light', 'Tower'], ['Feathers', 'Eyes', 'Beak'], ['Skin', 'Eyes', 'Belly'], ['Fur', 'Eyes'], ['Fur', 'Eyes', 'Nose'], ['Hood', 'Eyes'], ['Metal', 'Eyes', 'Detail'], ['Armor', 'Eyes', 'Mask'], ['Skin', 'Eyes', 'Horns'], ['Disc', 'Stars'], ['Helm', 'Eyes', 'Crown']],
+    capE: ['Plain', 'Stripes', 'Scales', 'Spots', 'Checks', 'Zigzag', 'Dots', 'Cracks', 'Waves', 'Stars', 'Spikes', 'Half'], capF: ['Disc', 'Plain', 'Rays', 'Rings', 'Diamond', 'Bands', 'Grid', 'Stars', 'Sun', 'Mountains', 'Rain', 'Target'], capM: ['None', 'Simple', 'Double', 'Corners', 'Dashed', 'Studs', 'Gem', 'Crown', 'Flames', 'Steps'] });
+  save.cvs = save.cvs || []; save.cvCol = (save.cvCol || []).filter(CP.dec); save.cvPat = (save.cvPat || []).filter(q => q[0] > 0 && q[0] < CP.NE && q[1]); save.cvEd = save.cvEd || {};
+  if (!CP.dec(save.cv)) save.cv = CP.free(save.pid);
+  const ownCap = i => !CP.CAPAS[i].p || save.cvs.includes(CP.CAPAS[i].k);
+  const coverOf = lv => CP.dec(lv.cover) ? lv.cover : CP.free(lv.author);
+  function whoRow(lv) { const d = document.createElement('div'); d.className = 'by'; d.appendChild(CP.view(coverOf(lv))); const b = document.createElement('b'); b.textContent = lv.author; d.appendChild(b); if (lv.pro) d.insertAdjacentHTML('beforeend', SELO); return d; }
+  // avisa o servidor qual capa mostrar para os outros
+  let cvBusy = false;
+  async function coverSync() { const k = save.cv + (save.pro ? 1 : 0); if (cvBusy || !save.nameReg || save.cvSent === k) return; cvBusy = true; const r = await api('cover', { cover: save.cv, pro: !!save.pro }); cvBusy = false; if (r && r.ok) { save.cvSent = k; persist(); if (save.cv + (save.pro ? 1 : 0) !== k) coverSync(); } }
+  function useCover(t, msg) { save.cv = t; persist(); toast(T(msg || 'capUsing')); coverSync(); commList.forEach(l => { if (l.author === save.pname) { l.cover = t; l.pro = !!save.pro; } }); }
+  function buyCover(i) { const C = CP.CAPAS[i]; if (save.coins < C.p) { toast(T('noCoins')); sfx.err(); return false; } save.coins -= C.p; save.cvs.push(C.k); persist(); updCoins(); sfx.win(); useCover(CP.plain(i), 'capNew'); return true; }
+  function proCard() { const pr = storePrices().lumo_pro, c = shopCard('', 'Lumo ' + SELO, T('proD'), save.pro ? T('owned') : pr || T('soon'), save.pro ? null : openPro, ' gold'); c.querySelector('.shi').appendChild(CP.view('GNM-ZB-C-G-')); c.querySelector('.buy').classList.add('pro'); return c; }
+  function openPro() { const pr = storePrices().lumo_pro; $('proSub').textContent = T('proSub'); $('proOnce').textContent = T('proOnce'); $('proNo').textContent = T('proNo'); $('proL').innerHTML = T('proL').map(x => '<li>· ' + x + '</li>').join(''); $('proRow').replaceChildren(...[6, 12, 7, 13, 11, 3, 14, 5].map(i => CP.view(CP.enc(CP.novo(i))))); $('proBuy').textContent = pr || T('soon'); $('proBuy').disabled = !pr; $('pPro').classList.add('on'); }
+  $('proBuy').onclick = () => { sfx.click(); LumoShop.buy('lumo_pro'); }; $('proNo').onclick = () => { sfx.click(); closePop('pPro'); };
+  function shopCovers(keep) {
+    cancelAnimationFrame(shopRaf); const box = $('shopList'), top = keep && screen === 'shop' ? box.scrollTop : 0; box.innerHTML = ''; $('shopHow').textContent = T('caHow'); if (!save.pro) box.appendChild(proCard()); { const b = document.createElement('button'); b.className = 'cpb wide am'; b.innerHTML = '<img class="ic" src="img/ui/ic_sortear.png" alt="">' + T('capT'); b.onclick = () => { sfx.click(); openCap(CP.dec(save.cv).i, 'shop', save.cv); }; box.appendChild(b); }
+    CP.CAPAS.forEach((C, i) => { const own = ownCap(i), on = CP.dec(save.cv).i === i, c = document.createElement('div'); c.className = 'avc' + (on ? ' on' : ''); const v = CP.view(on ? save.cv : CP.plain(i)); v.onclick = () => { sfx.click(); openCap(i, 'shop'); }; const n = document.createElement('b'); n.textContent = T('capN')[i]; const b = document.createElement('button');
+      if (own) { b.textContent = on ? T('inUse') : T('equip'); if (on) b.className = 'dim'; } else { b.className = 'buy'; b.innerHTML = '<img src="img/coin.png" alt="">' + C.p; }
+      b.onclick = () => { sfx.click(); if (on) { openCap(i, 'shop'); return; } if (own) useCover(CP.plain(i)); else if (!buyCover(i)) return; openShop('ca', true); }; c.append(v, n, b); box.appendChild(c); });
+    screen = 'shop'; show('sShop'); box.scrollTop = top;
+  }
+  function profCover() { const b = document.createElement('button'), v = CP.view(save.cv); b.className = 'pill'; b.textContent = T('capChange'); b.onclick = v.onclick = () => { sfx.click(); const s = CP.dec(save.cv); openCap(s.i, 'prof', save.cv); }; $('profCap').replaceChildren(v, b); }
+  // ---- criador: mexer é livre; salvar precisa ter a capa e, se mudou alguma coisa, ser PRO ----
+  let CE = null, cHist = [], cFut = [], cTab = 'a', capFrom = 'shop';
+  function openCap(i, from, code) { capFrom = from; CE = CP.dec(code || save.cvEd[i]) || CP.orig(i); cHist = []; cFut = []; cTab = 'a'; $('cpCaps').innerHTML = ''; screen = 'cap'; show('sCap'); $('sCap').scrollTop = 0; capUi(); const on = $('cpCaps').children[i]; if (on) $('cpCaps').scrollLeft = on.offsetLeft - 150; }
+  function capKeep() { const t = CP.enc(CE); if (CP.isPlain(t)) delete save.cvEd[CE.i]; else save.cvEd[CE.i] = t; persist(); capUi(); }
+  const madePat = s => { if (s.e) save.cvPat = [[s.e, s.ec]].concat(save.cvPat.filter(q => q[0] !== s.e || q[1] !== s.ec)).slice(0, 12); };
+  function capPut(n) { cHist.push(CE); if (cHist.length > 60) cHist.shift(); cFut = []; CE = n; capKeep(); }
+  function capSet(o) { const n = Object.assign({}, CE, o); if (CE.e && (n.e !== CE.e || n.ec !== CE.ec)) madePat(CE); sfx.click(); capPut(n); }
+  const el = (c, t) => { const d = document.createElement('div'); d.className = c; if (t) d.textContent = t; return d; };
+  function capCores(k) { const g = el('ccor'); for (const h of CP.PAL) { const b = document.createElement('i'); b.style.setProperty('--c', h); if (CE[k] === h) b.className = 'on'; b.onclick = () => capSet({ [k]: h }); g.appendChild(b); } return g; }
+  function capOpts(k, L) { const g = el('cest'); L.forEach((n, i) => { const d = el('', ''), v = CP.view(CP.enc(Object.assign({}, CE, { [k]: i })), CE[k] === i ? 'on' : ''); d.append(v, n); d.onclick = () => capSet({ [k]: i }); g.appendChild(d); }); return g; }
+  function capUi() {
+    if (!CE) return; const i = CE.i, C = CP.CAPAS[i], code = CP.enc(CE), own = ownCap(i), pl = CP.isPlain(code), P = T('capP')[i]; if (cTab === 'c' && !P[2]) cTab = 'a';
+    $('tCap').textContent = T('capT'); $('cpName').textContent = T('capN')[i]; CP.draw($('cpBig'), CE); $('cpRnd').lastChild.textContent = T('capRnd'); $('cpOrig').textContent = T('capOrig'); $('cpOrig').style.display = pl ? 'none' : ''; $('cpUndo').disabled = !cHist.length; $('cpRedo').disabled = !cFut.length; $('cpBack').textContent = T('back');
+    const sv = $('cpSave'), used = save.cv === code, inCol = save.cvCol.includes(code); sv.disabled = own && used; sv.className = 'cpb ' + (own ? 'vd' : 'am'); if (own) sv.textContent = used ? T('inUse') : pl || inCol ? T('equip') : T('capSave'); else sv.innerHTML = '<img src="img/coin.png" alt="">' + C.p;
+    const cs = $('cpCaps'); if (!cs.children.length) CP.CAPAS.forEach((q, j) => { const v = CP.view(save.cvEd[j] || CP.plain(j)); v.onclick = () => { sfx.click(); capPut(CP.dec(save.cvEd[j]) || CP.orig(j)); }; cs.appendChild(v); }); [...cs.children].forEach((v, j) => { v.classList.toggle('on', j === i); if (j === i) CP.draw(v, CE); });
+    $('cpTabs').replaceChildren(...[['a', P[0]], ['b', P[1]], ['c', P[2]], ['e', T('tbE')], ['f', T('tbF')], ['o', T('tbO')], ['m', T('tbM')]].filter(q => q[1]).map(([k, n]) => { const b = document.createElement('button'); b.className = 'cpb' + (k === cTab ? ' on' : ''); b.textContent = n; b.onclick = () => { sfx.click(); cTab = k; capUi(); }; return b; }));
+    const pan = $('cpPan'), lab = k => el('clab', T(k));
+    if (cTab === 'e') { const L = save.cvPat.filter(q => q[0] !== CE.e || q[1] !== CE.ec), u = el('cscr'); L.forEach(q => { const v = CP.view(CP.enc(Object.assign({}, CE, { e: q[0], ec: q[1] }))); v.onclick = () => capSet({ e: q[0], ec: q[1] }); u.appendChild(v); }); pan.replaceChildren(...(L.length ? [lab('capMade'), u, lab('capAllE')] : []), capOpts('e', T('capE')), lab('capCorE'), capCores('ec')); }
+    else if (cTab === 'f') pan.replaceChildren(capCores('f'), lab('capFs'), capOpts('fs', T('capF')));
+    else if (cTab === 'm') pan.replaceChildren(capOpts('m', T('capM')), lab('capCorM'), capCores('mc'));
+    else if (cTab === 'o') { const b = document.createElement('button'); b.className = 'cpb wide'; b.textContent = T('capNoO'); b.disabled = !CE.o; b.onclick = () => capSet({ o: '' }); pan.replaceChildren(capCores('o'), b); }
+    else pan.replaceChildren(capCores(cTab));
+    $('cpColT').textContent = T('capCol'); $('cpColV').textContent = save.cvCol.length ? '' : T('capColV'); $('cpCol').replaceChildren(...save.cvCol.map(t => { const v = CP.view(t, t === code ? 'on' : ''); v.onclick = () => { sfx.click(); capPut(CP.dec(t)); $('sCap').scrollTo({ top: 0, behavior: 'smooth' }); }; return v; })); $('cpDel').style.display = inCol ? '' : 'none'; $('cpDel').lastChild.textContent = T('capDel');
+  }
+  $('cpSave').onclick = () => {
+    sfx.click(); const i = CE.i, code = CP.enc(CE); if (!ownCap(i)) { if (buyCover(i)) capUi(); return; }
+    if (CP.isPlain(code)) { useCover(code); capUi(); return; } if (!save.pro) { openPro(); return; }
+    if (!save.cvCol.includes(code)) { if (save.cvCol.length >= 60) { toast(T('capFull')); sfx.err(); return; } madePat(CE); save.cvCol.unshift(code); useCover(code, 'capSaved'); sfx.win(); } else useCover(code); capUi();
+  };
+  $('cpRnd').onclick = () => { sfx.click(); capPut(CP.novo(CE.i)); };
+  $('cpUndo').onclick = () => { if (!cHist.length) return; sfx.click(); cFut.push(CE); CE = cHist.pop(); capKeep(); };
+  $('cpRedo').onclick = () => { if (!cFut.length) return; sfx.click(); cHist.push(CE); CE = cFut.pop(); capKeep(); };
+  $('cpOrig').onclick = () => { sfx.click(); capPut(CP.orig(CE.i)); };
+  $('cpDel').onclick = () => { sfx.click(); const t = CP.enc(CE); save.cvCol = save.cvCol.filter(x => x !== t); save.cvDel = (save.cvDel || []).concat(t).slice(-60); persist(); capUi(); };
+  $('cpBack').onclick = () => { sfx.click(); if (capFrom === 'prof') openProf(); else openShop('ca', true); };
   function drawSwatches() {
     const t = performance.now() / 1000;
     document.querySelectorAll('#shopList canvas').forEach(cv2 => {
@@ -759,7 +831,7 @@
       g.globalAlpha = 1; if (artOk) { const ti = TINT.crystal_on[skinIdxOf(cv2.dataset.sk, t)]; if (ti) g.drawImage(ti, 136, 30, 28, 28); }
     });
   }
-  $('bShop').onclick = () => { sfx.click(); openShop('en'); }; $('bStore').onclick = () => { sfx.click(); openShop('en'); }; ['en', 'co', 'li'].forEach(t => $('sht_' + t).onclick = () => { sfx.click(); openShop(t, true); });
+  $('bShop').onclick = () => { sfx.click(); openShop('en'); }; $('bStore').onclick = () => { sfx.click(); openShop('en'); }; ['en', 'co', 'li', 'ca'].forEach(t => $('sht_' + t).onclick = () => { sfx.click(); openShop(t, true); });
   document.addEventListener('click', e => { const l = e.target.closest('.lives'); if (l && !l.closest('#sShop')) { e.stopPropagation(); sfx.click(); closePop('pLevel'); closePop('pNoLife'); openShop('en'); return; } const c = e.target.closest('.coinchip'); if (c && !c.closest('#sShop')) { sfx.click(); openShop('co'); } }, true);
   $('shopBack').onclick = () => { sfx.click(); shopFrom === 'levels' ? buildLevels() : toTitle(); };
   setTimeout(updCoins, 300);
@@ -813,29 +885,38 @@
       } }
     // trilha
     const pts = []; for (let i = 0; i < LV.TOTAL; i++) pts.push(mapPos(i));
-    const curve = arr => { let d = 'M' + arr[0].x + ' ' + arr[0].y; for (let i = 1; i < arr.length; i++) { const p0 = arr[Math.max(0, i - 2)], p1 = arr[i - 1], p2 = arr[i], p3 = arr[Math.min(arr.length - 1, i + 1)]; d += ' C' + (p1.x + (p2.x - p0.x) / 6).toFixed(1) + ' ' + (p1.y + (p2.y - p0.y) / 6).toFixed(1) + ' ' + (p2.x - (p3.x - p1.x) / 6).toFixed(1) + ' ' + (p2.y - (p3.y - p1.y) / 6).toFixed(1) + ' ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1); } return d; };
-    const all = curve(pts);
-    inner.insertAdjacentHTML('beforeend', '<svg class="msvg" width="360" height="' + H + '" viewBox="0 0 360 ' + H + '"><path d="' + all + '" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="28" stroke-linecap="round" transform="translate(0,4)"/><path d="' + all + '" fill="none" stroke="#262c5a" stroke-width="22" stroke-linecap="round"/><path d="' + all + '" fill="none" stroke="#3a4384" stroke-width="22" stroke-linecap="round" stroke-dasharray="2 10"/></svg>');
+    // pontos da trilha (curva suave entre as fases); o desenho é feito carimbando as peças de img/map/trilha_*.png
+    const way = []; for (let i = 1; i < pts.length; i++) { const p0 = pts[Math.max(0, i - 2)], p1 = pts[i - 1], p2 = pts[i], p3 = pts[Math.min(pts.length - 1, i + 1)], ax = p1.x + (p2.x - p0.x) / 6, ay = p1.y + (p2.y - p0.y) / 6, bx = p2.x - (p3.x - p1.x) / 6, by = p2.y - (p3.y - p1.y) / 6; for (let k = 0; k < 30; k++) { const t = k / 30, u = 1 - t; way.push([(u * u * u * p1.x + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * p2.x) / 3, (u * u * u * p1.y + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * p2.y) / 3]); } } way.push([pts[pts.length - 1].x / 3, pts[pts.length - 1].y / 3]);
+    const road = []; for (let w = 0; w < nW; w++) { const cv2 = document.createElement('canvas'); cv2.className = 'mdc'; cv2.width = 120; cv2.height = SEC / 3; cv2.style.top = (H - (w + 1) * SEC) + 'px'; inner.appendChild(cv2); road.push(cv2.getContext('2d')); }
     // placas dos mundos
-    for (let w = 0; w < nW; w++) { const pl = document.createElement('div'); pl.className = 'mplate'; pl.style.top = (H - w * SEC - 62) + 'px'; pl.innerHTML = T('world').toUpperCase() + ' ' + (w + 1); pl.style.setProperty('--wc', WNODE[w]); inner.appendChild(pl); }
+    for (let w = 0; w < nW; w++) { const pl = document.createElement('div'); pl.className = 'mplate'; pl.style.top = (H - w * SEC - 62) + 'px'; pl.innerHTML = T('world').toUpperCase() + ' ' + (w + 1); pl.style.borderImageSource = 'url(img/ui/placa_' + w % WNODE.length + '.png)'; inner.appendChild(pl); }
     const nodes = document.createElement('div'); nodes.className = 'mnodes'; inner.appendChild(nodes);
     nodes.onclick = e => { const b = e.target.closest('.mn'); if (!b || b.classList.contains('lock')) return; sfx.click(); levelPop(+b.dataset.i); };
-    const litSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); litSvg.setAttribute('class', 'msvg'); litSvg.setAttribute('width', 360); litSvg.setAttribute('height', H); litSvg.setAttribute('viewBox', '0 0 360 ' + H); inner.insertBefore(litSvg, nodes);
-    MAPC = { sc, pts, H, curve, litSvg, nodes, w: document.documentElement.clientWidth, lang: save.lang };
+    MAPC = { sc, pts, H, way, road, nodes, w: document.documentElement.clientWidth, lang: save.lang };
+  }
+  const ROAD = {}; const roadOk = Promise.all(['borda', 'base', 'base_on', 'pedra', 'pedra_on'].map(n => new Promise(ok => { const im = ROAD[n] = new Image(); im.onload = im.onerror = ok; im.src = 'img/map/trilha_' + n + '.png'; })));
+  function mapRoad(un) {
+    if (MAPC.un === un) return; const M = MAPC; M.un = un;
+    roadOk.then(() => {
+      const h = SEC / 3, nW = M.road.length, lim = un * 30; M.road.forEach(g => g.clearRect(0, 0, 120, h));
+      const put = (im, p, dy) => { const x = Math.round(p[0] - im.width / 2), y = Math.round(p[1] - im.width / 2 + dy); for (let r = Math.floor(y / h); r <= Math.floor((y + im.height) / h); r++) { const g = M.road[nW - 1 - r]; if (g) g.drawImage(im, x, y - r * h); } };
+      for (const p of M.way) put(ROAD.borda, p, 1); for (const p of M.way) put(ROAD.borda, p, 0);
+      M.way.forEach((p, i) => { if (i > lim) put(ROAD.base, p, 0); }); M.way.forEach((p, i) => { if (i <= lim) put(ROAD.base_on, p, 0); });
+      M.way.forEach((p, i) => { const k = i % 30; if (k === 10 || k === 20) put(i <= lim ? ROAD.pedra_on : ROAD.pedra, p, 0); });
+    });
   }
   function buildLevels() {
     if (!MAPC || MAPC.w !== document.documentElement.clientWidth || MAPC.lang !== save.lang) mapStatic();
-    const g = $('lvgrid'), un = unlocked(), { sc, pts, curve } = MAPC;
-    const lit = curve(pts.slice(0, un + 1)); MAPC.litSvg.innerHTML = un > 0 ? '<path d="' + lit + '" fill="none" stroke="rgba(53,230,255,.35)" stroke-width="16" stroke-linecap="round"/><path d="' + lit + '" fill="none" stroke="#7af6ff" stroke-width="5" stroke-linecap="round"/>' : '';
-    const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    const g = $('lvgrid'), un = unlocked(), { sc, pts } = MAPC; mapRoad(un);
+    const LOCK = '<img class="ic" src="img/ui/ic_cadeado.png" alt="">';
     let html = ''; for (let i = 0; i < LV.TOTAL; i++) { const p = pts[i], st = starsOf(i);
-      html += '<button class="mn' + (i > un ? ' lock' : '') + (i === un ? ' cur' : '') + (st === 3 ? ' full' : '') + '" data-i="' + i + '" style="left:' + p.x + 'px;top:' + p.y + 'px;--nc:' + WNODE[world(i)] + '"><span class="mnum">' + (i > un ? LOCK : (i + 1)) + '</span>' + (i < un || st ? '<span class="mst">' + [0, 1, 2].map(k => '<img src="img/star_' + (k < st ? 'on' : 'off') + '.png" alt="">').join('') + '</span>' : '') + (isTimed(i) ? '<img class="mclk" src="img/clock.png" alt="">' : '') + (i === un ? '<img class="mav" src="img/crystal_on.png" alt="">' : '') + '</button>'; }
+      html += '<button class="mn' + (i > un ? ' lock' : '') + (i === un ? ' cur' : '') + (st === 3 ? ' full' : '') + '" data-i="' + i + '" style="left:' + p.x + 'px;top:' + p.y + 'px;--no:url(img/ui/fase_' + (i > un ? 'travada' : world(i) % WNODE.length + (st === 3 ? '_3' : '')) + '.png)"><span class="mnum">' + (i > un ? LOCK : (i + 1)) + '</span>' + (i < un || st ? '<span class="mst">' + [0, 1, 2].map(k => '<img src="img/star_' + (k < st ? 'on' : 'off') + '.png" alt="">').join('') + '</span>' : '') + (isTimed(i) ? '<img class="mclk" src="img/clock.png" alt="">' : '') + (i === un ? '<img class="mav" src="img/crystal_on.png" alt="">' : '') + '</button>'; }
     MAPC.nodes.innerHTML = html;
     let tot = 0; for (let i = 0; i < LV.TOTAL; i++) tot += starsOf(i); $('tLevels').innerHTML = '<span class="lives"></span>' + ' <span class="mtot"><img src="img/star_on.png" alt="">' + tot + '/' + LV.TOTAL * 3 + '</span>'; livesUi();
     show('lv'); screen = 'levels'; const scr = $('lv'); requestAnimationFrame(() => { scr.scrollTop = g.offsetTop + pts[un].y * sc - scr.clientHeight * .55; });
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { $('shopBack').click(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'cap') { $('cpBack').click(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { $('shopBack').click(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
   function openPause() { screen = 'pause'; limHud(); $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : mode === 'daily' ? T('back') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }

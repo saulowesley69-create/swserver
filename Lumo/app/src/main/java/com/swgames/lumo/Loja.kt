@@ -6,12 +6,13 @@ import android.webkit.WebView
 import com.android.billingclient.api.*
 import org.json.JSONObject
 
-// Compras dentro do app (Google Play Billing): pacotes de moedas (consumíveis) e "sem anúncios" (permanente).
+// Compras dentro do app (Google Play Billing): pacotes de moedas (consumíveis) "sem anúncios" e "Lumo PRO" (permanentes).
 // O jogo chama LumoShop.prices() e LumoShop.buy(id); a resposta volta por window.LumoBuy(id, ok) e window.LumoOwned(id).
 class Loja(private val act: Activity, private val web: WebView, private val semAnuncios: () -> Unit) : PurchasesUpdatedListener {
     companion object {
         val MOEDAS = listOf("lumo_coins_s", "lumo_coins_m", "lumo_coins_l")
         const val SEM_ADS = "lumo_noads"
+        const val PRO = "lumo_pro" // criador de capas + sem anúncios
     }
     private val cliente: BillingClient = BillingClient.newBuilder(act).setListener(this)
         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).enableAutoServiceReconnection().build()
@@ -32,7 +33,7 @@ class Loja(private val act: Activity, private val web: WebView, private val semA
         })
     }
     private fun buscar() {
-        val lista = (MOEDAS + SEM_ADS).map { QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(BillingClient.ProductType.INAPP).build() }
+        val lista = (MOEDAS + SEM_ADS + PRO).map { QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(BillingClient.ProductType.INAPP).build() }
         cliente.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(lista).build()) { _, res ->
             for (d in res.productDetailsList) detalhes[d.productId] = d
             js("window.LumoPrices&&LumoPrices()")
@@ -65,7 +66,7 @@ class Loja(private val act: Activity, private val web: WebView, private val semA
     private fun tratar(p: Purchase, nova: Boolean) {
         if (p.purchaseState != Purchase.PurchaseState.PURCHASED) return
         for (id in p.products) {
-            if (id == SEM_ADS) {
+            if (id == SEM_ADS || id == PRO) {
                 semAnuncios(); js("window.LumoOwned&&LumoOwned('$id')")
                 if (!p.isAcknowledged) cliente.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.purchaseToken).build()) { }
             } else if (id in MOEDAS) {
