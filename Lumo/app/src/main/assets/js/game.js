@@ -51,6 +51,15 @@
   let AC = null;
   function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
   function tone(f, d, type, vol, when, slide) { if (!save.sound) return; const a = ac(); if (!a) return; const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.05); }
+  // relógio das fases com tempo: tique e taque alternados; mais forte nos últimos 10 s
+  let CLKN = null;
+  function clockTick(hi, sec) {
+    if (!save.sound) return; const a = ac(); if (!a) return; const t = a.currentTime + .005, vol = sec <= 3 ? .5 : sec <= 10 ? .36 : .2;
+    if (!CLKN) { CLKN = a.createBuffer(1, Math.floor(a.sampleRate * .05), a.sampleRate); const d = CLKN.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * .006)); }
+    const out = a.createGain(); out.gain.value = vol; out.connect(a.destination);
+    for (const [f, q, g] of hi ? [[2600, 9, 1.6], [5200, 7, .7]] : [[1850, 9, 1.8], [3900, 7, .6]]) { const n = a.createBufferSource(), bp = a.createBiquadFilter(), gn = a.createGain(); n.buffer = CLKN; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; gn.gain.value = g; n.connect(bp); bp.connect(gn); gn.connect(out); n.start(t); }
+    const o = a.createOscillator(), og = a.createGain(); o.type = 'triangle'; o.frequency.value = hi ? 1300 : 920; og.gain.setValueAtTime(.35, t); og.gain.exponentialRampToValueAtTime(.0001, t + .035); o.connect(og); og.connect(out); o.start(t); o.stop(t + .04);
+  }
   const SC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
 
   // ---------- música de fundo calma (gerada na hora, sem arquivo e sem direitos autorais) ----------
@@ -236,7 +245,7 @@
   // tempo: só algumas fases (a partir do mundo 2, uma a cada 5). O relógio para na pausa, no tutorial e com o app fechado.
   Object.assign(TXT.pt, { outTime: 'Acabou o tempo!', outFree: 'Tente de novo!', plus30: '+30 segundos (anúncio)', timeLim: 'Tempo: {t}', edMv: 'Jogadas', edTm: 'Tempo (s)', edFree: 'livre', edMin: 'mín. {n}', edLow: 'O mínimo pra zerar é {n}.', edUsed: 'Você usou {a} jogadas em {b}s' });
   Object.assign(TXT.en, { outTime: "Time's up!", outFree: 'Try again!', plus30: '+30 seconds (ad)', timeLim: 'Time: {t}', edMv: 'Moves', edTm: 'Time (s)', edFree: 'none', edMin: 'min. {n}', edLow: 'The minimum to beat it is {n}.', edUsed: 'You used {a} moves in {b}s' });
-  const TM = { lim: 0, left: 0, el: 0, last: 0, sec: -1 };
+  const TM = { lim: 0, left: 0, el: 0, last: 0, sec: -1, bt: -1 };
   const isTimed = i => i >= 15 && i % 5 === 4;
   function timeFor(Lv, i) { return isTimed(i) ? Math.max(60, Math.ceil((40 + LV.minMoves(Lv) * 6) / 5) * 5) : 0; }
   const fmtT = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -246,7 +255,8 @@
     const dt = Math.min(1000, Math.max(0, now - TM.last)); TM.last = now;
     if (screen !== 'game' || !L || won || tut || document.hidden || $('pLoad').classList.contains('on')) return;
     TM.el += dt; if (!TM.lim) return; TM.left -= dt; const sec = Math.max(0, Math.ceil(TM.left / 1000));
-    if (sec !== TM.sec) { TM.sec = sec; limHud(); if (sec <= 10 && sec > 0) tone(880, .05, 'sine', .06); }
+    if (sec !== TM.sec) { TM.sec = sec; limHud(); }
+    const bt = Math.ceil(TM.left / (sec <= 3 ? 250 : sec <= 10 ? 500 : 1000)); if (bt !== TM.bt) { TM.bt = bt; if (TM.left > 0) clockTick(bt % 2 === 0, sec); }
     if (TM.left <= 0) failOut('time');
   }
   const movesLeft = () => MV.lim ? MV.lim + MV.extra - MV.used : Infinity;
