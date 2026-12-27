@@ -51,11 +51,22 @@ class Loja(private val act: Activity, private val web: WebView, private val semA
         }
     }
     @JavascriptInterface fun prices(): String { val o = JSONObject(); for ((k, d) in detalhes) o.put(k, d.oneTimePurchaseOfferDetails?.formattedPrice ?: ""); return o.toString() }
+    // Busca o produto de novo na hora da compra: dados guardados há muito tempo fazem o Google responder "item não encontrado".
     @JavascriptInterface fun buy(id: String) {
-        val d = detalhes[id]; if (d == null) { js("window.LumoBuy&&LumoBuy('$id',false)"); return }
+        val lista = listOf(QueryProductDetailsParams.Product.newBuilder().setProductId(id).setProductType(BillingClient.ProductType.INAPP).build())
+        cliente.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(lista).build()) { r, res ->
+            for (d in res.productDetailsList) detalhes[d.productId] = d
+            val d = if (r.responseCode == BillingClient.BillingResponseCode.OK) res.productDetailsList.firstOrNull() else detalhes[id]
+            if (d == null) js("window.LumoBuy&&LumoBuy('$id',false)") else abrir(d)
+        }
+    }
+    private fun abrir(d: ProductDetails) {
         act.runOnUiThread {
-            val p = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).build()
-            cliente.launchBillingFlow(act, BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(p)).build())
+            val b = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d)
+            val oferta = d.oneTimePurchaseOfferDetails?.offerToken
+            if (!oferta.isNullOrEmpty()) b.setOfferToken(oferta)
+            val r = cliente.launchBillingFlow(act, BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(b.build())).build())
+            if (r.responseCode != BillingClient.BillingResponseCode.OK) android.util.Log.w("LumoLoja", "compra ${d.productId}: ${r.responseCode} ${r.debugMessage}")
         }
     }
     override fun onPurchasesUpdated(r: BillingResult, compras: MutableList<Purchase>?) {
