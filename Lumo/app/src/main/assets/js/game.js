@@ -85,7 +85,7 @@
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let hintsN = 0, goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
-    $('tSub').textContent = T('sub'); $('bShopT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('store'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
+    $('tSub').textContent = T('sub'); $('bShopT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').textContent = T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('store'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdCol').textContent = T('edCol'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
     $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); try { $('bMusic').textContent = save.music !== false ? T('musOn') : T('musOff'); } catch (e) { } $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
@@ -95,7 +95,7 @@
   function load(i) { mode = 'main'; startLevel(LV.getLevel(i), i); }
   function startLevel(Lv, i) {
     goalWarned = false;
-    { const w = mode === 'main' ? world(i) : 0, ap = $('app'); if (ap) ap.style.background = w ? (w === 9 ? 'radial-gradient(120% 80% at 50% 0%,#3a3c55 0%,#14141f 62%)' : 'radial-gradient(120% 80% at 50% 0%,hsl(' + WH[w] + ',45%,20%) 0%,hsl(' + WH[w] + ',45%,6%) 62%)') : ''; }
+    { const w = mode === 'main' ? world(i) : 0, ap = $('app'); if (ap) ap.style.background = mode !== 'main' && Lv.ck ? (BLKBG[Lv.ck] < 0 ? 'radial-gradient(120% 80% at 50% 0%,#3a3c55 0%,#14141f 62%)' : 'radial-gradient(120% 80% at 50% 0%,hsl(' + BLKBG[Lv.ck] + ',45%,20%) 0%,hsl(' + BLKBG[Lv.ck] + ',45%,6%) 62%)') : w ? (w === 9 ? 'radial-gradient(120% 80% at 50% 0%,#3a3c55 0%,#14141f 62%)' : 'radial-gradient(120% 80% at 50% 0%,hsl(' + WH[w] + ',45%,20%) 0%,hsl(' + WH[w] + ',45%,6%) 62%)') : ''; }
     cur = i; L = Lv; M = LV.initialM(L); MASK = LV.emptyM(L); for (const f of L.fixed) MASK[f.y][f.x] = 1; for (const r of L.rot) MASK[r.y][r.x] = 2;
     MV.lim = mode === 'main' ? movesFor(Lv, i) : Lv.lm || 0; MV.used = 0; MV.extra = 0; TM.lim = mode === 'main' ? timeFor(Lv, i) : Lv.lt || 0; TM.left = TM.lim * 1000; TM.el = 0; TM.sec = -1; TM.last = performance.now(); quitArm = 0;
     undo = []; hint = null; won = false; litPrev = {}; parts = []; hintUsedLevel = false; hintsN = 0; pendingHint = false; BA = { beams: [], at: 0 }; FX = []; resolve(true); beamPlan(true); layout(); updateHud(); show(null); screen = 'game';
@@ -405,13 +405,13 @@
   }
   function edRender() {
     $('vW').textContent = ED.w; $('vH').textContent = ED.h;
-    const cs = Math.max(26, Math.floor(Math.min((innerWidth - 28) / ED.w, (innerHeight - 330) / ED.h))), g = $('edGrid'); g.innerHTML = ''; g.style.gridTemplateColumns = 'repeat(' + ED.w + ',' + cs + 'px)'; g.style.gridAutoRows = cs + 'px';
+    const cs = Math.max(26, Math.floor(Math.min((innerWidth - 28) / ED.w, (innerHeight - 330) / ED.h))), g = $('edGrid'); g.innerHTML = ''; g.style.gridTemplateColumns = 'repeat(' + ED.w + ',' + cs + 'px)'; g.style.gridAutoRows = cs + 'px'; g.style.setProperty('--tile', 'url(img/blocos/piso_' + (ED.ck || 0) + '.png)');
     const SP = { '#': ['wall', 0], 'o': ['orb', 0], 'c': ['crystal_off', 0], 'f1': ['mirror_fixed', 0], 'f2': ['mirror_fixed', 1], 'r1': ['mirror_rot', 0], 'r2': ['mirror_rot', 1] };
     for (let y = 0; y < ED.h; y++) for (let x = 0; x < ED.w; x++) {
       const c = document.createElement('div'); c.className = 'ec'; const v = ED.g[y][x];
       if (x === ED.src.x && y === ED.src.y) { const i = document.createElement('img'); i.src = 'img/emitter.png'; c.appendChild(i); const a = document.createElement('span'); a.className = 'ea'; a.textContent = '\u25B6'; a.style.transform = 'rotate(' + ED.src.d * 90 + 'deg) translateX(' + (cs * .22) + 'px)'; c.appendChild(a); }
       else if (v && '><v^SZbDRPQTEFXG'.indexOf(v) >= 0) { const i = document.createElement('img'); i.src = iconFor(v); c.appendChild(i); }
-      else if (v) { const i = document.createElement('img'); i.src = 'img/' + SP[v][0] + '.png'; if (SP[v][1]) i.style.transform = 'scaleX(-1)'; c.appendChild(i); }
+      else if (v) { const i = document.createElement('img'); i.src = v === '#' ? 'img/blocos/parede_' + (ED.cj || 0) + '.png' : 'img/' + SP[v][0] + '.png'; if (SP[v][1]) i.style.transform = 'scaleX(-1)'; c.appendChild(i); }
       c.onclick = () => edTap(x, y); g.appendChild(c);
     }
   }
@@ -443,7 +443,7 @@
     if (fl.indexOf('G') < 0) { toast(T('needGoal')); sfx.err(); return; }
     for (const ch of 'PQ') { const n = fl.split(ch).length - 1; if (n !== 0 && n !== 2) { toast(T('portalPair')); sfx.err(); return; } }
     if (LV.simulate(b.L, LV.initialM(b.L)).win) { toast(T('alreadySolved')); sfx.err(); return; }
-    if (!edReadLims()) return; b.L.lm = ED.lm; b.L.lt = ED.lt;
+    if (!edReadLims()) return; b.L.lm = ED.lm; b.L.lt = ED.lt; b.L.ck = ED.ck || 0; b.L.cj = ED.cj || 0;
     ED.built = b.L; tested = null; mode = 'test'; startLevel(b.L, 0);
   }
   function testWon() {
@@ -459,6 +459,14 @@
   }
   $('wMinus').onclick = () => { sfx.click(); edResize(-1, 0); }; $('wPlus').onclick = () => { sfx.click(); edResize(1, 0); };
   $('hMinus').onclick = () => { sfx.click(); edResize(0, -1); }; $('hPlus').onclick = () => { sfx.click(); edResize(0, 1); };
+  // cores do piso e da parede da fase
+  Object.assign(TXT.pt, { edCol: 'Cores', edColT: 'Cores dos blocos', edColP: 'Piso', edColW: 'Parede', edOk: 'Pronto' }); Object.assign(TXT.en, { edCol: 'Colors', edColT: 'Block colors', edColP: 'Floor', edColW: 'Wall', edOk: 'Done' });
+  function edCols() {
+    const fill = (id, n, k) => $(id).replaceChildren(...Array.from({ length: 16 }, (_, i) => { const im = document.createElement('img'); im.src = 'img/blocos/' + n + '_' + i + '.png'; im.alt = ''; if ((ED[k] || 0) === i) im.className = 'on'; im.onclick = () => { sfx.click(); ED[k] = i; edRender(); edCols(); }; return im; }));
+    $('ecT').textContent = T('edColT'); $('ecPT').textContent = T('edColP'); $('ecWT').textContent = T('edColW'); $('ecOk').textContent = T('edOk'); fill('ecP', 'piso', 'ck'); fill('ecW', 'parede', 'cj');
+    const g = $('ecV'), M = '..#..c.#o.#..#.c'; g.replaceChildren(...[...M].slice(0, 15).map(c => { const d = document.createElement('div'); d.style.backgroundImage = 'url(img/blocos/piso_' + (ED.ck || 0) + '.png)'; if (c !== '.') { const im = document.createElement('img'); im.src = c === '#' ? 'img/blocos/parede_' + (ED.cj || 0) + '.png' : c === 'o' ? 'img/orb.png' : 'img/crystal_on.png'; im.alt = ''; d.appendChild(im); } return d; }));
+  }
+  $('bEdCol').onclick = () => { sfx.click(); edCols(); $('pCol').classList.add('on'); }; $('ecOk').onclick = () => { sfx.click(); closePop('pCol'); };
   $('bEdClear').onclick = () => { sfx.click(); ED.min = null; edLimPh(); for (const r of ED.g) r.fill(''); edRender(); };
   $('bEdBack').onclick = () => { sfx.click(); ED.name = $('edName').value.trim(); openMy(); };
   $('bEdTest').onclick = () => { sfx.click(); edTest(); };
@@ -559,15 +567,18 @@
 
   // miniatura da fase (desenhada com as texturas do jogo, sem a solucao)
   function drawThumb(cv2, Lt) {
+    // fase colorida: espera as imagens da cor chegarem e desenha de novo
+    { const w8 = [['piso', Lt.ck], ['parede', Lt.cj]].filter(q => q[1] && !blk(q[0], q[1])).map(q => BLK[q[0] + '_' + q[1]]); if (w8.length && !cv2._w8) { cv2._w8 = 1; Promise.all(w8.map(im => im.decode().catch(() => 0))).then(() => drawThumb(cv2, Lt)); } }
+    const tTile = blk('piso', Lt.ck) || IMG.tile, tWall = blk('parede', Lt.cj) || IMG.wall;
     const g = cv2.getContext('2d'), N = cv2.width, cs = Math.floor(N / Math.max(Lt.w, Lt.h)), ox = Math.floor((N - cs * Lt.w) / 2), oy = Math.floor((N - cs * Lt.h) / 2);
     g.imageSmoothingEnabled = false; g.fillStyle = '#0a0e1f'; g.fillRect(0, 0, N, N); if (!artOk) return;
     const sv = sim; sim = null; ICONING = true;
     try {
       const mk = {}; for (const f of Lt.fixed) mk[f.x + ',' + f.y] = [1, f.t]; for (const r of Lt.rot) mk[r.x + ',' + r.y] = [2, r.t];
       for (let y = 0; y < Lt.h; y++) for (let x = 0; x < Lt.w; x++) {
-        g.save(); g.translate(ox + x * cs, oy + y * cs); g.scale(cs, cs); g.globalAlpha = .6; spr(g, IMG.tile, .5, .5, 1); g.globalAlpha = 1;
+        g.save(); g.translate(ox + x * cs, oy + y * cs); g.scale(cs, cs); g.globalAlpha = .6; spr(g, tTile, .5, .5, 1); g.globalAlpha = 1;
         const ch = Lt.cells[y][x], m = mk[x + ',' + y];
-        if (ch === '#') spr(g, IMG.wall, .5, .5, 1); else if (ch === 'o') spr(g, IMG.orb, .5, .5, 1); else if (ch === 'c') spr(g, IMG.crystal_off, .5, .5, 1);
+        if (ch === '#') spr(g, tWall, .5, .5, 1); else if (ch === 'o') spr(g, IMG.orb, .5, .5, 1); else if (ch === 'c') spr(g, IMG.crystal_off, .5, .5, 1);
         else if (ch !== ' ') special(g, ch, 0, 0, x, y); else if (m) mirrorSprite(g, m[1], m[0]);
         if (x === Lt.src.x && y === Lt.src.y) spr(g, IMG.emitter, .5, .5, 1, Lt.src.d * Math.PI / 2);
         g.restore();
@@ -965,7 +976,10 @@
   (function () { const names = ['mirror_a', 'mirror_b', 'mirror_fixed', 'mirror_rot', 'crystal_off', 'crystal_on', 'emitter', 'orb', 'wall', 'tile', 'star_on', 'star_off']; let n = 0;
     names.forEach(k => { const im = new Image(); im.onload = () => { bootStep(); if (++n === names.length) { artOk = true; makeTints(); } }; im.onerror = bootStep; im.src = 'img/' + k + '.png'; IMG[k] = im; }); })();
   const WFILT = w => w === 0 ? 'none' : w === 9 ? 'grayscale(1) brightness(1.3)' : 'hue-rotate(' + (WH[w] - 190) + 'deg)';
-  let WT = null; const curT = () => (WT && WT[mode === 'main' ? world(cur) : 0]) || { tile: IMG.tile, wall: IMG.wall };
+  let WT = null; // cores dos blocos escolhidas pelo criador da fase (arquivos em img/blocos)
+  const BLK = {}, blk = (n, i) => { if (!i) return null; const k = n + '_' + i, im = BLK[k] || (BLK[k] = Object.assign(new Image(), { src: 'img/blocos/' + k + '.png' })); return im.complete && im.width ? im : null; };
+  const BLKBG = [0, 215, 187, 162, 130, 90, 50, 27, 0, 342, 310, 270, 25, -1, -1, 234];
+  const curT = () => mode !== 'main' && L && (L.ck || L.cj) ? { tile: blk('piso', L.ck) || IMG.tile, wall: blk('parede', L.cj) || IMG.wall } : (WT && WT[mode === 'main' ? world(cur) : 0]) || { tile: IMG.tile, wall: IMG.wall };
   function makeTints() { setTimeout(() => { try { mapStatic(); } catch (e) { } bootStep(); }, 0); WT = WH.map((h, w) => { const o = {}; for (const k of ['tile', 'wall']) { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); g.filter = WFILT(w); g.drawImage(IMG[k], 0, 0); o[k] = c; } return o; });
     for (const k of ['crystal_on', 'emitter']) { TINT[k] = HUE.map(h => { const c = document.createElement('canvas'); c.width = IMG[k].width; c.height = IMG[k].height; const g = c.getContext('2d'); if (h) g.filter = 'hue-rotate(' + h + 'deg)'; g.drawImage(IMG[k], 0, 0); return c; }); } }
   

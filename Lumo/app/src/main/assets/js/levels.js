@@ -123,7 +123,7 @@
   // limites opcionais do criador: lm = jogadas, lt = segundos. O mínimo sai da própria solução dele.
   function minMoves(L) { let n = 0; for (const q of L.sol) n += q.t || 1; for (const r of L.rot) { const e = L.rotSol.find(q => q.x === r.x && q.y === r.y); if (e && e.t !== r.t) n++; } return Math.max(1, n); }
   function minTime(L) { return Math.max(10, Math.ceil(minMoves(L) * 1.5)); }
-  const lims = L => Object.assign({}, L.lm ? { m: L.lm } : {}, L.lt ? { t: L.lt } : {});
+  const lims = L => Object.assign({}, L.lm ? { m: L.lm } : {}, L.lt ? { t: L.lt } : {}, L.ck ? { k: L.ck } : {}, L.cj ? { j: L.cj } : {}); // k/j = cor do piso e da parede
   function encode(L, name) { return 'LUMO1:' + b64e(JSON.stringify({ n: String(name || '').slice(0, 20), w: L.w, h: L.h, s: [L.src.x, L.src.y, L.src.d], c: L.cells.join('|'), f: tri(L.fixed), r: tri(L.rot), q: tri(L.rotSol), o: tri(L.sol), ...lims(L) })); }
   function encodePuzzle(L, name) { const pS = L.sol.filter(q => q.t >= 3).length; return 'LUMO1:' + b64e(JSON.stringify({ n: String(name || '').slice(0, 20), w: L.w, h: L.h, s: [L.src.x, L.src.y, L.src.d], c: L.cells.join('|'), f: tri(L.fixed), r: tri(L.rot), q: L.rot.map(r => [r.x, r.y, r.t]), p: [L.sol.length - pS, pS], ...lims(L) })); }
   // devolve {L,name} ou {err}. Confere tudo: o codigo pode vir de qualquer pessoa.
@@ -144,7 +144,7 @@
       if (cells[src.y][src.x] !== ' ') return { err: 'src' };
       if (puz) { const p = Array.isArray(o.p) ? o.p : []; L.par = p[0] | 0; L.parS = p[1] | 0; if (L.par < 0 || L.par > 80 || L.parS < 0 || L.parS > 80) return { err: 'format' }; L.noSol = true; } else { L.parS = L.sol.filter(q => q.t >= 3).length; L.par = L.sol.length - L.parS; }
       L.cap = L.par + 1; L.capS = L.parS;
-      for (const [k, v, mx] of [['lm', o.m, 999], ['lt', o.t, 3600]]) { L[k] = v === undefined ? 0 : v; if (!Number.isInteger(L[k]) || L[k] < 0 || L[k] > mx) return { err: 'format' }; }
+      for (const [k, v, mx] of [['lm', o.m, 999], ['lt', o.t, 3600], ['ck', o.k, 15], ['cj', o.j, 15]]) { L[k] = v === undefined ? 0 : v; if (!Number.isInteger(L[k]) || L[k] < 0 || L[k] > mx) return { err: 'format' }; }
       if (!puz && !simulate(L, solutionM(L)).win) return { err: 'unsolvable' };
       if (!puz && ((L.lm && L.lm < minMoves(L)) || (L.lt && L.lt < minTime(L)))) return { err: 'limit' };
       if (simulate(L, initialM(L)).win) return { err: 'solved' };
