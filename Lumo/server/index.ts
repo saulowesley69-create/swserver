@@ -103,9 +103,9 @@ Deno.serve(async (req) => {
     }
     if (!okId(player)) return out({ err: "player" }, 400);
     if (a === "ach") {
-      const ALL = ["first","apr","mestre","lenda","brilho","mente","semajuda","criador","cacador","famoso","imbativel","secreta"];
-      const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k: unknown) => typeof k === "string" && ALL.includes(k as string)).slice(0, 12);
-      const SRV = ["criador", "famoso", "imbativel", "cacador"]; if (keys.some((k: string) => SRV.includes(k))) { const st = await serverStats(player as string); const okk: Record<string, boolean> = { criador: st.realPublished > 0, famoso: st.maxPlays >= 100, imbativel: st.unbeatable, cacador: st.hardWins >= 10 }; for (let i = keys.length - 1; i >= 0; i--) if (SRV.includes(keys[i]) && !okk[keys[i]]) keys.splice(i, 1); }
+      const ALL = ["first","apr","mestre","lenda","brilho","mente","semajuda","criador","cacador","famoso","imbativel","secreta","decorador","energia","fio","relampago","luzes","cofre","sequencia","semana","explorador","mundo","arquiteto","capas"];
+      const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k: unknown) => typeof k === "string" && ALL.includes(k as string)).slice(0, 40);
+      const SRV = ["criador", "famoso", "imbativel", "cacador", "arquiteto"]; if (keys.some((k: string) => SRV.includes(k))) { const st = await serverStats(player as string); const okk: Record<string, boolean> = { criador: st.realPublished > 0, famoso: st.maxPlays >= 100, imbativel: st.unbeatable, cacador: st.hardWins >= 10, arquiteto: st.published >= 10 }; for (let i = keys.length - 1; i >= 0; i--) if (SRV.includes(keys[i]) && !okk[keys[i]]) keys.splice(i, 1); }
       if (keys.length) { const { error } = await db.from("ach").upsert(keys.map((k: string) => ({ player_id: player, key: k })), { onConflict: "player_id,key", ignoreDuplicates: true }); if (error) throw error; }
       return out({ ok: true });
     }
