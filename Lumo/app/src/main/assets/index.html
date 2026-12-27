@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<script>/* tablet: aumenta a interface inteira pra ocupar a tela */
-(function(){var w=Math.min(screen.width,screen.height),a=Math.max(screen.width,screen.height),s=1;if(w>=540&&navigator.maxTouchPoints>0)s=Math.max(1,Math.min(1.65,w/480,a/720));window.LUMO_ZOOM=s;
-if(s>1.02){var n=Math.round(w/s);document.querySelector('meta[name=viewport]').content='width='+n+', initial-scale='+(w/n)+', minimum-scale='+(w/n)+', maximum-scale='+(w/n)+', user-scalable=no, viewport-fit=cover';}})();</script>
+<script>/* tamanho automático: o jogo é desenhado pra 360x680 e cresce ou encolhe por igual pra caber em qualquer tela (60 px ficam reservados pro banner) */
+(function(){var m=document.querySelector('meta[name=viewport]'),last='';window.LUMO_ZOOM=1;
+function fit(){var w=Math.min(screen.width,screen.height),a=Math.max(screen.width,screen.height),k=w+'x'+a;if(!w||k===last||!(navigator.maxTouchPoints>0))return;last=k;
+var s=Math.max(.75,Math.min(2.6,w/360,(a-60)/680)),n=Math.round(w/s),z=w/n;window.LUMO_ZOOM=z;
+m.content='width='+n+', initial-scale='+z+', minimum-scale='+z+', maximum-scale='+z+', user-scalable=no, viewport-fit=cover';}
+fit();addEventListener('resize',fit);})();</script>
 <meta name="theme-color" content="#0a0e1f">
 <title>Lumo - Puzzle de Luz</title>
 <style>
@@ -300,6 +303,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 @media(min-width:400px){.pill{margin:0 7px}.ctabs .pill{margin:0}}@media(max-width:399px){#sTitle .row .pill{margin:0 1px;padding:8px 12px}}
 .screen{justify-content:safe center}#sProf .big,#sSet .big,#sShop .big{flex-shrink:0}#sProf{overflow:auto}
 #lv{justify-content:flex-start}
+.ctabs .pill{min-height:34px}
 </style>
 </head>
 <body>

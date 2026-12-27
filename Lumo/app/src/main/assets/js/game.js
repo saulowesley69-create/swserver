@@ -920,7 +920,7 @@
   // parte pesada do mapa (fundo, blocos, trilha, placas): feita uma vez só, na tela de carregamento
   function mapStatic() {
     const g = $('lvgrid'); g.innerHTML = ''; g.className = 'map'; const nW = Math.ceil(LV.TOTAL / PER_WORLD), H = nW * SEC;
-    const sc = Math.min(document.documentElement.clientWidth || innerWidth, 480) / 360; g.style.width = 360 * sc + 'px'; g.style.height = H * sc + 'px';
+    const sc = Math.min(document.documentElement.clientWidth || innerWidth, 560) / 360; g.style.width = 360 * sc + 'px'; g.style.height = H * sc + 'px';
     const inner = document.createElement('div'); inner.className = 'mapin'; inner.style.transform = 'scale(' + sc + ')'; inner.style.height = H + 'px'; g.appendChild(inner);
         { const st = []; for (let w = 0; w < nW; w++) { const y0 = (w * SEC) / H * 100, y1 = ((w + 1) * SEC) / H * 100; st.push(WBG(w) + ' ' + (y0 + 3).toFixed(2) + '%', WBG(w) + ' ' + (y1 - 3).toFixed(2) + '%'); } inner.style.background = 'linear-gradient(to top,' + st.join(',') + ')'; }
     { let sd = 7; const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296, ON = ['crystal_on', 'mirror_a', 'mirror_fixed', 'crystal_off', 'mirror_b'];
