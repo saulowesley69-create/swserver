@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>/* tablet: aumenta a interface inteira pra ocupar a tela */
+(function(){var w=Math.min(screen.width,screen.height),a=Math.max(screen.width,screen.height),s=1;if(w>=540&&navigator.maxTouchPoints>0)s=Math.max(1,Math.min(1.65,w/480,a/720));window.LUMO_ZOOM=s;
+if(s>1.02){var n=Math.round(w/s);document.querySelector('meta[name=viewport]').content='width='+n+', initial-scale='+(w/n)+', minimum-scale='+(w/n)+', maximum-scale='+(w/n)+', user-scalable=no, viewport-fit=cover';}})();</script>
 <meta name="theme-color" content="#0a0e1f">
 <title>Lumo - Puzzle de Luz</title>
 <style>
@@ -290,6 +293,13 @@ img{-webkit-user-drag:none;pointer-events:auto}
 .mi.lk .nm small,#achList .nm small{white-space:normal}
 #bComm,#tComm{display:flex;align-items:center;justify-content:center;gap:10px}#tComm .ic{width:36px;height:36px}
 .aic{width:52px;height:52px;flex:none;order:-1;outline:3px solid #070918}#achPop{display:flex;align-items:center;gap:12px}#achPop img{width:48px;height:48px;outline:3px solid #070918}
+/* mais respiro entre os botões, só quando a tela tem altura pra isso */
+.ctabs{gap:8px;margin:10px 0}.shtabs{margin:14px 0 12px}
+@media(min-width:400px){.ctabs{gap:10px}.ctabs .pill{padding:0 9px;font-size:14px;min-height:34px}}
+@media(min-height:700px){.big{margin:15px 0}.setb{margin:14px 0}.vol{margin:12px 0}#sTitle .row{margin-top:18px}.shtop{margin:10px 0 4px;gap:16px}}
+@media(min-width:400px){.pill{margin:0 7px}.ctabs .pill{margin:0}}@media(max-width:399px){#sTitle .row .pill{margin:0 1px;padding:8px 12px}}
+.screen{justify-content:safe center}#sProf .big,#sSet .big,#sShop .big{flex-shrink:0}#sProf{overflow:auto}
+#lv{justify-content:flex-start}
 </style>
 </head>
 <body>
@@ -414,7 +424,6 @@ img{-webkit-user-drag:none;pointer-events:auto}
 <div class="pop" id="pPro"><div class="card" style="width:min(340px,92vw)"><h2>Lumo <img class="selo" style="height:30px" src="img/ui/selo_pro.png" alt="PRO"></h2><p id="proSub"></p><div class="prow" id="proRow"></div><ul id="proL"></ul><button class="big" id="proBuy" style="height:52px;margin:6px 0"></button><p id="proOnce" style="font-size:14px"></p><button class="pill" id="proNo"></button></div></div>
 <div class="screen" id="sSet">
   <h2 id="tSet">Configurações</h2>
-  <div class="vol" id="vMus"><button class="vi"><img src="img/ui/ic_musica.png" alt=""><img class="vx" src="img/ui/ic_apagar.png" alt=""></button><div class="vc"><div class="vh"><span class="vt"></span><span class="vn"></span></div><div class="vl"><button class="cpb vmenos"><img src="img/ui/ic_menos.png" alt="-"></button><div class="vseg"></div><button class="cpb vmais"><img src="img/ui/ic_mais.png" alt="+"></button></div></div></div>
   <div class="vol" id="vSnd"><button class="vi"><img src="img/ui/ic_som.png" alt=""><img class="vx" src="img/ui/ic_apagar.png" alt=""></button><div class="vc"><div class="vh"><span class="vt"></span><span class="vn"></span></div><div class="vl"><button class="cpb vmenos"><img src="img/ui/ic_menos.png" alt="-"></button><div class="vseg"></div><button class="cpb vmais"><img src="img/ui/ic_mais.png" alt="+"></button></div></div></div>
   <button class="setb" id="bVibr"></button>
   <button class="setb" id="bLang"></button>

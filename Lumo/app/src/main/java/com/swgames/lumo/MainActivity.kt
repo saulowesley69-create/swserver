@@ -40,6 +40,8 @@ class MainActivity : Activity() {
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            useWideViewPort = true; loadWithOverviewMode = true // deixa o jogo escolher o tamanho da tela no tablet
+            textZoom = 100
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
             cacheMode = WebSettings.LOAD_DEFAULT

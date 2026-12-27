@@ -68,12 +68,13 @@
   const SC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
 
   // ---------- música de fundo (faixas próprias, em arquivo, que repetem sem emenda) ----------
+  const MUS_ON = false; // músicas guardadas em arte/ e musgen/: ligar aqui, copiar musica/ pros assets e voltar a linha #vMus nas configurações
   const MUS = { buf: {}, load: {}, cur: null, name: '', hid: false };
   const musName = () => ['game', 'pause', 'win'].includes(screen) ? 'fases' : 'menu';
   function musLoad(n) { if (MUS.load[n]) return; MUS.load[n] = 1; fetch('musica/' + n + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(b => { MUS.buf[n] = b; }).catch(() => { setTimeout(() => { MUS.load[n] = 0; }, 15000); }); }
   function musStop(t) { const c = MUS.cur; MUS.cur = null; MUS.name = ''; if (!c) return; const n = AC.currentTime; c.g.gain.cancelScheduledValues(n); c.g.gain.setTargetAtTime(0, n, t / 4); try { c.s.stop(n + t * 1.5); } catch (e) { } }
   function musTick() {
-    if (!AC || AC.state !== 'running') return; if (MUS.hid || volM() <= 0) { if (MUS.cur) musStop(.4); return; }
+    if (!MUS_ON) return; if (!AC || AC.state !== 'running') return; if (MUS.hid || volM() <= 0) { if (MUS.cur) musStop(.4); return; }
     const n = musName(); if (MUS.name === n) return; if (!MUS.buf[n]) { musLoad(n); return; }
     if (MUS.cur) musStop(1.4); const s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime; s.buffer = MUS.buf[n]; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.6); s.connect(g); g.connect(MG); s.start(t); MUS.cur = { s, g }; MUS.name = n;
   }
@@ -83,10 +84,15 @@
   addEventListener('pointerdown', () => { if (!MUS.hid) ac(); });
   if (window.LumoShop || window.LumoNative) setTimeout(() => { if (!document.hidden) ac(); }, 700); // no app a música começa sem precisar tocar
   setInterval(() => { try { musTick(); } catch (e) { } }, 200);
+  // clique: "toc" macio de madeira, com o tom variando um tiquinho pra não cansar
+  function clickSnd() {
+    if (!save.sound) return; const a = ac(); if (!a) return; const t = a.currentTime + .003, k = .97 + Math.random() * .06;
+    for (const [f0, f1, d, v, ty] of [[560, 330, .075, .26, 'sine'], [1120, 760, .03, .07, 'sine']]) { const o = a.createOscillator(), g = a.createGain(); o.type = ty; o.frequency.setValueAtTime(f0 * k, t); o.frequency.exponentialRampToValueAtTime(f1 * k, t + d * .6); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(SG); o.start(t); o.stop(t + d + .02); }
+  }
   function bell(f, d, vol, when) { tone(f, d, 'sine', vol, when); tone(f * 2.01, d * .6, 'sine', vol * .35, when); tone(f * 3.02, d * .3, 'sine', vol * .12, when); }
   const sfx = { place: () => { tone(420, .09, 'triangle', .14, 0, 640); tone(1260, .04, 'sine', .05, .01); }, remove: () => tone(380, .09, 'triangle', .12, 0, 220), rot: () => { tone(520, .07, 'square', .05, 0, 760); tone(1040, .04, 'sine', .04, .03); }, err: () => tone(130, .16, 'square', .08, 0, 90),
     crystal: n => bell(SC[Math.min(n, 6)], .6, .16), win: () => [0, 2, 4, 5].forEach((k, i) => bell(SC[k] * (i === 3 ? 2 : 1), .7, .14, i * .12)),
-    click: () => { tone(1150, .035, 'sine', .07, 0, 1650); tone(320, .05, 'triangle', .07, 0, 180); }, star: k => { bell([784, 988, 1319][k], .8, .16); tone([1568, 1976, 2637][k], .12, 'sine', .05, .06); },
+    click: clickSnd, star: k => { bell([784, 988, 1319][k], .8, .16); tone([1568, 1976, 2637][k], .12, 'sine', .05, .06); },
     lose: () => { tone(440, .35, 'triangle', .12, 0, 260); tone(330, .45, 'triangle', .1, .22, 165); tone(220, .7, 'sine', .1, .5, 110); }, zap: () => { tone(1400, .28, 'square', .05, 0, 70); tone(90, .3, 'sine', .14, .05, 40); }, whoosh: () => tone(200, .25, 'sine', .06, 0, 900) };
   const buzz = ms => { try { if (save.vibr !== false && navigator.vibrate) navigator.vibrate(ms); } catch (e) { } };
 
@@ -976,8 +982,8 @@
   // volumes: − e +, tocar ou arrastar na barra, e tocar no ícone pra silenciar
   Object.assign(TXT.pt, { volM: 'Música', volS: 'Efeitos' }); Object.assign(TXT.en, { volM: 'Music', volS: 'Effects' });
   function volSet(k, v) { v = Math.max(0, Math.min(10, v)); const old = k === 'vm' ? volM() : volS(); if (v === old) return; save[k] = v; if (k === 'vm') save.music = v > 0; else save.sound = v > 0; ac(); volApply(); volUi(); if (k === 'vs') sfx.click(); persist(); }
-  function volUi() { for (const [id, k, v, on] of [['vMus', 'vm', volM(), 'ouro'], ['vSnd', 'vs', volS(), 'azul']]) { const e = $(id); e.querySelector('.vt').textContent = T(k === 'vm' ? 'volM' : 'volS'); e.classList.toggle('mudo', v <= 0); e.querySelectorAll('.vseg img').forEach((m, i) => { m.src = 'img/ui/vol_' + (i < v ? on : 'vazio') + '.png'; }); e.querySelector('.vn').textContent = v; } }
-  for (const [id, k] of [['vMus', 'vm'], ['vSnd', 'vs']]) { const e = $(id), sg = e.querySelector('.vseg'), val = () => k === 'vm' ? volM() : volS(); let ant = val() || 6;
+  function volUi() { for (const [id, k, v, on] of [['vSnd', 'vs', volS(), 'azul']]) { const e = $(id); e.querySelector('.vt').textContent = T(k === 'vm' ? 'volM' : 'volS'); e.classList.toggle('mudo', v <= 0); e.querySelectorAll('.vseg img').forEach((m, i) => { m.src = 'img/ui/vol_' + (i < v ? on : 'vazio') + '.png'; }); e.querySelector('.vn').textContent = v; } }
+  for (const [id, k] of [['vSnd', 'vs']]) { const e = $(id), sg = e.querySelector('.vseg'), val = () => k === 'vm' ? volM() : volS(); let ant = val() || 6;
     sg.innerHTML = '<img src="img/ui/vol_vazio.png" alt="" draggable="false">'.repeat(10);
     e.querySelector('.vmenos').onclick = () => volSet(k, val() - 1); e.querySelector('.vmais').onclick = () => volSet(k, val() + 1);
     e.querySelector('.vi').onclick = () => { if (val() > 0) { ant = val(); volSet(k, 0); } else volSet(k, ant); };
@@ -1008,7 +1014,7 @@
 
   // ---------- desenho ----------
   function layout() {
-    const st = $('stage').getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1); W = st.width; H = st.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const st = $('stage').getBoundingClientRect(); dpr = Math.min(3, (window.devicePixelRatio || 1) * (window.LUMO_ZOOM || 1)); W = st.width; H = st.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     if (!L) return; const pad = 14, cs = Math.floor(Math.min((W - pad * 2) / L.w, (H - pad * 2) / L.h)); lay = { cs, ox: Math.round((W - cs * L.w) / 2), oy: Math.round((H - cs * L.h) / 2) };
   }
   window.addEventListener('resize', () => setTimeout(layout, 50));
