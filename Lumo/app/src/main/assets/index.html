@@ -107,6 +107,11 @@ button,input,textarea{font-family:Px,"Trebuchet MS",system-ui,sans-serif}
 .tb .ad{border-radius:0;box-shadow:0 0 0 2px var(--ol);text-shadow:none}
 .ib{width:50px;height:50px}
 .setb{height:50px;margin:10px 0;font-size:22px}
+.vol{width:min(330px,88vw);box-sizing:border-box;display:flex;align-items:center;gap:8px;margin:8px 0;padding:14px 16px 16px 12px;border:0 solid transparent;border-image:url(img/ui/painel_azul.png) 12 fill/12px;image-rendering:pixelated}
+.vi{position:relative;width:42px;height:52px;flex:none;background:none;border:0;padding:0;display:grid;place-items:center}.vi img{height:36px;image-rendering:pixelated}.vi .vx{position:absolute;height:26px;right:-2px;bottom:4px;display:none}.vol.mudo .vx{display:block}.vol.mudo .vi>img:first-child{opacity:.45}
+.vc{flex:1;min-width:0}.vh{display:flex;justify-content:space-between;font-size:20px;font-weight:700;color:#eaf2ff;margin:0 4px 6px;line-height:1}
+.vl{display:flex;align-items:center;gap:8px}.vl .cpb{width:36px;height:36px;flex:none;padding:0;margin:0;display:grid;place-items:center}.vl .cpb img{width:18px;image-rendering:pixelated}
+.vseg{flex:1;min-width:0;display:flex;height:40px;align-items:center;touch-action:none}.vseg img{flex:1 1 0;width:0;min-width:0;height:32px;image-rendering:pixelated;pointer-events:none}
 .pill{padding:8px 16px;margin:0 4px}
 .lb{font-size:26px;text-shadow:none!important}
 .wh,.chip,#hud .mid{text-shadow:none!important}
@@ -409,8 +414,8 @@ img{-webkit-user-drag:none;pointer-events:auto}
 <div class="pop" id="pPro"><div class="card" style="width:min(340px,92vw)"><h2>Lumo <img class="selo" style="height:30px" src="img/ui/selo_pro.png" alt="PRO"></h2><p id="proSub"></p><div class="prow" id="proRow"></div><ul id="proL"></ul><button class="big" id="proBuy" style="height:52px;margin:6px 0"></button><p id="proOnce" style="font-size:14px"></p><button class="pill" id="proNo"></button></div></div>
 <div class="screen" id="sSet">
   <h2 id="tSet">Configurações</h2>
-  <button class="setb" id="bSound"></button>
-  <button class="setb" id="bMusic"></button>
+  <div class="vol" id="vMus"><button class="vi"><img src="img/ui/ic_musica.png" alt=""><img class="vx" src="img/ui/ic_apagar.png" alt=""></button><div class="vc"><div class="vh"><span class="vt"></span><span class="vn"></span></div><div class="vl"><button class="cpb vmenos"><img src="img/ui/ic_menos.png" alt="-"></button><div class="vseg"></div><button class="cpb vmais"><img src="img/ui/ic_mais.png" alt="+"></button></div></div></div>
+  <div class="vol" id="vSnd"><button class="vi"><img src="img/ui/ic_som.png" alt=""><img class="vx" src="img/ui/ic_apagar.png" alt=""></button><div class="vc"><div class="vh"><span class="vt"></span><span class="vn"></span></div><div class="vl"><button class="cpb vmenos"><img src="img/ui/ic_menos.png" alt="-"></button><div class="vseg"></div><button class="cpb vmais"><img src="img/ui/ic_mais.png" alt="+"></button></div></div></div>
   <button class="setb" id="bVibr"></button>
   <button class="setb" id="bLang"></button>
   <button class="setb" id="bAch">Conquistas</button>

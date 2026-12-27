@@ -104,8 +104,8 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(foco: Boolean) { super.onWindowFocusChanged(foco); if (foco) telaCheia() }
     override fun onStop() { super.onStop(); try { Lembrete.agendar(this) } catch (_: Throwable) { } }
 
-    override fun onResume() { super.onResume(); web.onResume() }
-    override fun onPause() { web.onPause(); super.onPause() }
+    override fun onResume() { super.onResume(); web.onResume(); web.evaluateJavascript("window.lumoHide&&lumoHide(false)", null) }
+    override fun onPause() { web.evaluateJavascript("window.lumoHide&&lumoHide(true)", null); web.onPause(); super.onPause() }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); web.saveState(out) }
 
     // botao voltar: o jogo trata (pausa, volta ao menu); se nao tratar, fecha o app

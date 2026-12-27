@@ -49,34 +49,40 @@
 
   // ---------- som ----------
   let AC = null;
-  function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
-  function tone(f, d, type, vol, when, slide) { if (!save.sound) return; const a = ac(); if (!a) return; const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.05); }
+  let SG = null, MG = null;
+  // volumes de 0 a 10: save.vs (efeitos) e save.vm (música). 8 = volume original dos efeitos.
+  const volS = () => save.vs === undefined ? (save.sound === false ? 0 : 8) : save.vs, volM = () => save.vm === undefined ? (save.music === false ? 0 : 6) : save.vm;
+  const gainS = () => Math.pow(volS() / 8, 1.5), gainM = () => .55 * Math.pow(volM() / 6, 1.5);
+  function volApply() { if (!AC) return; SG.gain.setTargetAtTime(gainS(), AC.currentTime, .02); MG.gain.setTargetAtTime(gainM(), AC.currentTime, .05); }
+  function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); const lim = AC.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .12; lim.connect(AC.destination); SG = AC.createGain(); MG = AC.createGain(); SG.gain.value = gainS(); MG.gain.value = gainM(); SG.connect(lim); MG.connect(lim); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+  function tone(f, d, type, vol, when, slide) { if (!save.sound) return; const a = ac(); if (!a) return; const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(SG); o.start(t); o.stop(t + d + 0.05); }
   // relógio das fases com tempo: tique e taque alternados; mais forte nos últimos 10 s
   let CLKN = null;
   function clockTick(hi, sec) {
     if (!save.sound) return; const a = ac(); if (!a) return; const t = a.currentTime + .005, vol = sec <= 3 ? .5 : sec <= 10 ? .36 : .2;
     if (!CLKN) { CLKN = a.createBuffer(1, Math.floor(a.sampleRate * .05), a.sampleRate); const d = CLKN.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * .006)); }
-    const out = a.createGain(); out.gain.value = vol; out.connect(a.destination);
+    const out = a.createGain(); out.gain.value = vol; out.connect(SG);
     for (const [f, q, g] of hi ? [[2600, 9, 1.6], [5200, 7, .7]] : [[1850, 9, 1.8], [3900, 7, .6]]) { const n = a.createBufferSource(), bp = a.createBiquadFilter(), gn = a.createGain(); n.buffer = CLKN; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; gn.gain.value = g; n.connect(bp); bp.connect(gn); gn.connect(out); n.start(t); }
     const o = a.createOscillator(), og = a.createGain(); o.type = 'triangle'; o.frequency.value = hi ? 1300 : 920; og.gain.setValueAtTime(.35, t); og.gain.exponentialRampToValueAtTime(.0001, t + .035); o.connect(og); og.connect(out); o.start(t); o.stop(t + .04);
   }
   const SC = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
 
-  // ---------- música de fundo calma (gerada na hora, sem arquivo e sem direitos autorais) ----------
-  // música de fundo: faixas instrumentais calmas (piano, cordas, flauta, celesta) em arquivo
-  const MUS = { el: null, on: false, list: ['musica/lumo_1.mp3', 'musica/lumo_2.mp3', 'musica/lumo_3.mp3'], i: Math.floor(Math.random() * 3), fade: 0 };
-  function musFade(to) { clearInterval(MUS.fade); const el = MUS.el; MUS.fade = setInterval(() => { const v = el.volume + Math.sign(to - el.volume) * Math.min(.03, Math.abs(to - el.volume)); el.volume = Math.max(0, Math.min(1, v)); if (Math.abs(el.volume - to) < .005) { clearInterval(MUS.fade); if (to === 0) el.pause(); } }, 60); }
-  const MUS_ON = false; // música desligada por enquanto (volta numa próxima versão)
-  function musicSet(on) {
-    if (!MUS_ON) return;
-    if (!MUS.el) { MUS.el = new Audio(); MUS.el.preload = 'auto'; MUS.el.volume = 0; MUS.el.addEventListener('ended', () => { MUS.i = (MUS.i + 1) % MUS.list.length; MUS.el.src = MUS.list[MUS.i]; if (MUS.on) MUS.el.play().catch(() => { }); }); MUS.el.src = MUS.list[MUS.i]; }
-    if (on && !MUS.on) { MUS.on = true; const pr = MUS.el.play(); if (pr && pr.catch) pr.catch(() => { MUS.on = false; }); musFade(.45); }
-    else if (!on && MUS.on) { MUS.on = false; musFade(0); }
+  // ---------- música de fundo (faixas próprias, em arquivo, que repetem sem emenda) ----------
+  const MUS = { buf: {}, load: {}, cur: null, name: '', hid: false };
+  const musName = () => ['game', 'pause', 'win'].includes(screen) ? 'fases' : 'menu';
+  function musLoad(n) { if (MUS.load[n]) return; MUS.load[n] = 1; fetch('musica/' + n + '.ogg').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(b => { MUS.buf[n] = b; }).catch(() => { setTimeout(() => { MUS.load[n] = 0; }, 15000); }); }
+  function musStop(t) { const c = MUS.cur; MUS.cur = null; MUS.name = ''; if (!c) return; const n = AC.currentTime; c.g.gain.cancelScheduledValues(n); c.g.gain.setTargetAtTime(0, n, t / 4); try { c.s.stop(n + t * 1.5); } catch (e) { } }
+  function musTick() {
+    if (!AC || AC.state !== 'running') return; if (MUS.hid || volM() <= 0) { if (MUS.cur) musStop(.4); return; }
+    const n = musName(); if (MUS.name === n) return; if (!MUS.buf[n]) { musLoad(n); return; }
+    if (MUS.cur) musStop(1.4); const s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime; s.buffer = MUS.buf[n]; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.6); s.connect(g); g.connect(MG); s.start(t); MUS.cur = { s, g }; MUS.name = n;
   }
-  const musWant = () => save.music !== false && !document.hidden;
-  document.addEventListener('visibilitychange', () => musicSet(musWant()));
-  const musFirst = () => { musicSet(musWant()); removeEventListener('pointerdown', musFirst); };
-  addEventListener('pointerdown', musFirst);
+  // app fora da tela, anúncio ou compra: silêncio total
+  window.lumoHide = h => { MUS.hid = !!h; if (!AC) return; if (h) AC.suspend(); else AC.resume(); };
+  document.addEventListener('visibilitychange', () => window.lumoHide(document.hidden));
+  addEventListener('pointerdown', () => { if (!MUS.hid) ac(); });
+  if (window.LumoShop || window.LumoNative) setTimeout(() => { if (!document.hidden) ac(); }, 700); // no app a música começa sem precisar tocar
+  setInterval(() => { try { musTick(); } catch (e) { } }, 200);
   function bell(f, d, vol, when) { tone(f, d, 'sine', vol, when); tone(f * 2.01, d * .6, 'sine', vol * .35, when); tone(f * 3.02, d * .3, 'sine', vol * .12, when); }
   const sfx = { place: () => { tone(420, .09, 'triangle', .14, 0, 640); tone(1260, .04, 'sine', .05, .01); }, remove: () => tone(380, .09, 'triangle', .12, 0, 220), rot: () => { tone(520, .07, 'square', .05, 0, 760); tone(1040, .04, 'sine', .04, .03); }, err: () => tone(130, .16, 'square', .08, 0, 90),
     crystal: n => bell(SC[Math.min(n, 6)], .6, .16), win: () => [0, 2, 4, 5].forEach((k, i) => bell(SC[k] * (i === 3 ? 2 : 1), .7, .14, i * .12)),
@@ -97,7 +103,7 @@
     $('tSub').textContent = T('sub'); $('bShopT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').innerHTML = '<img class="ic" src="img/ui/ic_comunidade.png" alt="">' + T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('store'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdCol').textContent = T('edCol'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
-    $('bSound').textContent = save.sound ? T('sndOn') : T('sndOff'); try { $('bMusic').textContent = save.music !== false ? T('musOn') : T('musOff'); } catch (e) { } $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
+    volUi(); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
   }
 
   // ---------- fases ----------
@@ -897,7 +903,6 @@
   }
   $('bDaily').onclick = () => { sfx.click(); playDaily(); };
   setTimeout(loadDaily, 800); setTimeout(dailyBtn, 300);
-  if (!MUS_ON && $('bMusic')) $('bMusic').style.display = 'none';
   // ---------- menus ----------
   // ---------- mapa das fases (estilo trilha, de baixo pra cima) ----------
   const WH = [190, 135, 320, 45, 18, 275, 165, 222, 85, 0]; // matiz de cada mundo (1 = cor padrão do jogo)
@@ -968,8 +973,16 @@
   $('bPlay').onclick = () => { ac(); sfx.click(); buildLevels(); levelPop(unlocked()); };
   $('bLevels').onclick = () => { ac(); sfx.click(); buildLevels(); };
   $('lvback').onclick = () => { sfx.click(); toTitle(); };
-  $('bMusic').onclick = () => { save.music = save.music === false; persist(); sfx.click(); musicSet(musWant()); applyLang(); };
-  $('bSound').onclick = () => { save.sound = !save.sound; persist(); ac(); sfx.click(); applyLang(); };
+  // volumes: − e +, tocar ou arrastar na barra, e tocar no ícone pra silenciar
+  Object.assign(TXT.pt, { volM: 'Música', volS: 'Efeitos' }); Object.assign(TXT.en, { volM: 'Music', volS: 'Effects' });
+  function volSet(k, v) { v = Math.max(0, Math.min(10, v)); const old = k === 'vm' ? volM() : volS(); if (v === old) return; save[k] = v; if (k === 'vm') save.music = v > 0; else save.sound = v > 0; ac(); volApply(); volUi(); if (k === 'vs') sfx.click(); persist(); }
+  function volUi() { for (const [id, k, v, on] of [['vMus', 'vm', volM(), 'ouro'], ['vSnd', 'vs', volS(), 'azul']]) { const e = $(id); e.querySelector('.vt').textContent = T(k === 'vm' ? 'volM' : 'volS'); e.classList.toggle('mudo', v <= 0); e.querySelectorAll('.vseg img').forEach((m, i) => { m.src = 'img/ui/vol_' + (i < v ? on : 'vazio') + '.png'; }); e.querySelector('.vn').textContent = v; } }
+  for (const [id, k] of [['vMus', 'vm'], ['vSnd', 'vs']]) { const e = $(id), sg = e.querySelector('.vseg'), val = () => k === 'vm' ? volM() : volS(); let ant = val() || 6;
+    sg.innerHTML = '<img src="img/ui/vol_vazio.png" alt="" draggable="false">'.repeat(10);
+    e.querySelector('.vmenos').onclick = () => volSet(k, val() - 1); e.querySelector('.vmais').onclick = () => volSet(k, val() + 1);
+    e.querySelector('.vi').onclick = () => { if (val() > 0) { ant = val(); volSet(k, 0); } else volSet(k, ant); };
+    const pos = ev => { const r = sg.getBoundingClientRect(); volSet(k, Math.ceil((ev.clientX - r.left) / r.width * 10)); }; let dn = false;
+    sg.addEventListener('pointerdown', ev => { dn = true; try { sg.setPointerCapture(ev.pointerId); } catch (e) { } pos(ev); }); sg.addEventListener('pointermove', ev => { if (dn) pos(ev); }); for (const x of ['pointerup', 'pointercancel']) sg.addEventListener(x, () => { dn = false; }); }
   $('bSettings').onclick = () => { sfx.click(); openSet('title'); };
   $('bToSet').onclick = () => { sfx.click(); openSet('pause'); };
   $('setback').onclick = () => { sfx.click(); closeSet(); };
