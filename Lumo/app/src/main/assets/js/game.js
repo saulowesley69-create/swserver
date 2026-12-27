@@ -201,7 +201,7 @@
       const order = [0, 1, 2, 3, 4]; let nx = 0;
       for (let k = 1; k <= 4; k++) { const v = order[(prev + k) % 5]; if (v === 0) { nx = 0; break; } if ((v <= 2 && canN) || (v >= 3 && canS)) { nx = v; break; } }
       if (prev === 0 && nx === 0) { bump(x, y); sfx.err(); toast(T('noMore')); return; } M[y][x] = nx; undo.push([x, y, prev]); (nx ? sfx.place : sfx.remove)(); }
-    if (hint && hint.x === x && hint.y === y) hint = null;
+    if (hint && M[hint.y][hint.x] === hint.t) hint = null;
     parts.push({ x: x + .5, y: y + .5, vx: 0, vy: 0, life: .35, ring: 1, c: skinPal()[1] }); MV.used++; resolve(false); updateHud();
     if (MV.lim && !won && movesLeft() <= 0) setTimeout(outOfMoves, 650);
   }
@@ -294,16 +294,21 @@
   setTimeout(bootStep, 200); // fases prontas (levels.js já carregou antes deste arquivo)
   setTimeout(() => { while (bootN < BOOT_TOTAL) bootStep(); }, 6000); // nunca trava na abertura
   // ---------- dica (anuncio com recompensa) ----------
+  Object.assign(TXT.pt, { hintDel: 'Dica: tire o espelho marcado de vermelho.', hintTurn: 'Dica: vire o espelho marcado, igual ao desenho.' }); Object.assign(TXT.en, { hintDel: 'Hint: remove the mirror marked in red.', hintTurn: 'Hint: turn the marked mirror to match the drawing.' });
+  const hintMsg = () => toast(T(hint.rot ? 'hintRot' : hint.fix ? hint.t ? 'hintTurn' : 'hintDel' : 'hintPlace')), HX = Object.assign(new Image(), { src: 'img/ui/ic_apagar.png' });
   function giveHint() {
     if (mode === 'test') { toast(T('noHintTest')); return; }
     if (L.noSol) { toast(T('noHintHard')); return; }
     const sol = LV.solutionM(L); let best = null;
-    for (const r of L.rotSol) if (M[r.y][r.x] !== r.t) { best = { x: r.x, y: r.y, t: r.t, rot: true }; break; }
+    // 1º: espelho da pessoa no lugar errado (tirar) ou virado errado; 2º: dourado; 3º: o próximo a colocar
+    for (let y = 0; y < L.h && !best; y++) for (let x = 0; x < L.w; x++) if (M[y][x] && !MASK[y][x] && M[y][x] !== sol[y][x]) { best = { x, y, t: sol[y][x], fix: true }; if (!sol[y][x]) break; }
+    if (!best) for (const r of L.rotSol) if (M[r.y][r.x] !== r.t) { best = { x: r.x, y: r.y, t: r.t, rot: true }; break; }
     if (!best) for (const s of L.sol) if (M[s.y][s.x] !== s.t) { best = { x: s.x, y: s.y, t: s.t }; if (M[s.y][s.x] === 0) break; }
-    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; hintsN++; if (mode === 'main') { save.hl = save.hl || {}; save.hl[cur] = 1; save.hp = save.hp || {}; save.hp[cur] = hintsN; persist(); } toast(best.rot ? T('hintRot') : T('hintPlace')); sfx.click();
+    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; hintsN++; if (mode === 'main') { save.hl = save.hl || {}; save.hl[cur] = 1; save.hp = save.hp || {}; save.hp[cur] = hintsN; persist(); } hintMsg(); sfx.click();
   }
   function askHint() {
     if (won || screen !== 'game') return; ac(); if (mode === 'test') { toast(T('noHintTest')); return; } if (mode === 'online' && (L.noSol || (ONL && ONL.meta.hardcore))) { toast(T('noHintHard')); sfx.err(); return; }
+    if (hint && M[hint.y][hint.x] !== hint.t) { hintMsg(); sfx.click(); return; } // a última dica ainda não foi usada: mostra de novo, de graça
     const A = window.LumoAds; if (A && A.rewardReady && A.rewardReady()) { pendingHint = true; pendingR = 'hint'; A.showReward(); } else giveHint();
   }
   window.RewardDone = ok => { const r = pendingR; pendingR = ''; if (r === 'moves' || r === 'time') { if (ok) { if (r === 'time') TM.left = 30000; else MV.extra += 5; closePop('pOut'); save.lv.n = Math.min(MAXE, save.lv.n + 1); persist(); screen = 'game'; updateHud(); } else toast(T('watch')); return; } if (r === 'life') { if (ok) { lives(); save.lv.n = Math.min(LIVES, save.lv.n + 1); persist(); livesUi(); closePop('pNoLife'); } else toast(T('watch')); return; } if (!pendingHint) return; pendingHint = false; if (ok) giveHint(); else toast(T('watch')); };
@@ -1137,7 +1142,7 @@
     // fonte de luz
     if (artOk) { const s0 = L.src; spr(ctx, TINT.emitter[pw(cur)], s0.x + .5, s0.y + .5, 1, s0.d * Math.PI / 2); arrowPx(ctx, s0.x + .5, s0.y + .5, s0.d * Math.PI / 2, pal[1]); } else { const s = L.src, ang = s.d * Math.PI / 2; ctx.save(); ctx.translate(s.x + .5, s.y + .5); ctx.rotate(ang); ctx.shadowColor = pal[0]; ctx.shadowBlur = 16; const g = ctx.createRadialGradient(0, 0, .02, 0, 0, .36); g.addColorStop(0, '#fff'); g.addColorStop(1, pal[0]); ctx.fillStyle = g; rr(ctx, -.32, -.32, .64, .64, .16); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = '#0a0e1f'; ctx.beginPath(); ctx.moveTo(.05, -.17); ctx.lineTo(.27, 0); ctx.lineTo(.05, .17); ctx.closePath(); ctx.fill(); ctx.restore(); }
     // dica
-    if (hint && !won) { const p = .5 + .5 * Math.sin(timeT * 5); ctx.save(); ctx.translate(hint.x, hint.y); ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = .06; ctx.shadowColor = '#ffd36a'; ctx.shadowBlur = 14; ctx.globalAlpha = .5 + .5 * p; rr(ctx, .05, .05, .9, .9, .16); ctx.stroke(); ctx.shadowBlur = 0; mirror(ctx, hint.t, 0, .3 + .4 * p); ctx.restore(); }
+    if (hint && !won && M[hint.y][hint.x] !== hint.t) { const p = .5 + .5 * Math.sin(timeT * 5); ctx.save(); ctx.translate(hint.x, hint.y); const hc = hint.t ? '#ffd36a' : '#ff5a6a'; ctx.strokeStyle = hc; ctx.lineWidth = .06; ctx.shadowColor = hc; ctx.shadowBlur = 14; ctx.globalAlpha = .5 + .5 * p; rr(ctx, .05, .05, .9, .9, .16); ctx.stroke(); ctx.shadowBlur = 0; if (hint.t) mirror(ctx, hint.t, 0, .3 + .4 * p); else if (HX.complete) { ctx.globalAlpha = .7 + .3 * p; ctx.imageSmoothingEnabled = false; ctx.drawImage(HX, .22, .22, .56, .56); } ctx.restore(); }
     // particulas
     for (let k = parts.length - 1; k >= 0; k--) { const p = parts[k]; p.life -= 1 / 60; if (p.life <= 0) { parts.splice(k, 1); continue; } p.x += p.vx / 60; p.y += p.vy / 60; ctx.globalAlpha = Math.max(0, p.life * 1.6); if (p.ring) { ctx.strokeStyle = p.c; ctx.lineWidth = .05; ctx.beginPath(); ctx.arc(p.x, p.y, (.35 - p.life) * 1.6, 0, 6.283); ctx.stroke(); } else { ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, .05, 0, 6.283); ctx.fill(); } ctx.globalAlpha = 1; }
     ctx.restore();
