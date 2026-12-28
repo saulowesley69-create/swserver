@@ -79,7 +79,7 @@
     if (MUS.cur) musStop(1.4); const s = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime; s.buffer = MUS.buf[n]; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.6); s.connect(g); g.connect(MG); s.start(t); MUS.cur = { s, g }; MUS.name = n;
   }
   // app fora da tela, anúncio ou compra: silêncio total
-  window.lumoHide = h => { MUS.hid = !!h; if (!AC) return; if (h) AC.suspend(); else AC.resume(); };
+  window.lumoHide = h => { if (h) { try { hidePause(); } catch (e) { } } MUS.hid = !!h; if (!AC) return; if (h) AC.suspend(); else AC.resume(); };
   document.addEventListener('visibilitychange', () => window.lumoHide(document.hidden));
   addEventListener('pointerdown', () => { if (!MUS.hid) ac(); });
   if (window.LumoShop || window.LumoNative) setTimeout(() => { if (!document.hidden) ac(); }, 700); // no app a música começa sem precisar tocar
@@ -115,6 +115,7 @@
   // ---------- fases ----------
   function load(i) { mode = 'main'; startLevel(LV.getLevel(i), i); }
   function startLevel(Lv, i) {
+    runClear();
     goalWarned = false;
     { const w = mode === 'main' ? world(i) : 0, ap = $('app'); if (ap) ap.style.background = mode !== 'main' && Lv.ck ? (BLKBG[Lv.ck] < 0 ? 'radial-gradient(120% 80% at 50% 0%,#3a3c55 0%,#14141f 62%)' : 'radial-gradient(120% 80% at 50% 0%,hsl(' + BLKBG[Lv.ck] + ',45%,20%) 0%,hsl(' + BLKBG[Lv.ck] + ',45%,6%) 62%)') : w ? (w === 9 ? 'radial-gradient(120% 80% at 50% 0%,#3a3c55 0%,#14141f 62%)' : 'radial-gradient(120% 80% at 50% 0%,hsl(' + WH[w] + ',45%,20%) 0%,hsl(' + WH[w] + ',45%,6%) 62%)') : ''; }
     cur = i; L = Lv; M = LV.initialM(L); MASK = LV.emptyM(L); for (const f of L.fixed) MASK[f.y][f.x] = 1; for (const r of L.rot) MASK[r.y][r.x] = 2;
@@ -223,12 +224,13 @@
       for (let k = 1; k <= 4; k++) { const v = order[(prev + k) % 5]; if (v === 0) { nx = 0; break; } if ((v <= 2 && canN) || (v >= 3 && canS)) { nx = v; break; } }
       if (prev === 0 && nx === 0) { bump(x, y); sfx.err(); toast(T('noMore')); return; } M[y][x] = nx; undo.push([x, y, prev]); (nx ? sfx.place : sfx.remove)(); }
     if (hint && M[hint.y][hint.x] === hint.t) hint = null;
-    parts.push({ x: x + .5, y: y + .5, vx: 0, vy: 0, life: .35, ring: 1, c: skinPal()[1] }); MV.used++; resolve(false); updateHud();
+    parts.push({ x: x + .5, y: y + .5, vx: 0, vy: 0, life: .35, ring: 1, c: skinPal()[1] }); MV.used++; resolve(false); updateHud(); runSave();
     if (MV.lim && !won && movesLeft() <= 0) setTimeout(outOfMoves, 650);
   }
   function bump(x, y) { shake[x + ',' + y] = performance.now(); buzz(25); }
-  function doUndo() { if (!undo.length || won) return; const [x, y, p] = undo.pop(); M[y][x] = p; sfx.click(); resolve(true); updateHud(); }
-  function doReset() { if (won) return; if (mode === 'main' && begun()) { loseLife(); if (lives() <= 0) { buildLevels(); showNoLives(); return; } } MV.used = 0; MV.extra = 0; TM.left = TM.lim * 1000; TM.el = 0; if (mode === 'main' && cur >= 30 && placed() >= 1) { if (save.rstL !== cur) { save.rstL = cur; save.rst = 0; } save.rst = (save.rst || 0) + 1; } M = LV.initialM(L); undo = []; hint = null; sfx.click(); resolve(true); updateHud(); }
+  function doUndo() { if (!undo.length || won) return; const [x, y, p] = undo.pop(); M[y][x] = p; sfx.click(); resolve(true); updateHud(); runSave(); }
+  function doReset() { if (won) return; if (mode === 'main' && begun()) { sfx.click(); askQuit(() => { if (lives() <= 0) { buildLevels(); showNoLives(); } else resetNow(); }, true); return; } sfx.click(); resetNow(); }
+  function resetNow() { MV.used = 0; MV.extra = 0; TM.left = TM.lim * 1000; TM.el = 0; if (mode === 'main' && cur >= 30 && placed() >= 1) { if (save.rstL !== cur) { save.rstL = cur; save.rst = 0; } save.rst = (save.rst || 0) + 1; } M = LV.initialM(L); undo = []; hint = null; resolve(true); updateHud(); limHud(); }
 
   // ---------- vidas e jogadas (dá pra perder) ----------
   Object.assign(TXT.pt, { moves: 'jogadas', outMoves: 'Acabaram as jogadas!', outMovesS: 'Você gastou 1 energia.', plus5: '+5 jogadas (anúncio)', tryAgain: 'Tentar de novo', quit: 'Sair', noLives: 'Sem energia!', nextLife: 'Recarrega em {t}', lifeAd: '+1 energia (anúncio)', lifeLost: '-1 energia', goal: 'Acenda todos os cristais', movesLim: 'Jogadas: {n}', movesFree: 'Jogadas livres', full: 'Cheio', quitWarn: 'Sair agora gasta 1 energia. Toque de novo para sair.' });
@@ -251,6 +253,21 @@
   function loseLife() { lives(); if (save.lv.n === LIVES) save.lv.t = clockNow(); save.lv.n = Math.max(0, save.lv.n - 1); persist(); toast(T('lifeLost')); livesUi(); }
   function livesUi() { achNow(); const n = lives(), h = '<img src="img/energy.png" alt=""><b>' + Math.min(n, LIVES) + '</b>' + (n > LIVES ? '<sup class="ext">+' + (n - LIVES) + '</sup>' : '') + (n < LIVES ? '<small>' + lifeWait() + '</small>' : '') + '<i class="plus">+</i>'; document.querySelectorAll('.lives').forEach(e => e.innerHTML = h); }
   setInterval(() => { if (screen === 'levels' || screen === 'title' || screen === 'shop' || $('pNoLife').classList.contains('on')) { livesUi(); if ($('pNoLife').classList.contains('on')) { if (lives() > 0) closePop('pNoLife'); else $('nlT').textContent = T('nextLife').replace('{t}', lifeWait()); } } }, 1000);
+  // fase em andamento: fica guardada no aparelho. Fechou o app no meio? Ao abrir, volta na mesma fase, pausada, com as mesmas jogadas e tempo.
+  const runClear = () => { try { localStorage.removeItem('lumo_run'); } catch (e) { } };
+  const inLevel = () => screen === 'game' || screen === 'pause' || ((screen === 'settings' || screen === 'ach' || screen === 'wipe') && setFrom === 'pause');
+  function runSave() { if (mode !== 'main' || !L || won || !inLevel() || !begun()) return; try { localStorage.setItem('lumo_run', JSON.stringify({ v: 1, cur, sig: L.cells.map(r => Array.isArray(r) ? r.join('') : r).join('|'), M, undo, used: MV.used, extra: MV.extra, left: TM.left, el: TM.el, hint: hint && !hint.none ? hint : null })); } catch (e) { } }
+  function runLoad() {
+    let r = null; try { r = JSON.parse(localStorage.getItem('lumo_run') || 'null'); } catch (e) { } if (!r || r.v !== 1) return false;
+    try {
+      const Lv = LV.getLevel(r.cur); if (Lv.cells.map(x => Array.isArray(x) ? x.join('') : x).join('|') !== r.sig) { runClear(); return false; }
+      load(r.cur); tut = null; tutShow(); M = r.M; undo = r.undo || []; hint = r.hint || null; MV.used = r.used; MV.extra = r.extra || 0; TM.left = r.left; TM.el = r.el; resolve(true); updateHud(); runSave(); openPause(); return true;
+    } catch (e) { runClear(); toTitle(); return false; }
+  }
+  // saiu do app (ou tocou o telefone): pausa sozinho. Anúncio e janelas abertas não contam.
+  function hidePause() { runSave(); if (screen === 'game' && L && !won && !pendingR && !document.querySelector('.pop.on')) openPause(); }
+  setInterval(() => { if (screen === 'game') runSave(); }, 2000);
+
   // limite de jogadas: só nas fases principais a partir da 6ª
   const MV = { lim: 0, used: 0, extra: 0 };
   function movesFor(Lv, i) { if (i < 5) return 0; let opt = Lv.rotSol.length; for (const c of Lv.sol) opt += c.t || 1; return Math.max(8, Math.ceil(opt * 1.8) + 5); }
@@ -265,7 +282,7 @@
   function limHud() { const a = [], e = $('hSub'), sec = Math.max(0, Math.ceil(TM.left / 1000)); if (MV.lim) a.push(movesLeft() + ' ' + T('moves')); if (TM.lim) a.push(fmtT(sec)); if (a.length) e.textContent = a.join(' · '); e.classList.toggle('low', (MV.lim > 0 && movesLeft() <= 3) || (TM.lim > 0 && sec <= 10)); $('stage').classList.toggle('blind', TM.lim > 0 && screen === 'pause'); }
   function tick(now) {
     const dt = Math.min(1000, Math.max(0, now - TM.last)); TM.last = now;
-    if (screen !== 'game' || !L || won || tut || document.hidden || $('pLoad').classList.contains('on')) return;
+    if (screen !== 'game' || !L || won || tut || document.hidden || $('pQuit').classList.contains('on') || $('pLoad').classList.contains('on')) return;
     TM.el += dt; if (!TM.lim) return; TM.left -= dt; const sec = Math.max(0, Math.ceil(TM.left / 1000));
     if (sec !== TM.sec) { TM.sec = sec; limHud(); }
     const bt = Math.ceil(TM.left / (sec <= 3 ? 250 : sec <= 10 ? 500 : 1000)); if (bt !== TM.bt) { TM.bt = bt; if (TM.left > 0) clockTick(bt % 2 === 0, sec); }
@@ -281,7 +298,7 @@
   let failKind = 'moves';
   function outOfMoves() { if (!won && movesLeft() <= 0 && screen === 'game') failOut('moves'); }
   function failOut(kind) {
-    if (mode === 'main') save.s3 = [];
+    runClear(); if (mode === 'main') save.s3 = [];
     const main = mode === 'main'; failKind = kind; if (main) loseLife(); screen = 'out'; $('omT').textContent = T(kind === 'time' ? 'outTime' : 'outMoves'); $('omS').textContent = T(main ? 'outMovesS' : 'outFree'); $('omIc').parentNode.style.display = main ? '' : 'none';
     // +jogadas/+tempo com anúncio só nas fases principais: na comunidade o limite do criador vale igual pra todo mundo
     if (main) { $('omAd').style.display = ''; adBtn('omAd', kind === 'time' ? 'plus30' : 'plus5'); } else { clearInterval($('omAd')._t); $('omAd').style.display = 'none'; }
@@ -339,6 +356,7 @@
   // ---------- vitoria ----------
   // estrelas com dica: 1 dica = no máximo 2; 2 ou mais = 1
   function winScreen() {
+    runClear();
     if (mode === 'test') { testWon(); return; }
     $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = mode === 'daily' ? 'none' : '';
     const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), cap = hintsN > 1 ? 1 : hinted ? 2 : 3, stars = Math.min(st, cap); if (mode === 'main' && save.hp) delete save.hp[cur]; let gain = 0; if (mode === 'daily') gain = dailyWin(stars); else if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
@@ -969,12 +987,12 @@
     show('lv'); screen = 'levels'; const scr = $('lv'); requestAnimationFrame(() => { scr.scrollTop = g.offsetTop + pts[un].y * sc - scr.clientHeight * .55; });
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'cap') { $('cpBack').click(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { $('shopBack').click(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else if (op.id === 'pQuit') $('qNo').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'cap') { $('cpBack').click(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { $('shopBack').click(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
   function openPause() { screen = 'pause'; limHud(); $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : mode === 'daily' ? T('back') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
   function winBack() { if (mode === 'test') openEditor(); else if (mode === 'custom') openMy(); else if (mode === 'online') openComm(commTab); else if (mode === 'daily') { toTitle(); dailyBtn(); } else buildLevels(); }
-  function closePause() { screen = 'game'; show(null); limHud(); }
+  function closePause() { screen = 'game'; show(null); limHud(); if (MV.lim && !won && movesLeft() <= 0) setTimeout(outOfMoves, 300); }
 
   $('bPlay').onclick = () => { ac(); sfx.click(); buildLevels(); levelPop(unlocked()); };
   $('bLevels').onclick = () => { ac(); sfx.click(); buildLevels(); };
@@ -999,13 +1017,21 @@
   $('bWipe').onclick = () => { sfx.click(); $('tWipe').textContent = T('wipeT'); $('wipeMsg').textContent = T('wipeMsg'); $('wipeIn').value = ''; $('wipeIn').placeholder = T('wipeWord'); $('bWipeOk').textContent = T('wipeBtn'); $('bWipeNo').textContent = T('cancel'); $('sWipe').classList.add('on'); prevScreen = screen; screen = 'wipe'; };
   function closeWipe() { $('sWipe').classList.remove('on'); screen = prevScreen; }
   $('bWipeNo').onclick = () => { sfx.click(); closeWipe(); };
-  $('bWipeOk').onclick = () => { if ($('wipeIn').value.trim().toUpperCase() !== T('wipeWord')) { sfx.err(); toast(T('wipeNo')); return; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; save.nh = {}; save.wipeAt = Date.now(); persist(); cloudSave(true); sfx.click(); closeWipe(); applyLang(); toast(T('wiped')); };
+  $('bWipeOk').onclick = () => { if ($('wipeIn').value.trim().toUpperCase() !== T('wipeWord')) { sfx.err(); toast(T('wipeNo')); return; } runClear(); if (setFrom === 'pause') { setFrom = 'title'; L = null; } save.stars = []; save.wins = 0; save.tips = {}; save.lastAd = 0; save.nh = {}; save.wipeAt = Date.now(); persist(); cloudSave(true); sfx.click(); closeWipe(); applyLang(); toast(T('wiped')); };
   $('bTut').onclick = () => { sfx.click(); for (const k of ['t0', 't1', 't2', 'tF', 'tR', 'tO', 'tW', 'tS', 'tB', 'tT', 'tP', 'tI', 'tX', 'tD', 'tG']) delete save.tips[k]; persist(); toast(T('tutOn')); };
   $('bLang').onclick = () => { save.lang = save.lang === 'pt' ? 'en' : 'pt'; persist(); sfx.click(); applyLang(); };
   $('bMenu').onclick = () => { sfx.click(); openPause(); };
   $('bResume').onclick = () => { sfx.click(); closePause(); };
-  $('bToLevels').onclick = () => { sfx.click(); if (mode === 'main' && begun() && !won) { if (Date.now() - quitArm > 3000) { quitArm = Date.now(); toast(T('quitWarn')); return; } loseLife(); } winBack(); };
-  $('bToTitle').onclick = () => { sfx.click(); toTitle(); };
+  // sair ou recomeçar no meio da fase: avisa e gasta 1 energia (sem nenhuma jogada feita, sai de graça)
+  Object.assign(TXT.pt, { qT: 'Sair da fase?', qS: 'Você perde 1 energia e o que já fez nesta fase.', qNo: 'Continuar jogando', qYes: 'Sair (-1 energia)', qrT: 'Recomeçar?', qrS: 'Recomeçar do zero gasta 1 energia.', qrYes: 'Recomeçar (-1 energia)' });
+  Object.assign(TXT.en, { qT: 'Leave level?', qS: 'You lose 1 energy and your progress in this level.', qNo: 'Keep playing', qYes: 'Leave (-1 energy)', qrT: 'Restart?', qrS: 'Restarting costs 1 energy.', qrYes: 'Restart (-1 energy)' });
+  let quitGo = null;
+  function askQuit(go, re) { quitGo = go; $('qT').textContent = T(re ? 'qrT' : 'qT'); $('qS').textContent = T(re ? 'qrS' : 'qS'); $('qNo').textContent = T('qNo'); $('qYes').textContent = T(re ? 'qrYes' : 'qYes'); if (TM.lim) $('stage').classList.add('blind'); openPop('pQuit'); }
+  $('qNo').onclick = () => { sfx.click(); quitGo = null; closePop('pQuit'); if (screen === 'pause') closePause(); else limHud(); };
+  $('qYes').onclick = () => { const f = quitGo; quitGo = null; closePop('pQuit'); if (!f) return; sfx.zap(); runClear(); loseLife(); f(); };
+  const leave = go => { sfx.click(); if (mode === 'main' && begun() && !won) askQuit(go); else { runClear(); go(); } };
+  $('bToLevels').onclick = () => leave(winBack);
+  $('bToTitle').onclick = () => leave(toTitle);
   $('bUndo').onclick = doUndo; $('bReset').onclick = doReset; $('bHint').onclick = askHint;
   $('bNext').onclick = () => { sfx.click(); if (mode === 'test') saveTested(); else next(); };
   $('bAgain').onclick = () => { sfx.click(); if (mode === 'main') { if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(cur); } else startLevel(L, cur); };
@@ -1182,4 +1208,5 @@
   window.__lumo = { get lay() { return lay; }, get mode() { return mode; }, get L() { return L; }, get M() { return M; }, load, tap, giveHint, solve: () => { const s = LV.solutionM(L); for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (!MASK[y][x]) M[y][x] = s[y][x]; else if (MASK[y][x] === 2) M[y][x] = s[y][x]; resolve(false); updateHud(); }, get sim() { return sim; }, res: () => { resolve(false); updateHud(); } };
   applyLang(); requestAnimationFrame(loop); layout();
   new ResizeObserver(layout).observe($('stage'));
+  runLoad();
 })();

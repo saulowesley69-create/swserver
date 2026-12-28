@@ -304,6 +304,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 .screen{justify-content:safe center}#sProf .big,#sSet .big,#sShop .big{flex-shrink:0}#sProf{overflow:auto}
 #lv{justify-content:flex-start}
 .ctabs .pill{min-height:34px}
+#pQuit{z-index:40}#pQuit .card{max-width:min(320px,90vw)}#pQuit .big{font-size:19px;margin:6px 0}.qen{display:flex;align-items:center;gap:6px}.qen img{width:52px;image-rendering:pixelated}.qen b{font-size:32px;color:#ff7a86}
 </style>
 </head>
 <body>
@@ -341,6 +342,7 @@ img{-webkit-user-drag:none;pointer-events:auto}
 <div class="pop" id="pLevel"><div class="card lp"><button class="lpx" id="lpX">✕</button><small id="lpW"></small><h2 id="lpT"></h2><div class="lps" id="lpS"></div><p id="lpG"></p><p class="lpm" id="lpM"></p><div class="lives"></div><button class="big" id="lpP">Jogar</button></div></div>
 <div class="pop" id="pOut"><div class="card"><h2 id="omT"></h2><div class="omw"><img id="omIc" src="img/energy.png" alt=""><img class="omoff" src="img/energy_off.png" alt=""></div><p id="omS"></p><button class="big" id="omAd"></button><button class="big alt" id="omRetry"></button><button class="big alt" id="omQuit" style="height:46px;font-size:16px"></button></div></div>
 <div class="pop" id="pNoLife"><div class="card"><h2 id="nlH"></h2><img src="img/energy_off.png" alt="" style="width:64px;image-rendering:pixelated"><p id="nlT"></p><button class="big" id="nlAd"></button><button class="big alt" id="nlOk"></button></div></div>
+<div class="pop" id="pQuit"><div class="card"><h2 id="qT"></h2><div class="qen"><img src="img/energy.png" alt=""><b>-1</b></div><p id="qS"></p><button class="big" id="qNo"></button><button class="big" id="qYes" style="--b:#ff5a6a;--im:url(img/ui/btn_vermelho.png);--ia:url(img/ui/btn_vermelho_ap.png);--fg:#fff"></button></div></div>
 <div class="pop load" id="pLoad"><img class="ldc" src="img/crystal_on.png" alt=""><small id="ldW"></small><h2 id="ldT"></h2><div class="ldbar"><i></i></div></div>
 <div class="screen over" id="sWin"><div class="card">
   <h2 id="tWin">Fase completa!</h2>
