@@ -17,6 +17,7 @@ import kotlin.math.sin
 
 // O coração do jogo: guarda a cena atual, desenha a cada quadro da tela e repassa os toques.
 class Jogo(ctx: Context, private val auto: Int, private val abrir: String) : View(ctx) {
+    private val nasceu = SystemClock.uptimeMillis()
     val arte = Arte(ctx.assets); val pincel = Pincel(arte); val som = Som(ctx)
     val fases: List<Fase> = ctx.assets.open("fases/mundo.fases").bufferedReader().useLines { l -> l.filter { it.isNotEmpty() }.mapIndexed { i, s -> Fase.ler(s, i) }.toList() }
     private val pref = ctx.getSharedPreferences("lumo", Context.MODE_PRIVATE); private val ganhas = IntArray(fases.size) { pref.getInt("e$it", 0) }
@@ -38,7 +39,7 @@ class Jogo(ctx: Context, private val auto: Int, private val abrir: String) : Vie
     private fun prepara() { if (width == 0) return; cena.w = width / u; cena.h = height / u; cena.monta() }
     override fun onSizeChanged(w: Int, h: Int, a: Int, b: Int) {
         u = min(w / 360f, h / 680f); val ins = if (Build.VERSION.SDK_INT >= 28) rootWindowInsets?.displayCutout?.safeInsetTop ?: 0 else 0; topo = ins / u + 4
-        fundo = Paint().apply { shader = RadialGradient(w / 2f, 0f, h * .8f, 0xFF1C2358.toInt(), 0xFF060916.toInt(), Shader.TileMode.CLAMP) }; prepara(); if (!pronta) { pronta = true; Log.i("LUMOTESTE", "pronto fases ${fases.size}"); if (auto > 0) { val p = Partida(this, auto - 1); vai(p); postDelayed({ p.resolveSozinho() }, 1200) } else if (abrir == "fases") vai(Lista(this)) else if (abrir == "pausa") { vai(Partida(this, 29)); volta() } }
+        fundo = Paint().apply { shader = RadialGradient(w / 2f, 0f, h * .8f, 0xFF1C2358.toInt(), 0xFF060916.toInt(), Shader.TileMode.CLAMP) }; prepara(); if (!pronta) { pronta = true; Log.i("LUMOTESTE", "pronto fases ${fases.size} em ${relogio() - nasceu}ms"); if (auto > 0) { val p = Partida(this, auto - 1); vai(p); postDelayed({ p.resolveSozinho() }, 1200) } else if (abrir == "fases") vai(Lista(this)) else if (abrir == "pausa") { vai(Partida(this, 29)); volta() } }
     }
     override fun onApplyWindowInsets(i: android.view.WindowInsets): android.view.WindowInsets { if (Build.VERSION.SDK_INT >= 28) { val t = (i.displayCutout?.safeInsetTop ?: 0) / u + 4; if (t != topo) { topo = t; prepara() } }; return i }
     override fun onDraw(c: Canvas) {
