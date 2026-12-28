@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+// Amostra da engine nativa do Lumo. Kotlin puro: nenhuma biblioteca de fora, sem navegador.
+android {
+    namespace 'com.swgames.lumo.nativo'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.swgames.lumo.nativo'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+    }
+    signingConfigs { debug { storeFile file('lumo-debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }
