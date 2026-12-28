@@ -177,9 +177,16 @@
   }
   $('tutOk').onclick = e => { e.stopPropagation(); sfx.click(); if (!tut) return; tut.i++; if (tut.i >= tut.st.length) tutFinish(); else tutCheck(); };
   const placed = (sp) => { let n = 0; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (M[y][x] && !MASK[y][x] && ((M[y][x] >= 3) === !!sp)) n++; return n; };
+  // estrelas que a pessoa ganha se zerar agora: espelhos usados + dicas pedidas (mesma conta da tela de vitória)
+  function starsNow() { const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), cap = hintsN > 1 ? 1 : hinted ? 2 : 3; return Math.min(st, cap); }
+  let hsLast = 0, hsFase = '';
+  function hudStars() {
+    const e = $('hStars'), on = mode !== 'test' && L && L.par > 0; e.style.display = on ? '' : 'none'; if (!on) return; const n = starsNow(), k = mode + cur, same = hsFase === k;
+    e.querySelectorAll('span').forEach((s, i) => { s.classList.toggle('off', i >= n); s.classList.remove('lose', 'gain'); if (same && n !== hsLast && i >= Math.min(n, hsLast) && i < Math.max(n, hsLast)) { void s.offsetWidth; s.classList.add(n < hsLast ? 'lose' : 'gain'); } }); hsLast = n; hsFase = k;
+  }
   function updateHud() {
     if (!L) return; const p = placed(), c = $('hMir'); if (mode === 'main') { $('hLevel').textContent = T('level') + ' ' + (cur + 1); $('hSub').textContent = MV.lim ? movesLeft() + ' ' + T('moves') : T('world') + ' ' + (world(cur) + 1); $('hSub').classList.toggle('low', MV.lim > 0 && movesLeft() <= 3); } else if (mode === 'test') { $('hLevel').textContent = T('testing'); $('hSub').textContent = T('editor'); } else if (mode === 'daily') { $('hLevel').textContent = T('daily'); $('hSub').textContent = today().split('-').reverse().join('/'); } else if (mode === 'online' && ONL) { $('hLevel').textContent = (ONL.meta.name || T('noName')); $('hSub').textContent = T('by') + ' ' + ONL.meta.author; } else { $('hLevel').textContent = (save.custom[cur] && save.custom[cur].n) || T('noName'); $('hSub').textContent = T('byYou'); } const ps = placed(1), cs2 = L.capS || 0; c.textContent = T('mirrors') + ' ' + p + (mode === 'test' ? '' : '/' + L.cap) + (cs2 || ps ? '  ' + T('doubles') + ' ' + ps + (mode === 'test' ? '' : '/' + cs2) : ''); c.classList.toggle('warn', mode !== 'test' && p >= L.cap && ps >= cs2);
-    limHud(); $('bUndo').style.opacity = undo.length ? 1 : .4; $('hintAd').style.display = window.LumoAds ? '' : 'none';
+    hudStars(); limHud(); $('bUndo').style.opacity = undo.length ? 1 : .4; $('hintAd').style.display = window.LumoAds ? '' : 'none';
   }
   // ---------- o raio anda (não aparece de uma vez) ----------
   const BV = 15; let BA = { beams: [], at: 0 }, CR = {}, FX = [];
@@ -343,7 +350,7 @@
     for (let y = 0; y < L.h && !best; y++) for (let x = 0; x < L.w; x++) if (M[y][x] && !MASK[y][x] && M[y][x] !== sol[y][x]) { best = { x, y, t: sol[y][x], fix: true }; if (!sol[y][x]) break; }
     if (!best) for (const r of L.rotSol) if (M[r.y][r.x] !== r.t) { best = { x: r.x, y: r.y, t: r.t, rot: true }; break; }
     if (!best) for (const s of L.sol) if (M[s.y][s.x] !== s.t) { best = { x: s.x, y: s.y, t: s.t }; if (M[s.y][s.x] === 0) break; }
-    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; hintsN++; if (mode === 'main') { save.hl = save.hl || {}; save.hl[cur] = 1; save.hp = save.hp || {}; save.hp[cur] = hintsN; persist(); } hintMsg(); sfx.click();
+    if (!best) { toast(T('hintNone')); return; } hint = best; hintUsedLevel = true; hintsN++; if (mode === 'main') { save.hl = save.hl || {}; save.hl[cur] = 1; save.hp = save.hp || {}; save.hp[cur] = hintsN; persist(); } hudStars(); hintMsg(); sfx.click();
   }
   function askHint() {
     if (won || screen !== 'game') return; ac(); if (mode === 'test') { toast(T('noHintTest')); return; } if (mode === 'online' && (L.noSol || (ONL && ONL.meta.hardcore))) { toast(T('noHintHard')); sfx.err(); return; }
@@ -359,7 +366,7 @@
     runClear();
     if (mode === 'test') { testWon(); return; }
     $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = mode === 'daily' ? 'none' : '';
-    const p = placed(), st = p <= L.par ? 3 : p <= L.par + 1 ? 2 : 1, hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), cap = hintsN > 1 ? 1 : hinted ? 2 : 3, stars = Math.min(st, cap); if (mode === 'main' && save.hp) delete save.hp[cur]; let gain = 0; if (mode === 'daily') gain = dailyWin(stars); else if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
+    const p = placed(), hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), stars = starsNow(); if (mode === 'main' && save.hp) delete save.hp[cur]; let gain = 0; if (mode === 'daily') gain = dailyWin(stars); else if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
     const box = $('wStars'); box.innerHTML = ''; for (let k = 0; k < 3; k++) { const s = document.createElement('img'); s.src = 'img/' + (k < stars ? 'star_on' : 'star_off') + '.png'; s.className = k < stars ? 'gold' : 'off'; box.appendChild(s); setTimeout(() => s.classList.add('on'), 300 + k * 380); if (k < stars) setTimeout(() => { sfx.star(k); buzz(18); const sp = document.createElement('i'); sp.className = 'spark'; s.parentNode && s.parentNode.insertBefore(sp, s.nextSibling); sp.style.left = (s.offsetLeft + s.offsetWidth / 2) + 'px'; sp.style.top = (s.offsetTop + s.offsetHeight / 2) + 'px'; setTimeout(() => sp.remove(), 700); }, 300 + k * 380); else setTimeout(() => tone(200, .12, 'triangle', .05), 300 + k * 380); }
     showGain(gain);
     $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if (mode === 'main' && save.rstL === cur && (save.rst || 0) >= 50) unlock('secreta'); if (mode === 'main') { save.rst = 0; save.rstL = -1; } persist(); achWin(stars); if (mode === 'main' || mode === 'daily') setTimeout(achCheck, 1200);

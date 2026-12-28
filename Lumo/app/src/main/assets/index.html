@@ -305,13 +305,15 @@ img{-webkit-user-drag:none;pointer-events:auto}
 #lv{justify-content:flex-start}
 .ctabs .pill{min-height:34px}
 #pQuit{z-index:40}#pQuit .card{max-width:min(320px,90vw)}#pQuit .big{font-size:19px;margin:6px 0}.qen{display:flex;align-items:center;gap:6px}.qen img{width:52px;image-rendering:pixelated}.qen b{font-size:32px;color:#ff7a86}
+#hud{height:74px}#hud .mid b{font-size:22px;line-height:1}#hStars{display:flex;justify-content:center;gap:3px;margin:3px 0 1px}#hStars span{position:relative;width:20px;height:20px}#hStars img{position:absolute;inset:0;width:20px;height:20px;image-rendering:pixelated}#hStars .son{transition:opacity .15s}#hStars .off .son{opacity:0}
+#hStars .lose .son{animation:hslose .55s ease-in forwards}#hStars .gain{animation:hsgain .4s cubic-bezier(.2,1.8,.4,1)}@keyframes hslose{0%{opacity:1;transform:none}30%{opacity:1;transform:scale(1.45)}100%{opacity:0;transform:translateY(16px) rotate(50deg) scale(.6)}}@keyframes hsgain{0%{transform:scale(.4)}60%{transform:scale(1.4)}100%{transform:none}}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="hud">
     <button class="ib" id="bMenu" aria-label="menu"><img class="ic" src="img/ui/ic_menu.png" alt=""></button>
-    <div class="mid"><b id="hLevel">1</b><small id="hSub"></small></div>
+    <div class="mid"><b id="hLevel">1</b><div id="hStars"><span><img src="img/star_off.png" alt=""><img class="son" src="img/star_on.png" alt=""></span><span><img src="img/star_off.png" alt=""><img class="son" src="img/star_on.png" alt=""></span><span><img src="img/star_off.png" alt=""><img class="son" src="img/star_on.png" alt=""></span></div><small id="hSub"></small></div>
     <div class="chip" id="hMir">0/0</div>
   </div>
   <div id="stage"><canvas id="cv"></canvas></div>
