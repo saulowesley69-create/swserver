@@ -103,10 +103,10 @@
   const starsOf = i => save.stars[i] || 0;
 
   function show(id) { setTimeout(() => { try { tutShow(); } catch (e) { } }, 0); ['sTitle', 'lv', 'sWin', 'sPause', 'sSet', 'sMy', 'sEd', 'sComm', 'sAch', 'sProf', 'sShop', 'sCap'].forEach(s => $(s).classList.toggle('on', s === id)); }
-  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
+  function toast(msg) { const t = $('toast'); t.classList.toggle('up', screen === 'editor'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let hintsN = 0, goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
-    $('tSub').textContent = T('sub'); $('bShopT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').innerHTML = '<img class="ic" src="img/ui/ic_comunidade.png" alt="">' + T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('store'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('tW').textContent = T('wLbl'); $('tH').textContent = T('hLbl'); $('bEdCol').textContent = T('edCol'); $('bEdClear').textContent = T('clear'); $('bEdBack').textContent = T('back'); $('bEdTest').textContent = T('test'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
+    $('tSub').textContent = T('sub'); $('bShopT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').innerHTML = '<img class="ic" src="img/ui/ic_comunidade.png" alt="">' + T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('store'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
     volUi(); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
@@ -369,10 +369,10 @@
     runClear();
     if (mode === 'test') { testWon(); return; }
     $('bWinBack').style.display = mode === 'main' ? 'none' : ''; $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').style.display = mode === 'daily' ? 'none' : '';
-    const p = placed(), hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), stars = starsNow(); if (mode === 'main' && save.hp) delete save.hp[cur]; let gain = 0; if (mode === 'daily') gain = dailyWin(stars); else if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) save.custom[cur].stars = Math.max(save.custom[cur].stars || 0, stars); persist(); sfx.win(); buzz(40);
+    const p = placed(), hinted = hintUsedLevel || (mode === 'main' && save.hl && save.hl[cur]), stars = starsNow(); if (mode === 'main' && save.hp) delete save.hp[cur]; let gain = 0; if (mode === 'daily') gain = dailyWin(stars); else if (mode === 'main') { const prev = starsOf(cur); gain = prev ? Math.max(0, (stars - prev) * 10 - hintsN * 4) : Math.max(2, stars * 10 + 5 - hintsN * 4); save.coins += gain; save.stars[cur] = Math.max(starsOf(cur), stars); save.wins++; if (!hinted) save.nh[cur] = 1; } else if (mode === 'online') { save.wins++; onlineWin(); } else if (save.custom[cur]) { const it = save.custom[cur]; it.stars = Math.max(it.stars || 0, stars); if (!it.ok && !hintsN) { it.ok = 1; it.t = Date.now(); toast(T('edNowPost')); } } persist(); sfx.win(); buzz(40);
     const box = $('wStars'); box.innerHTML = ''; for (let k = 0; k < 3; k++) { const s = document.createElement('img'); s.src = 'img/' + (k < stars ? 'star_on' : 'star_off') + '.png'; s.className = k < stars ? 'gold' : 'off'; box.appendChild(s); setTimeout(() => s.classList.add('on'), 300 + k * 380); if (k < stars) setTimeout(() => { sfx.star(k); buzz(18); const sp = document.createElement('i'); sp.className = 'spark'; s.parentNode && s.parentNode.insertBefore(sp, s.nextSibling); sp.style.left = (s.offsetLeft + s.offsetWidth / 2) + 'px'; sp.style.top = (s.offsetTop + s.offsetHeight / 2) + 'px'; setTimeout(() => sp.remove(), 700); }, 300 + k * 380); else setTimeout(() => tone(200, .12, 'triangle', .05), 300 + k * 380); }
     showGain(gain);
-    $('bNext').style.display = mode === 'main' && cur + 1 < LV.TOTAL ? '' : 'none'; show('sWin'); screen = 'win'; if (mode === 'main' && save.rstL === cur && (save.rst || 0) >= 50) unlock('secreta'); if (mode === 'main') { save.rst = 0; save.rstL = -1; } persist(); achWin(stars); if (mode === 'main' || mode === 'daily') setTimeout(achCheck, 1200);
+    $('bNext').style.display = (mode === 'main' && cur + 1 < LV.TOTAL) || (mode === 'online' && ONL && ONL.rand) ? '' : 'none'; if (mode === 'online' && ONL && ONL.rand) $('bNext').textContent = T('rndNext'); show('sWin'); screen = 'win'; if (mode === 'main' && save.rstL === cur && (save.rst || 0) >= 50) unlock('secreta'); if (mode === 'main') { save.rst = 0; save.rstL = -1; } persist(); achWin(stars); if (mode === 'main' || mode === 'daily') setTimeout(achCheck, 1200);
   }
   function maybeAd(done) {
     const A = window.LumoAds, now = Date.now(); if (save.noAds || !A || !A.isReady || save.wins < 3 || save.wins % 3 !== 0 || now - save.lastAd < 90000 || !A.isReady()) { done(); return; }
@@ -381,32 +381,75 @@
   function next() { maybeAd(() => { const n = Math.min(cur + 1, LV.TOTAL - 1); if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(n); }); }
 
 
-  // ---------- fases personalizadas: lista, importar, compartilhar ----------
+  // ---------- minhas fases: cada fase é um item { id, n, code, dr, ok, pub, pubc, st, t } ----------
+  // code = última versão que o criador PASSOU. dr = rascunho com mudanças que ele ainda não passou. Só dá pra postar sem rascunho e com ok.
   const MAXC = 60;
+  Object.assign(TXT.pt, { edEdit: 'Editar', edPlay: 'Jogar', edTestB: 'Testar', edPost: 'Postar', edResend: 'Reenviar', edMore: 'Mais', edDraft: 'RASCUNHO', edReady: 'PRONTA', edLocked: 'FALTA PASSAR', edChanged: 'MUDOU', edOnline: 'NA COMUNIDADE',
+    edDraftS: 'Passe da fase pra poder postar', edLockedS: 'Zere sem dica pra poder postar', edChangedS: 'Reenvie pra atualizar na comunidade', edPlaysS: '{n} jogadas', edEmpty: 'Você ainda não criou nenhuma fase.\nToque em "Nova fase" pra começar!', edShare: 'Compartilhar código', edDup: 'Fazer uma cópia', edDelL: 'Apagar deste aparelho', edDelC: 'Apagar da comunidade', edSure: 'Toque de novo pra apagar', edClose: 'Fechar', edOther: 'Só na comunidade', edCopy: 'cópia',
+    edMove: 'Mover', edErase: 'Apagar', edUndo: 'Voltar', edRedo: 'Refazer', edSet: 'Ajustes', edSetT: 'Ajustes da fase', edSizeW: 'Largura', edSizeH: 'Altura', edLimM: 'Jogadas', edLimT: 'Tempo (s)', edFreeS: 'livre', edClearAll: 'Limpar a fase toda', edColP: 'Cor do piso', edColW: 'Cor da parede', edOk: 'Pronto', edOkMsg: 'Tudo certo! Toque em Testar e passe da fase.', edPassed: 'Fase pronta! Mude algo ou volte pra postar.',
+    edWin: 'Você passou!', edWinS: 'A fase foi salva. Usou {a} jogadas em {b}s.', edBackEd: 'Voltar ao editor', edNeedPass: 'Você precisa passar da fase antes de postar.', edNowPost: 'Agora você já pode postar essa fase!', edSaved: 'Rascunho salvo', edNeedB: 'Porta sem botão: ela nunca vai abrir.', edNeedT: 'Barreira sem chave: ela não vai mudar.', edGone: 'Essa fase não está mais na comunidade. Poste de novo.',
+    ct_b: 'Básico', ct_m: 'Espelhos', ct_c: 'Caminho', ct_k: 'Mecânica', 'n_#': 'Parede', n_c: 'Cristal', n_o: 'Perigo', n_emit: 'Emissor', n_G: 'Receptor', n_f1: 'Fixo', n_r1: 'Giratório', n_S: 'Duplo', 'n_>': 'Mão única', n_R: 'Girador', n_P: 'Portal azul', n_Q: 'Portal laranja', n_b: 'Botão', n_D: 'Porta', n_T: 'Chave', n_E: 'Barreira verde', n_F: 'Barreira roxa', n_X: 'Cristal duplo',
+    'h_#': 'Parede: segura a luz. Arraste o dedo pra desenhar várias.', h_c: 'Cristal: a luz precisa passar por todos eles.', h_o: 'Perigo: se a luz encostar, ela apaga.', h_emit: 'Emissor: de onde sai a luz. Fica na borda; toque de novo pra virar.', h_G: 'Receptor: a luz precisa terminar aqui.', h_f1: 'Espelho fixo: ninguém tira. Toque de novo pra virar.', h_r1: 'Espelho que o jogador pode girar. Toque de novo pra virar.', h_S: 'Espelho duplo: divide a luz em duas.', 'h_>': 'Mão única: a luz só passa nesse sentido. Toque de novo pra girar.', h_R: 'Girador: vira a luz pra direita.', h_P: 'Portal azul: coloque dois.', h_Q: 'Portal laranja: coloque dois.', h_b: 'Botão: a luz nele abre a porta.', h_D: 'Porta: abre com o botão.', h_T: 'Chave: a luz nela troca as barreiras verdes e roxas.', h_E: 'Barreira verde: fecha quando a luz passa na chave.', h_F: 'Barreira roxa: abre quando a luz passa na chave.', h_X: 'Cristal duplo: precisa de luz por dois lados.', h_move: 'Arraste uma peça pra outra casa.', h_erase: 'Toque ou arraste pra apagar peças.' });
+  Object.assign(TXT.en, { edEdit: 'Edit', edPlay: 'Play', edTestB: 'Test', edPost: 'Post', edResend: 'Resend', edMore: 'More', edDraft: 'DRAFT', edReady: 'READY', edLocked: 'NOT BEATEN', edChanged: 'CHANGED', edOnline: 'IN COMMUNITY',
+    edDraftS: 'Beat the level to post it', edLockedS: 'Beat it without hints to post it', edChangedS: 'Resend to update the community', edPlaysS: '{n} plays', edEmpty: 'You have not made any level yet.\nTap "New level" to start!', edShare: 'Share code', edDup: 'Make a copy', edDelL: 'Delete from this device', edDelC: 'Delete from community', edSure: 'Tap again to delete', edClose: 'Close', edOther: 'Community only', edCopy: 'copy',
+    edMove: 'Move', edErase: 'Erase', edUndo: 'Undo', edRedo: 'Redo', edSet: 'Setup', edSetT: 'Level setup', edSizeW: 'Width', edSizeH: 'Height', edLimM: 'Moves', edLimT: 'Time (s)', edFreeS: 'free', edClearAll: 'Clear the whole level', edColP: 'Floor color', edColW: 'Wall color', edOk: 'Done', edOkMsg: 'All good! Tap Test and beat the level.', edPassed: 'Level ready! Change something or go back to post.',
+    edWin: 'You beat it!', edWinS: 'Level saved. You used {a} moves in {b}s.', edBackEd: 'Back to editor', edNeedPass: 'You need to beat the level before posting.', edNowPost: 'You can post this level now!', edSaved: 'Draft saved', edNeedB: 'Door without a button: it will never open.', edNeedT: 'Barrier without a switch: it will not change.', edGone: 'This level is no longer in the community. Post it again.',
+    ct_b: 'Basic', ct_m: 'Mirrors', ct_c: 'Path', ct_k: 'Machines', 'n_#': 'Wall', n_c: 'Crystal', n_o: 'Trap', n_emit: 'Emitter', n_G: 'Receiver', n_f1: 'Fixed', n_r1: 'Turning', n_S: 'Double', 'n_>': 'One-way', n_R: 'Turner', n_P: 'Blue portal', n_Q: 'Orange portal', n_b: 'Button', n_D: 'Door', n_T: 'Switch', n_E: 'Green gate', n_F: 'Purple gate', n_X: 'Dbl crystal',
+    'h_#': 'Wall: stops the light. Drag your finger to draw many.', h_c: 'Crystal: the light must pass through all of them.', h_o: 'Trap: if the light touches it, it goes out.', h_emit: 'Emitter: where light starts. Goes on the border; tap again to turn.', h_G: 'Receiver: the light must end here.', h_f1: 'Fixed mirror: nobody can remove it. Tap again to flip.', h_r1: 'Mirror the player can turn. Tap again to flip.', h_S: 'Double mirror: splits the light in two.', 'h_>': 'One-way: light only passes this way. Tap again to turn.', h_R: 'Turner: turns the light to the right.', h_P: 'Blue portal: place two.', h_Q: 'Orange portal: place two.', h_b: 'Button: light on it opens the door.', h_D: 'Door: opened by the button.', h_T: 'Switch: swaps green and purple gates.', h_E: 'Green gate: closes when the switch is on.', h_F: 'Purple gate: opens when the switch is on.', h_X: 'Double crystal: needs light from two sides.', h_move: 'Drag a piece to another tile.', h_erase: 'Tap or drag to erase pieces.' });
+  const newId = () => 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+  function itMig(it) { // fases de versões antigas ganham id fixo (o mesmo em qualquer aparelho) e a marca de "já passou"
+    if (!it.id) { let h = 5381; for (const ch of String(it.code)) h = (h * 33 ^ ch.charCodeAt(0)) >>> 0; it.id = 'o' + h.toString(36) + String(it.code).length; it.t = it.t || 0; }
+    if (it.pub && !it.pubc) it.pubc = it.code; if (it.ok === undefined) it.ok = it.pub || it.stars >= 3 ? 1 : 0; return it;
+  }
+  save.custom.forEach(itMig);
+  const itBy = id => save.custom.find(c => c.id === id);
+  const touch = it => { it.t = Date.now(); persist(); };
+  function itState(it) { if (it.dr || !it.code) return 'draft'; if (!it.ok) return 'locked'; if (it.pub) return it.code !== it.pubc ? 'changed' : it.st || 'pending'; return 'ready'; }
+  function recode(it, f) { const d = LV.decode(it.code); if (!d.L) return; if (f) f(d.L); it.code = LV.encode(d.L, it.n); }
   function errMsg(e) { return T(e === 'format' ? 'errFormat' : e === 'size' ? 'errSize' : e === 'unsolvable' ? 'errUnsolvable' : e === 'solved' ? 'errSolved' : 'errOther'); }
+  const nel = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+  const icBtn = (cls, ic, txt, fn) => { const b = nel('button', cls), i = nel('img'); i.src = 'img/ui/ic_' + ic + '.png'; i.alt = ''; b.append(i); if (txt) b.append(nel('span', '', txt)); b.onclick = () => { sfx.click(); fn(b); }; return b; };
+  function itThumb(it) { const c = nel('canvas', 'thumb'); c.width = c.height = 168; try { const Lt = it.dr ? edFromDr(it.dr) : LV.decode(it.code).L; if (Lt) drawThumb(c, Lt.g ? edL(Lt) : Lt); } catch (e) { } return c; }
+  const TAGC = { draft: 'dr', locked: 'dr', changed: 'pending', ready: 'ready', ok: 'ok', pending: 'pending', rejected: 'rejected' }, TAGT = { draft: 'edDraft', locked: 'edLocked', changed: 'edChanged', ready: 'edReady', ok: 'edOnline', pending: 'stPend', rejected: 'stRej' };
   function openMy() {
-    const box = $('myList'); box.innerHTML = '';
-    if (!save.custom.length) { const e = document.createElement('div'); e.className = 'emp'; e.textContent = T('emptyList'); box.appendChild(e); }
-    save.custom.forEach((it, i) => {
-      const d = LV.decode(it.code), row = document.createElement('div'); row.className = 'mi';
-      const nm = document.createElement('div'); nm.className = 'nm'; nm.innerHTML = ''; nm.textContent = it.n || T('noName'); const sm = document.createElement('small'); sm.textContent = d.L ? (d.L.w + 'x' + d.L.h + '  ' + '\u2605'.repeat(it.stars || 0) + '\u2606'.repeat(3 - (it.stars || 0))) : T('errOther'); nm.appendChild(sm);
-      const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { if (!d.L) return; sfx.click(); mode = 'custom'; startLevel(d.L, i); };
-      const bs = document.createElement('button'); bs.className = 'g'; bs.textContent = T('share'); bs.onclick = () => { sfx.click(); shareCode(it.code); };
-      const bx = document.createElement('button'); bx.className = 'x'; bx.textContent = 'X'; let armed = false;
-      bx.onclick = () => { if (!armed) { armed = true; bx.textContent = T('delAsk'); setTimeout(() => { armed = false; bx.textContent = 'X'; }, 3000); return; } sfx.click(); save.ckDel = (save.ckDel || []).concat([it.code]).slice(-80); save.custom.splice(i, 1); persist(); openMy(); };
-      const bu = document.createElement('button'); bu.className = 'g'; bu.textContent = it.pub ? T('pubbedS') : T('pubS'); if (it.pub) bu.classList.add('dim'); bu.title = it.pub ? T('pubbed') : T('publish'); bu.onclick = () => { sfx.click(); if (it.pub) { toast(T('pubbed')); return; } openPub(i); };
-      row.append(nm, bp, bu, bs, bx); box.appendChild(row);
+    const box = $('myList'); box.innerHTML = ''; mode = 'main';
+    if (!save.custom.length) { const e = nel('div', 'emp', T('edEmpty')); e.style.whiteSpace = 'pre-line'; box.appendChild(e); }
+    save.custom.map((it, i) => [it, i]).sort((a, b) => (b[0].t || 0) - (a[0].t || 0) || b[1] - a[1]).forEach(([it]) => {
+      const st = itState(it), row = nel('div', 'mi my'), nm = nel('div', 'nm'), top = nel('div', 'mytop'); nm.append(nel('span', '', it.n || T('noName')), nel('span', 'tag st ' + TAGC[st], T(TAGT[st])));
+      nm.append(nel('small', '', st === 'draft' ? T('edDraftS') : st === 'locked' ? T('edLockedS') : st === 'changed' ? T('edChangedS') : it.pub && it.pl !== undefined ? T('edPlaysS').replace('{n}', it.pl) : '\u2605'.repeat(it.stars || 0) + '\u2606'.repeat(3 - (it.stars || 0))));
+      const more = icBtn('g', 'pontos', '', () => itMenu(it)); more.setAttribute('aria-label', T('edMore')); top.append(itThumb(it), nm, more); const bar = nel('div', 'mybar');
+      bar.append(icBtn('g', 'editar', T('edEdit'), () => edOpen(it.id)));
+      if (st === 'draft') bar.append(icBtn('', 'jogar', T('edTestB'), () => { edOpen(it.id); edTest(); })); else bar.append(icBtn(st === 'locked' ? '' : 'g', 'jogar', T('edPlay'), () => { const d = LV.decode(it.code); if (!d.L) return; mode = 'custom'; startLevel(d.L, save.custom.indexOf(it)); }));
+      if (st === 'ready' || st === 'changed') bar.append(icBtn('v', 'enviar', T(st === 'ready' ? 'edPost' : 'edResend'), () => openPub(it.id)));
+      row.append(top, bar); box.appendChild(row);
     });
     screen = 'my'; show('sMy'); applyLangLite(); myPubLoad();
   }
+  // menu "mais" de uma fase
+  function itMenu(it) {
+    const box = $('miB'), add = (cls, txt, fn) => { const b = nel('button', 'big ' + cls, txt); b.onclick = () => { sfx.click(); fn(b); }; box.append(b); return b; }; box.replaceChildren(); $('miT').textContent = it.n || T('noName');
+    const ask = (b, fn) => { if (!b.dataset.arm) { const t = b.textContent; b.dataset.arm = 1; b.textContent = T('edSure'); setTimeout(() => { delete b.dataset.arm; b.textContent = t; }, 3000); return; } fn(b); };
+    if (it.code && !it.dr) add('alt', T('edShare'), () => { closePop('pMy'); shareCode(it.code); });
+    if (!it.srv) add('alt', T('edDup'), () => { if (save.custom.length >= MAXC) { toast(T('limit')); return; } const c = JSON.parse(JSON.stringify(it)); for (const k of ['pub', 'pubc', 'st', 'pl', 'hc']) delete c[k]; c.id = newId(); c.n = ((it.n || T('noName')).slice(0, 13) + ' ' + T('edCopy')).slice(0, 20); c.stars = 0; if (c.code) recode(c); save.custom.push(c); touch(c); closePop('pMy'); openMy(); });
+    if (it.pub) add('danger', T('edDelC'), b => ask(b, async () => { b.disabled = true; const d = await api('delete', { id: it.pub }); b.disabled = false; if (d && (d.ok || d.err === 'notfound')) { const c = itBy(it.id); if (c) { for (const k of ['pub', 'pubc', 'st', 'pl', 'hc']) delete c[k]; touch(c); } closePop('pMy'); toast(T('deleted')); openMy(); } else toast(T('offline')); }));
+    if (!it.srv) add('danger', T('edDelL'), b => ask(b, () => { save.ckDel = (save.ckDel || []).concat([it.id, it.code]).filter(Boolean).slice(-160); save.custom = save.custom.filter(c => c.id !== it.id); persist(); closePop('pMy'); openMy(); }));
+    add('alt', T('edClose'), () => closePop('pMy')); openPop('pMy');
+  }
+  // traz do servidor a situação de cada fase postada, e mostra as que só existem na comunidade (celular novo)
   async function myPubLoad() {
-    const r = await api('mine'); if (screen !== 'my' || !r || !r.levels || !r.levels.length) return; const box = $('myList');
-    const h = document.createElement('div'); h.className = 'emp mph'; h.textContent = T('myPub'); box.appendChild(h);
-    for (const lv of r.levels) { const row = document.createElement('div'); row.className = 'mi';
-      const nm = document.createElement('div'); nm.className = 'nm'; const tt = document.createElement('span'); tt.textContent = lv.name; nm.appendChild(tt); const sm = document.createElement('small'); const tg = document.createElement('span'); tg.className = 'tag st ' + lv.status; tg.textContent = T(lv.status === 'ok' ? 'stOk' : lv.status === 'rejected' ? 'stRej' : 'stPend'); sm.appendChild(tg); sm.appendChild(document.createTextNode(' ' + lv.plays + ' ' + T('plays'))); nm.appendChild(sm);
-      const bx = document.createElement('button'); bx.className = 'x'; bx.textContent = T('delServer'); let armed = false;
-      bx.onclick = async () => { if (!armed) { armed = true; bx.textContent = T('delAsk2'); setTimeout(() => { armed = false; bx.textContent = T('delServer'); }, 3000); return; } sfx.click(); bx.disabled = true; const d = await api('delete', { id: lv.id }); if (d && d.ok) { save.custom.forEach(c => { if (c.pub === lv.id) delete c.pub; }); persist(); toast(T('deleted')); row.remove(); } else { bx.disabled = false; toast(T('offline')); } };
-      row.append(nm, bx); box.appendChild(row); }
+    const r = await api('mine'); if (!r || !r.levels) return; const by = new Map(r.levels.map(l => [l.id, l])); let ch = false;
+    for (const it of save.custom) { if (!it.pub) continue; const s = by.get(it.pub); if (!s) { for (const k of ['pub', 'pubc', 'st', 'pl', 'hc']) delete it[k]; ch = true; } else { if (it.st !== s.status || it.pl !== s.plays) { it.st = s.status; it.pl = s.plays; ch = true; } it.hc = s.hardcore ? 1 : 0; by.delete(it.pub); } }
+    if (ch) persist(); if (screen !== 'my' || document.querySelector('.pop.on')) return; if (ch) { openMy(); return; }
+    const box = $('myList'); box.querySelectorAll('.srv').forEach(e => e.remove()); if (!by.size) return; if (!save.custom.length) box.innerHTML = '';
+    box.append(nel('div', 'emp mph srv', T('edOther')));
+    for (const s of by.values()) {
+      const row = nel('div', 'mi my srv'), top = nel('div', 'mytop'), nm = nel('div', 'nm'), th = nel('canvas', 'thumb'), bar = nel('div', 'mybar'); th.width = th.height = 168; try { const d = LV.decode(s.thumb, { puzzle: true }); if (d.L) drawThumb(th, d.L); } catch (e) { }
+      nm.append(nel('span', '', s.name), nel('span', 'tag st ' + s.status, T(TAGT[s.status] || 'stPend')), nel('small', '', T('edPlaysS').replace('{n}', s.plays))); top.append(th, nm, icBtn('g', 'pontos', '', () => itMenu({ srv: 1, id: '', n: s.name, pub: s.id })));
+      bar.append(icBtn('g', 'editar', T('edEdit'), async b => {
+        if (save.custom.length >= MAXC) { toast(T('limit')); return; } b.disabled = true; const q = await api('mycode', { id: s.id }); b.disabled = false; if (!q || !q.level || !LV.decode(q.level.code).L) { toast(T('offline')); return; }
+        let it = save.custom.find(c => c.pub === s.id); if (!it) { it = { id: newId(), n: q.level.name, code: q.level.code, stars: 0, ok: 1, pub: s.id, pubc: q.level.code, st: s.status, pl: s.plays, hc: s.hardcore ? 1 : 0 }; save.custom.push(it); touch(it); } edOpen(it.id);
+      })); row.append(top, bar); box.append(row);
+    }
   }
   function applyLangLite() { $('tMy').textContent = T('mine'); }
   function shareCode(code) {
@@ -427,108 +470,137 @@
   function doImportCode() {
     const r = LV.decode($('codeTxt').value); if (r.err) { toast(errMsg(r.err)); return; }
     const code = LV.encode(r.L, r.name); if (save.custom.some(c => c.code === code)) { toast(T('dup')); return; } if (save.custom.length >= MAXC) { toast(T('limit')); return; }
-    save.custom.push({ n: r.name, code, stars: 0 }); persist(); closeCode(); openMy(); toast(T('imported')); sfx.win && 0;
+    const it = { id: newId(), n: r.name || T('noName'), code, stars: 0, ok: 0 }; save.custom.push(it); touch(it); closeCode(); openMy(); toast(T('imported')); // veio de fora: só posta depois de zerar sem dica
   }
   $('bCreate').onclick = () => { ac(); sfx.click(); openMy(); };
   $('myback').onclick = () => { sfx.click(); toTitle(); };
-  $('bNew').onclick = () => { sfx.click(); edNew(); openEditor(); };
+  $('bNew').onclick = () => { sfx.click(); if (save.custom.length >= MAXC) { toast(T('limit')); return; } edOpen(null); };
   $('bImport').onclick = () => { sfx.click(); showCode('import', ''); };
   $('bCodeOk').onclick = () => { sfx.click(); if (codeMode === 'show') closeCode(); else doImportCode(); };
   $('bCodeCancel').onclick = () => { sfx.click(); closeCode(); };
   $('bCodePaste').onclick = () => { sfx.click(); try { if (window.LumoNative && window.LumoNative.paste) { $('codeTxt').value = window.LumoNative.paste() || ''; return; } } catch (e) { } try { navigator.clipboard.readText().then(t => { $('codeTxt').value = t; }, () => { }); } catch (e) { } };
 
   // ---------- editor de fases ----------
-  const TOOLS = [['#', 'wall', 0], ['o', 'orb', 0], ['c', 'crystal_off', 0], ['f1', 'mirror_fixed', 0], ['f2', 'mirror_fixed', 1], ['r1', 'mirror_rot', 0], ['r2', 'mirror_rot', 1], ['>', 'sp:>', 0], ['S', 'sp:S', 0], ['b', 'sp:b', 0], ['D', 'sp:D', 0], ['R', 'sp:R', 0], ['P', 'sp:P', 0], ['Q', 'sp:Q', 0], ['T', 'sp:T', 0], ['E', 'sp:E', 0], ['F', 'sp:F', 0], ['X', 'sp:X', 0], ['G', 'sp:G', 0], ['emit', 'emitter', 0], ['erase', null, 0]];
+  const CATS = { b: ['#', 'c', 'o', 'emit', 'G'], m: ['f1', 'r1', 'S'], c: ['>', 'R', 'P', 'Q'], k: ['b', 'D', 'T', 'E', 'F', 'X'] };
+  const TIMG = { '#': 'wall', o: 'orb', c: 'crystal_on', f1: 'mirror_fixed', r1: 'mirror_rot', emit: 'emitter' }, SPC = '><v^SZbDRPQTEFXG', DRAG = ['#', 'o', 'c', 'erase'];
   const ICON = {};
-  function iconFor(ch) { if (ICON[ch]) return ICON[ch]; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(32, 32); const sv = sim; sim = null; ICONING = true; special(g, ch, 0); ICONING = false; sim = sv; return (ICON[ch] = c.toDataURL()); }
-  function edNew() { ED = { w: 5, h: 6, g: [], src: { x: 0, y: 2, d: 0 }, tool: '#', name: '' }; for (let y = 0; y < 6; y++) ED.g.push(new Array(5).fill('')); }
-  function srcOpts(x, y) { const o = []; if (x === 0) o.push(0); if (y === 0) o.push(1); if (x === ED.w - 1) o.push(2); if (y === ED.h - 1) o.push(3); return o; }
-  function edResize(dw, dh) {
-    const w = Math.max(LV.MINW, Math.min(LV.MAXW, ED.w + dw)), h = Math.max(LV.MINH, Math.min(LV.MAXH, ED.h + dh)); if (w === ED.w && h === ED.h) return;
-    const g = []; for (let y = 0; y < h; y++) { const r = []; for (let x = 0; x < w; x++) r.push((ED.g[y] && ED.g[y][x]) || ''); g.push(r); } ED.g = g; ED.w = w; ED.h = h;
-    if (ED.src.x >= w || ED.src.y >= h || !srcOpts(ED.src.x, ED.src.y).length) ED.src = { x: 0, y: Math.floor(h / 2), d: 0 }; else if (srcOpts(ED.src.x, ED.src.y).indexOf(ED.src.d) < 0) ED.src.d = srcOpts(ED.src.x, ED.src.y)[0];
-    ED.g[ED.src.y][ED.src.x] = ''; ED.min = null; edLimPh(); edRender();
+  function iconFor(ch) { if (ICON[ch]) return ICON[ch]; const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(32, 32); const sv = sim; sim = null; ICONING = true; special(g, ch, 0); ICONING = false; sim = sv; const u = c.toDataURL(); if (artOk) ICON[ch] = u; return u; }
+  // rascunho em texto curtinho: 1/2 = espelho fixo, 3/4 = giratório
+  const G2 = { f1: '1', f2: '2', r1: '3', r2: '4', '': ' ' }, G1 = { 1: 'f1', 2: 'f2', 3: 'r1', 4: 'r2', ' ': '' };
+  const edDr = e => ({ w: e.w, h: e.h, s: [e.src.x, e.src.y, e.src.d], g: e.g.map(r => r.map(v => v in G2 ? G2[v] : v).join('')).join('|'), k: e.ck || 0, j: e.cj || 0, m: e.lm || 0, t: e.lt || 0 });
+  const edFromDr = d => ({ w: d.w, h: d.h, src: { x: d.s[0], y: d.s[1], d: d.s[2] }, g: d.g.split('|').map(r => [...r].map(c => c in G1 ? G1[c] : c)), ck: d.k, cj: d.j, lm: d.m, lt: d.t });
+  function edFromL(Lv) { const g = Lv.cells.map(r => [...r].map(c => c === ' ' ? '' : c)); for (const f of Lv.fixed) g[f.y][f.x] = 'f' + f.t; for (const r of Lv.rot) g[r.y][r.x] = 'r' + r.t; return { w: Lv.w, h: Lv.h, src: { ...Lv.src }, g, ck: Lv.ck, cj: Lv.cj, lm: Lv.lm, lt: Lv.lt }; }
+  function edL(e) { const cells = [], fixed = [], rot = []; for (let y = 0; y < e.h; y++) { let row = ''; for (let x = 0; x < e.w; x++) { const v = e.g[y][x]; if (v && v.length === 1) row += v; else { row += ' '; if (v) (v[0] === 'f' ? fixed : rot).push({ x, y, t: +v[1] }); } } cells.push(row); } return { w: e.w, h: e.h, src: { ...e.src }, cells, fixed, rot, rotSol: [], sol: [], cap: 99, par: 0, index: -1, lm: e.lm || 0, lt: e.lt || 0, ck: e.ck || 0, cj: e.cj || 0 }; }
+  const cosm = s => { const d = JSON.parse(s); d.k = d.j = 0; return JSON.stringify(d); };
+  function edOpen(id) {
+    const it = id && itBy(id); let e;
+    if (it && it.dr) e = edFromDr(it.dr); else if (it) { const d = LV.decode(it.code); if (!d.L) { toast(T('errOther')); return; } e = edFromL(d.L); }
+    else { e = { w: 6, h: 7, src: { x: 0, y: 3, d: 0 }, g: Array.from({ length: 7 }, () => new Array(6).fill('')), ck: 0, cj: 0, lm: 0, lt: 0 }; }
+    ED = Object.assign(e, { id: it ? it.id : null, name: it ? (it.n === T('noName') ? '' : it.n || '') : '', tool: '#', cat: 'b', base: null, tip: 'h_#' }); if (it && it.code) { const d = LV.decode(it.code); if (d.L) ED.base = JSON.stringify(edDr(edFromL(d.L))); }
+    ED.hist = [JSON.stringify(edDr(ED))]; ED.hi = 0; openEditor();
   }
-  function openEditor() {
-    screen = 'editor'; show('sEd'); $('edName').value = ED.name; edLims(); edTools(); applyLang(); edRender();
+  function openEditor() { screen = 'editor'; show('sEd'); $('edName').value = ED.name; edTray(); edRender(); }
+  // guarda sozinho a cada mudança: fechar o jogo ou voltar não perde nada
+  function edSave() {
+    const s = JSON.stringify(edDr(ED)); let it = ED.id && itBy(ED.id);
+    if (!it) { it = { id: ED.id || newId(), n: '', stars: 0, ok: 0 }; ED.id = it.id; save.custom.push(it); }
+    it.n = ED.name || T('noName');
+    if (it.code && ED.base) { if (s === ED.base) delete it.dr; else if (cosm(s) === cosm(ED.base)) { recode(it, l => { l.ck = ED.ck; l.cj = ED.cj; }); ED.base = s; delete it.dr; if (ED.ck || ED.cj) unlock('decorador'); } else it.dr = JSON.parse(s); recode(it); } else it.dr = JSON.parse(s);
+    touch(it);
   }
-  function edTools() {
-    const box = $('edTools'); box.innerHTML = '';
-    for (const [k, img, flip] of TOOLS) {
-      const b = document.createElement('button'); b.className = 'tl' + (ED.tool === k ? ' on' : '');
-      if (img) { const i = document.createElement('img'); i.src = img.startsWith('sp:') ? iconFor(img.slice(3)) : 'img/' + img + '.png'; if (flip) i.style.transform = 'scaleX(-1)'; b.appendChild(i); } else b.innerHTML = '<img src="img/ui/ic_apagar.png" alt="">';
-      b.onclick = () => { sfx.click(); ED.tool = k; edTools(); }; box.appendChild(b);
-    }
+  function edPush() { const s = JSON.stringify(edDr(ED)); if (s === ED.hist[ED.hi]) return false; ED.hist = ED.hist.slice(0, ED.hi + 1).concat(s).slice(-100); ED.hi = ED.hist.length - 1; edSave(); return true; }
+  function edGo(k) { const n = ED.hi + k; if (n < 0 || n >= ED.hist.length) return; ED.hi = n; Object.assign(ED, edFromDr(JSON.parse(ED.hist[n]))); ED.tip = ''; edSave(); edRender(); if ($('pEdSet').classList.contains('on')) edSetUi(); }
+  // o que falta pra fase funcionar (mostrado o tempo todo embaixo do nome)
+  function edCheck() {
+    const l = edL(ED), f = l.cells.join(''), n = c => f.split(c).length - 1; if (!n('c') && !n('X')) return { m: 'needCrystal' }; if (!n('G')) return { m: 'needGoal' }; for (const c of 'PQ') if (n(c) !== 0 && n(c) !== 2) return { m: 'portalPair' };
+    if (LV.simulate(l, LV.initialM(l)).win) return { m: 'alreadySolved' }; if (n('D') && !n('b')) return { ok: 1, m: 'edNeedB', w: 1 }; if ((n('E') || n('F')) && !n('T')) return { ok: 1, m: 'edNeedT', w: 1 };
+    const it = ED.id && itBy(ED.id); return { ok: 1, m: it && it.code && !it.dr && it.ok ? 'edPassed' : 'edOkMsg' };
   }
+  function edTray() {
+    $('edCats').replaceChildren(...Object.keys(CATS).map(k => { const b = nel('button', 'pill' + (ED.cat === k ? ' on' : ''), T('ct_' + k)); b.onclick = () => { sfx.click(); ED.cat = k; edPick(CATS[k][0]); }; return b; }));
+    $('edTools').replaceChildren(...CATS[ED.cat].map(k => { const b = nel('button', 'tl' + (ED.tool === k ? ' on' : '')), i = nel('img'); i.src = TIMG[k] ? 'img/' + TIMG[k] + '.png' : iconFor(k); i.alt = ''; b.append(i, nel('span', '', T('n_' + k))); b.onclick = () => { sfx.click(); edPick(k); }; return b; }));
+    const act = (k, ic, t, fn, on) => { const b = icBtn('tl' + (on ? ' on' : ''), ic, T(t), fn); b.id = 'ea_' + k; return b; };
+    $('edActs').replaceChildren(act('move', 'mover', 'edMove', () => edPick('move'), ED.tool === 'move'), act('erase', 'apagar', 'edErase', () => edPick('erase'), ED.tool === 'erase'), act('undo', 'desfazer', 'edUndo', () => edGo(-1)), act('redo', 'refazer', 'edRedo', () => edGo(1)), act('set', 'ajustes', 'edSet', () => { edSetUi(); openPop('pEdSet'); }));
+    $('edTestT').textContent = T('edTestB'); edTip();
+  }
+  function edPick(k) { ED.tool = k; ED.tip = 'h_' + k; edTray(); edRender(); }
+  function edTip() { const c = edCheck(), e = $('edTip'), tip = ED.tip; e.textContent = T(tip || c.m); e.className = tip ? '' : c.ok ? (c.w ? 'w' : 'ok') : 'w'; $('bEdTest').classList.toggle('dim', !c.ok); if ($('ea_undo')) { $('ea_undo').style.opacity = ED.hi > 0 ? 1 : .4; $('ea_redo').style.opacity = ED.hi < ED.hist.length - 1 ? 1 : .4; } }
+  let edCs = 30, edDrag = null;
   function edRender() {
-    $('vW').textContent = ED.w; $('vH').textContent = ED.h;
-    const cs = Math.max(26, Math.floor(Math.min((innerWidth - 28) / ED.w, (innerHeight - 330) / ED.h))), g = $('edGrid'); g.innerHTML = ''; g.style.gridTemplateColumns = 'repeat(' + ED.w + ',' + cs + 'px)'; g.style.gridAutoRows = cs + 'px'; g.style.setProperty('--tile', 'url(img/blocos/piso_' + (ED.ck || 0) + '.png)');
-    const SP = { '#': ['wall', 0], 'o': ['orb', 0], 'c': ['crystal_off', 0], 'f1': ['mirror_fixed', 0], 'f2': ['mirror_fixed', 1], 'r1': ['mirror_rot', 0], 'r2': ['mirror_rot', 1] };
-    for (let y = 0; y < ED.h; y++) for (let x = 0; x < ED.w; x++) {
-      const c = document.createElement('div'); c.className = 'ec'; const v = ED.g[y][x];
-      if (x === ED.src.x && y === ED.src.y) { const i = document.createElement('img'); i.src = 'img/emitter.png'; c.appendChild(i); const a = document.createElement('span'); a.className = 'ea'; a.textContent = '\u25B6'; a.style.transform = 'rotate(' + ED.src.d * 90 + 'deg) translateX(' + (cs * .22) + 'px)'; c.appendChild(a); }
-      else if (v && '><v^SZbDRPQTEFXG'.indexOf(v) >= 0) { const i = document.createElement('img'); i.src = iconFor(v); c.appendChild(i); }
-      else if (v) { const i = document.createElement('img'); i.src = v === '#' ? 'img/blocos/parede_' + (ED.cj || 0) + '.png' : 'img/' + SP[v][0] + '.png'; if (SP[v][1]) i.style.transform = 'scaleX(-1)'; c.appendChild(i); }
-      c.onclick = () => edTap(x, y); g.appendChild(c);
-    }
+    if (!ED) return; const cv2 = $('edCv'), box = $('edBox'), bw = box.clientWidth - 8, bh = box.clientHeight - 8; if (bw < 40 || bh < 40) return;
+    const cs = edCs = Math.max(16, Math.min(66, Math.floor(Math.min(bw / ED.w, bh / ED.h)))), k = Math.min(3, (devicePixelRatio || 1) * (window.LUMO_ZOOM || 1)), W2 = cs * ED.w, H2 = cs * ED.h, l = edL(ED);
+    cv2.width = Math.round(W2 * k); cv2.height = Math.round(H2 * k); cv2.style.width = W2 + 'px'; cv2.style.height = H2 + 'px'; const g = cv2.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = '#0a0e1f'; g.fillRect(0, 0, W2, H2);
+    // cores escolhidas ainda carregando: desenha de novo quando chegarem
+    const w8 = [['piso', ED.ck], ['parede', ED.cj]].filter(q => q[1] && !blk(q[0], q[1])).map(q => BLK[q[0] + '_' + q[1]]).filter(Boolean); if (w8.length) Promise.all(w8.map(im => im.decode().catch(() => 0))).then(() => { if (screen === 'editor') setTimeout(edRender, 30); });
+    drawBoard(g, l, cs, 0, 0, .95);
+    // prévia ao vivo: por onde a luz passa agora, sem nenhum espelho do jogador
+    try { const sm = LV.simulate(l, LV.initialM(l)); for (const [w, c] of [[.2, 'rgba(70,210,255,.28)'], [.08, 'rgba(120,235,255,.9)'], [.03, '#fff']]) { g.strokeStyle = c; g.lineWidth = cs * w; g.lineCap = 'butt'; for (const b of sm.beams || []) { g.beginPath(); b.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0] * cs, q[1] * cs)); g.stroke(); } } } catch (e) { }
+    { const s = ED.src; g.save(); g.translate((s.x + .5) * cs, (s.y + .5) * cs); g.rotate(s.d * Math.PI / 2); g.fillStyle = '#fff'; g.strokeStyle = '#070918'; g.lineWidth = 2; g.beginPath(); g.moveTo(cs * .46, 0); g.lineTo(cs * .2, -cs * .18); g.lineTo(cs * .2, cs * .18); g.closePath(); g.stroke(); g.fill(); g.restore(); }
+    if (edDrag && edDrag.mv) { const [x, y] = edDrag.at; g.strokeStyle = '#ffd84a'; g.lineWidth = 3; g.strokeRect(x * cs + 1.5, y * cs + 1.5, cs - 3, cs - 3); g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([4, 4]); g.strokeRect(edDrag.from[0] * cs + 1.5, edDrag.from[1] * cs + 1.5, cs - 3, cs - 3); g.setLineDash([]); }
+    edTip();
   }
+  function srcOpts(x, y) { const o = []; if (x === 0) o.push(0); if (y === 0) o.push(1); if (x === ED.w - 1) o.push(2); if (y === ED.h - 1) o.push(3); return o; }
+  function edEmit(x, y) { const o = srcOpts(x, y); if (!o.length) { toast(T('borderOnly')); sfx.err(); return; } const me = x === ED.src.x && y === ED.src.y; ED.src = { x, y, d: me ? o[(o.indexOf(ED.src.d) + 1) % o.length] : o.includes(ED.src.d) ? ED.src.d : o[0] }; ED.g[y][x] = ''; }
+  const CYC = { f1: 'f2', f2: 'f1', r1: 'r2', r2: 'r1', '>': 'v', v: '<', '<': '^', '^': '>', S: 'Z', Z: 'S' }, FAM = v => !v ? '' : v[0] === 'f' && v.length > 1 ? 'f1' : v[0] === 'r' && v.length > 1 ? 'r1' : '><v^'.includes(v) ? '>' : v === 'Z' ? 'S' : v;
   function edTap(x, y) {
-    ED.min = null; edLimPh();
-    const t = ED.tool, isSrc = x === ED.src.x && y === ED.src.y; sfx.place && sfx.place();
-    if (t === 'emit') { const o = srcOpts(x, y); if (!o.length) { toast(T('borderOnly')); sfx.err(); return; } let d = o[0]; if (isSrc) d = o[(o.indexOf(ED.src.d) + 1) % o.length]; ED.src = { x, y, d }; ED.g[y][x] = ''; edRender(); return; }
-    if (isSrc) { sfx.err(); return; }
-    const old = ED.g[y][x];
-    if (t === '>' && '><v^'.indexOf(old) >= 0) { ED.g[y][x] = '>v<^'['>v<^'.indexOf(old) + 1] || '>'; edRender(); return; }
-    if (t === 'S' && (old === 'S' || old === 'Z')) { ED.g[y][x] = old === 'S' ? 'Z' : 'S'; edRender(); return; }
-    ED.g[y][x] = t === 'erase' ? '' : t; edRender();
+    const t = ED.tool, old = ED.g[y][x]; if (t === 'emit') { edEmit(x, y); return; } if (x === ED.src.x && y === ED.src.y) { sfx.err(); return; }
+    if (t === 'erase') { ED.g[y][x] = ''; return; }
+    if (FAM(old) === t) { ED.g[y][x] = CYC[old] || ''; return; } // mesma peça: vira; se não vira, tira
+    if (t === 'G') for (const r of ED.g) for (let i = 0; i < r.length; i++) if (r[i] === 'G') r[i] = ''; // só existe um receptor
+    if ((t === 'P' || t === 'Q') && ED.g.flat().filter(v => v === t).length >= 2) { toast(T('h_' + t)); sfx.err(); return; }
+    ED.g[y][x] = t;
   }
-  function edLimPh() { $('edMv').placeholder = $('edTm').placeholder = T('edFree'); }
-  function edLims() { $('tMv').textContent = T('edMv'); $('tTm').textContent = T('edTm'); $('edMv').value = ED.lm || ''; $('edTm').value = ED.lt || ''; $('edMv').placeholder = ED.min ? T('edMin').replace('{n}', ED.min.m) : T('edFree'); $('edTm').placeholder = ED.min ? T('edMin').replace('{n}', ED.min.t) : T('edFree'); }
-  // lê os limites; se passar abaixo do mínimo conhecido, sobe pro mínimo e avisa
-  function edReadLims() {
-    const rd = (id, mx) => Math.min(mx, parseInt($(id).value.replace(/\D/g, ''), 10) || 0); ED.lm = rd('edMv', 999); ED.lt = rd('edTm', 3600); const mn = ED.min || { m: 1, t: 10 }; let low = 0;
-    if (ED.lt && ED.lt < mn.t) low = ED.lt = mn.t; if (ED.lm && ED.lm < mn.m) low = ED.lm = mn.m; if (low) { edLims(); toast(T('edLow').replace('{n}', low)); sfx.err(); return false; } return true;
+  { const cv2 = $('edCv'), at = ev => { const r = cv2.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left) / edCs), y = Math.floor((ev.clientY - r.top) / edCs); return [Math.max(0, Math.min(ED.w - 1, x)), Math.max(0, Math.min(ED.h - 1, y))]; };
+    const paint = (x, y) => { if (x === ED.src.x && y === ED.src.y) return; const v = edDrag.er ? '' : ED.tool; if (ED.g[y][x] !== v) { ED.g[y][x] = v; ED.tip = ''; } };
+    cv2.addEventListener('pointerdown', ev => {
+      if (screen !== 'editor' || edDrag) return; ev.preventDefault(); try { document.activeElement.blur(); cv2.setPointerCapture(ev.pointerId); } catch (e) { } const [x, y] = at(ev), src = x === ED.src.x && y === ED.src.y; ED.tip = '';
+      if (ED.tool === 'move') { if (!src && !ED.g[y][x]) return; edDrag = { id: ev.pointerId, mv: 1, src, from: [x, y], at: [x, y] }; sfx.click(); edRender(); return; }
+      if (DRAG.includes(ED.tool)) { edDrag = { id: ev.pointerId, er: ED.tool === 'erase' || ED.g[y][x] === ED.tool, at: [x, y] }; if (src) sfx.err(); else { sfx.place && sfx.place(); paint(x, y); } edRender(); return; }
+      edDrag = { id: ev.pointerId, tap: 1 }; sfx.place && sfx.place(); edTap(x, y); edRender();
+    });
+    cv2.addEventListener('pointermove', ev => { if (!edDrag || edDrag.id !== ev.pointerId || edDrag.tap) return; const [x, y] = at(ev), [px, py] = edDrag.at; if (x === px && y === py) return; edDrag.at = [x, y]; if (!edDrag.mv) { const n = Math.max(Math.abs(x - px), Math.abs(y - py)); for (let i = 1; i <= n; i++) paint(Math.round(px + (x - px) * i / n), Math.round(py + (y - py) * i / n)); } edRender(); });
+    const up = ev => {
+      if (!edDrag || edDrag.id !== ev.pointerId) return; const d = edDrag; edDrag = null; if (!ED) return;
+      if (d.mv && ev.type === 'pointerup') { const [x, y] = d.at, [a, b] = d.from; if (x !== a || y !== b) { if (d.src) { if (srcOpts(x, y).length) edEmit(x, y); else { toast(T('borderOnly')); sfx.err(); } } else if (x === ED.src.x && y === ED.src.y) sfx.err(); else { const v = ED.g[b][a]; ED.g[b][a] = ED.g[y][x]; ED.g[y][x] = v; sfx.place && sfx.place(); } } }
+      edPush(); edRender();
+    };
+    cv2.addEventListener('pointerup', up); cv2.addEventListener('pointercancel', up); }
+  // ajustes: tamanho, limites, cores e limpar
+  function edResize(dw, dh) {
+    const w = Math.max(LV.MINW, Math.min(LV.MAXW, ED.w + dw)), h = Math.max(LV.MINH, Math.min(LV.MAXH, ED.h + dh)); if (w === ED.w && h === ED.h) { sfx.err(); return; }
+    const onR = ED.src.x === ED.w - 1 && ED.src.d === 2, onB = ED.src.y === ED.h - 1 && ED.src.d === 3; ED.g = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (ED.g[y] && ED.g[y][x]) || '')); ED.w = w; ED.h = h;
+    let { x, y, d } = ED.src; if (onR || x >= w) x = w - 1; if (onB || y >= h) y = h - 1; const o = srcOpts(x, y); if (!o.length) { x = 0; d = 0; } else if (!o.includes(d)) d = o[0]; ED.src = { x, y, d }; ED.g[y][x] = ''; edPush(); edRender(); edSetUi();
   }
-  function edBuild() {
-    const cells = [], fixed = [], rot = []; let nc = 0;
-    for (let y = 0; y < ED.h; y++) { let row = ''; for (let x = 0; x < ED.w; x++) { const v = ED.g[y][x]; if (v === '#' || v === 'o' || (v && '><v^SZbDRPQTEFXG'.indexOf(v) >= 0)) row += v; else if (v === 'c') { row += 'c'; nc++; } else { row += ' '; if (v === 'f1' || v === 'f2') fixed.push({ x, y, t: +v[1] }); else if (v === 'r1' || v === 'r2') rot.push({ x, y, t: +v[1] }); } } cells.push(row); }
-    return { nc, L: { w: ED.w, h: ED.h, src: { x: ED.src.x, y: ED.src.y, d: ED.src.d }, cells, fixed, rot, rotSol: [], sol: [], cap: 99, par: 0, index: -1 } };
+  function edSetUi() {
+    $('esT').textContent = T('edSetT'); $('esWL').textContent = T('edSizeW'); $('esHL').textContent = T('edSizeH'); $('esML').textContent = T('edLimM'); $('esTL').textContent = T('edLimT'); $('vW').textContent = ED.w; $('vH').textContent = ED.h; for (const [id, k] of [['edMv', 'lm'], ['edTm', 'lt']]) { $(id).value = ED[k] || ''; $(id).placeholder = T('edFreeS'); }
+    $('ecPT').textContent = T('edColP'); $('ecWT').textContent = T('edColW'); $('ecOk').textContent = T('edOk'); $('bEdClear').textContent = T('edClearAll');
+    const fill = (id, n, k) => { const o = $(id), sc = o.scrollLeft; o.replaceChildren(...Array.from({ length: 16 }, (_, i) => { const im = nel('img', (ED[k] || 0) === i ? 'on' : ''); im.src = 'img/blocos/' + n + '_' + i + '.png'; im.alt = ''; im.onclick = () => { sfx.click(); ED[k] = i; edPush(); edRender(); edSetUi(); }; return im; })); o.scrollLeft = sc; }; fill('ecP', 'piso', 'ck'); fill('ecW', 'parede', 'cj');
   }
-  function edTest() {
-    ED.name = $('edName').value.trim().slice(0, 20); const b = edBuild();
-    const fl = b.L.cells.join(''); if (!b.nc && fl.indexOf('X') < 0) { toast(T('needCrystal')); sfx.err(); return; }
-    if (fl.indexOf('G') < 0) { toast(T('needGoal')); sfx.err(); return; }
-    for (const ch of 'PQ') { const n = fl.split(ch).length - 1; if (n !== 0 && n !== 2) { toast(T('portalPair')); sfx.err(); return; } }
-    if (LV.simulate(b.L, LV.initialM(b.L)).win) { toast(T('alreadySolved')); sfx.err(); return; }
-    if (!edReadLims()) return; b.L.lm = ED.lm; b.L.lt = ED.lt; b.L.ck = ED.ck || 0; b.L.cj = ED.cj || 0;
-    ED.built = b.L; tested = null; mode = 'test'; startLevel(b.L, 0);
-  }
-  function testWon() {
-    const sol = [], rotSol = []; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (MASK[y][x] === 2) rotSol.push({ x, y, t: M[y][x] }); else if (!MASK[y][x] && M[y][x]) sol.push({ x, y, t: M[y][x] }); }
-    tested = { sol, rotSol }; sfx.win(); buzz(40); { const q = { sol, rotSol, rot: L.rot }, m = LV.minMoves(q), t = LV.minTime(q); ED.min = ED.min ? { m: Math.min(ED.min.m, m), t: Math.min(ED.min.t, t) } : { m, t }; }
-    const box = $('wStars'); box.innerHTML = '<p class="edu">' + T('edUsed').replace('{a}', MV.used).replace('{b}', Math.ceil(TM.el / 1000)) + '</p>'; $('tWin').textContent = T('validated'); $('bNext').textContent = T('saveShare'); $('bNext').style.display = ''; $('bAgain').style.display = 'none'; $('bWinBack').style.display = ''; show('sWin'); screen = 'win';
-  }
-  function saveTested() {
-    if (!tested || !ED.built) return; const L2 = Object.assign({}, ED.built, { sol: tested.sol, rotSol: tested.rotSol, par: tested.sol.length, cap: tested.sol.length + 1 }); if (L2.lt) L2.lt = Math.max(L2.lt, LV.minTime(L2));
-    const code = LV.encode(L2, ED.name), chk = LV.decode(code); if (chk.err) { toast(errMsg(chk.err)); return; }
-    if (save.custom.some(c => c.code === code)) { toast(T('dup')); return; } if (save.custom.length >= MAXC) { toast(T('limit')); return; }
-    save.custom.push({ n: ED.name || T('noName'), code, stars: 0 }); persist(); if (L2.ck || L2.cj) unlock('decorador'); mode = 'main'; ED = null; tested = null; openMy(); toast(T('saved'));
-  }
-  $('wMinus').onclick = () => { sfx.click(); edResize(-1, 0); }; $('wPlus').onclick = () => { sfx.click(); edResize(1, 0); };
-  $('hMinus').onclick = () => { sfx.click(); edResize(0, -1); }; $('hPlus').onclick = () => { sfx.click(); edResize(0, 1); };
-  // cores do piso e da parede da fase
-  Object.assign(TXT.pt, { edCol: 'Cores', edColT: 'Cores dos blocos', edColP: 'Piso', edColW: 'Parede', edOk: 'Pronto' }); Object.assign(TXT.en, { edCol: 'Colors', edColT: 'Block colors', edColP: 'Floor', edColW: 'Wall', edOk: 'Done' });
-  function edCols() {
-    const fill = (id, n, k) => $(id).replaceChildren(...Array.from({ length: 16 }, (_, i) => { const im = document.createElement('img'); im.src = 'img/blocos/' + n + '_' + i + '.png'; im.alt = ''; if ((ED[k] || 0) === i) im.className = 'on'; im.onclick = () => { sfx.click(); ED[k] = i; edRender(); edCols(); }; return im; }));
-    $('ecT').textContent = T('edColT'); $('ecPT').textContent = T('edColP'); $('ecWT').textContent = T('edColW'); $('ecOk').textContent = T('edOk'); fill('ecP', 'piso', 'ck'); fill('ecW', 'parede', 'cj');
-    const g = $('ecV'), M = '..#..c.#o.#..#.c'; g.replaceChildren(...[...M].slice(0, 15).map(c => { const d = document.createElement('div'); d.style.backgroundImage = 'url(img/blocos/piso_' + (ED.ck || 0) + '.png)'; if (c !== '.') { const im = document.createElement('img'); im.src = c === '#' ? 'img/blocos/parede_' + (ED.cj || 0) + '.png' : c === 'o' ? 'img/orb.png' : 'img/crystal_on.png'; im.alt = ''; d.appendChild(im); } return d; }));
-  }
-  $('bEdCol').onclick = () => { sfx.click(); edCols(); $('pCol').classList.add('on'); }; $('ecOk').onclick = () => { sfx.click(); closePop('pCol'); };
-  $('bEdClear').onclick = () => { sfx.click(); ED.min = null; edLimPh(); for (const r of ED.g) r.fill(''); edRender(); };
-  $('bEdBack').onclick = () => { sfx.click(); ED.name = $('edName').value.trim(); openMy(); };
+  function edLim(k, v) { const mx = k === 'lm' ? 999 : 3600, mn = k === 'lm' ? 1 : 10; v = Math.max(0, Math.min(mx, v | 0)); if (v && v < mn) v = mn; ED[k] = v; edPush(); edSetUi(); edTip(); }
+  for (const [id, k, st] of [['es_m', 'lm', 1], ['es_t', 'lt', 5]]) { $(id + 'm').onclick = () => { sfx.click(); const v = ED[k] || 0; edLim(k, v <= (k === 'lm' ? 1 : 10) ? 0 : v - st); }; $(id + 'p').onclick = () => { sfx.click(); const v = ED[k] || 0; edLim(k, v ? v + st : k === 'lm' ? 10 : 30); }; }
+  $('edMv').onchange = () => edLim('lm', parseInt($('edMv').value.replace(/\D/g, ''), 10) || 0); $('edTm').onchange = () => edLim('lt', parseInt($('edTm').value.replace(/\D/g, ''), 10) || 0);
+  $('wMinus').onclick = () => { sfx.click(); edResize(-1, 0); }; $('wPlus').onclick = () => { sfx.click(); edResize(1, 0); }; $('hMinus').onclick = () => { sfx.click(); edResize(0, -1); }; $('hPlus').onclick = () => { sfx.click(); edResize(0, 1); };
+  $('ecOk').onclick = () => { sfx.click(); closePop('pEdSet'); }; $('bEdClear').onclick = () => { sfx.click(); for (const r of ED.g) r.fill(''); ED.tip = ''; edPush(); edRender(); closePop('pEdSet'); };
+  function edLeave() { edName(); const it = ED.id && itBy(ED.id), dr = it && it.dr; ED = null; openMy(); if (dr) toast(T('edSaved')); }
+  function edName() { const n = $('edName').value.trim().slice(0, 20); if (n !== ED.name) { ED.name = n; if (ED.id || n) edSave(); } }
+  $('edName').oninput = () => { if (ED) edName(); }; $('edName').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  $('bEdBack').onclick = () => { sfx.click(); edLeave(); };
   $('bEdTest').onclick = () => { sfx.click(); edTest(); };
-  $('edMv').onchange = $('edTm').onchange = () => { if (ED) edReadLims(); };
-  $('edName').oninput = () => { ED.name = $('edName').value.slice(0, 20); };
+  function edTest() {
+    if ($('edName') === document.activeElement) $('edName').blur(); edName(); const c = edCheck(); if (!c.ok) { ED.tip = ''; edTip(); const e = $('edTip'); e.classList.remove('shk'); void e.offsetWidth; e.classList.add('shk'); sfx.err(); return; }
+    edSave(); ED.built = edL(ED); tested = null; mode = 'test'; startLevel(ED.built, 0);
+  }
+  // passou no teste: só aqui a fase vira "pronta". A solução guardada é exatamente a que a pessoa usou.
+  function testWon() {
+    let sol = []; const rotSol = [], B = ED && ED.built; if (!B || L !== B) return; for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) { if (MASK[y][x] === 2) rotSol.push({ x, y, t: M[y][x] }); else if (!MASK[y][x] && M[y][x]) sol.push({ x, y, t: M[y][x] }); }
+    // tira espelhos que não fazem nada, pra dica e pro ideal de estrelas ficarem certos
+    for (let i = sol.length - 1; i >= 0; i--) { const s2 = sol.filter((_, k) => k !== i), l2 = Object.assign({}, B, { sol: s2, rotSol }); if (LV.simulate(l2, LV.solutionM(l2)).win) sol = s2; }
+    const L2 = Object.assign({}, B, { sol, rotSol, par: sol.length, cap: sol.length + 1 }); if (L2.lm) L2.lm = Math.max(L2.lm, LV.minMoves(L2)); if (L2.lt) L2.lt = Math.max(L2.lt, LV.minTime(L2));
+    const it = itBy(ED.id), code = LV.encode(L2, it.n), chk = LV.decode(code); if (chk.err) { toast(errMsg(chk.err)); openEditor(); return; }
+    if (it.code !== code) it.stars = 0; it.code = code; it.ok = 1; delete it.dr; ED.lm = L2.lm; ED.lt = L2.lt; ED.base = JSON.stringify(edDr(ED)); ED.tip = ''; touch(it); if (L2.ck || L2.cj) unlock('decorador'); sfx.win(); buzz(40);
+    const st = itState(it), p = nel('p', 'edu', T('edWinS').replace('{a}', MV.used).replace('{b}', Math.ceil(TM.el / 1000))); $('wStars').replaceChildren(p); $('tWin').textContent = T('edWin'); $('wCoins').style.display = 'none';
+    $('bNext').textContent = T(it.pub ? 'edResend' : 'edPost'); $('bNext').style.display = st === 'ready' || st === 'changed' ? '' : 'none'; $('bAgain').textContent = T('mine'); $('bAgain').style.display = ''; $('bWinBack').textContent = T('edBackEd'); $('bWinBack').style.display = ''; show('sWin'); screen = 'win';
+  }
   window.addEventListener('resize', () => { if (screen === 'editor') edRender(); });
 
   // ---------- fases da comunidade (online) e conquistas ----------
@@ -571,7 +643,7 @@
     // capas compradas somam; coleção junta as dos dois aparelhos (menos as que foram apagadas aqui)
     save.cvs = [...new Set((c.cvs || []).concat(save.cvs || []))]; save.cvCol = [...new Set((save.cvCol || []).concat((c.cvCol || []).filter(x => first || !(save.cvDel || []).includes(x))))].slice(0, 60); if (first) { if (c.cv) save.cv = c.cv; save.cvPat = c.cvPat || save.cvPat; save.cvEd = Object.assign({}, save.cvEd || {}, c.cvEd || {}); }
     save.got = [...new Set((c.got || []).concat(save.got || []))].slice(-100);
-    { const seen = new Set((save.custom || []).map(x => x.code)); for (const x of c.custom || []) if (!seen.has(x.code) && (first || !(save.ckDel || []).includes(x.code)) && save.custom.length < 60) save.custom.push(x); }
+    { const del = save.ckDel || []; for (const x of (c.custom || []).map(itMig)) { const k = save.custom.findIndex(y => y.id === x.id || (x.code && y.code === x.code)); if (k >= 0) { if ((x.t || 0) > (save.custom[k].t || 0) && !(ED && ED.id === save.custom[k].id)) save.custom[k] = x; } else if ((first || !(del.includes(x.id) || del.includes(x.code))) && save.custom.length < 60) save.custom.push(x); } }
     if (c.dly && c.dly.last > (save.dly.last || '')) save.dly = c.dly;
     // celular novo: volta a ser o mesmo jogador (mesmas fases publicadas)
     if (first && c.pid && c.pid !== save.pid) { save.pid = c.pid; save.pname = c.pname; save.pgName = c.pgName; save.nameReg = c.nameReg; delete save.pidNext; }
@@ -638,14 +710,16 @@
   function drawThumb(cv2, Lt) {
     // fase colorida: espera as imagens da cor chegarem e desenha de novo
     { const w8 = [['piso', Lt.ck], ['parede', Lt.cj]].filter(q => q[1] && !blk(q[0], q[1])).map(q => BLK[q[0] + '_' + q[1]]); if (w8.length && !cv2._w8) { cv2._w8 = 1; Promise.all(w8.map(im => im.decode().catch(() => 0))).then(() => drawThumb(cv2, Lt)); } }
-    const tTile = blk('piso', Lt.ck) || IMG.tile, tWall = blk('parede', Lt.cj) || IMG.wall;
     const g = cv2.getContext('2d'), N = cv2.width, cs = Math.floor(N / Math.max(Lt.w, Lt.h)), ox = Math.floor((N - cs * Lt.w) / 2), oy = Math.floor((N - cs * Lt.h) / 2);
     g.imageSmoothingEnabled = false; g.fillStyle = '#0a0e1f'; g.fillRect(0, 0, N, N); if (!artOk) return;
-    const sv = sim; sim = null; ICONING = true;
+    drawBoard(g, Lt, cs, ox, oy, .6);
+  }
+  function drawBoard(g, Lt, cs, ox, oy, ta) {
+    if (!artOk) return; const tTile = blk('piso', Lt.ck) || IMG.tile, tWall = blk('parede', Lt.cj) || IMG.wall, sv = sim; sim = null; ICONING = true;
     try {
       const mk = {}; for (const f of Lt.fixed) mk[f.x + ',' + f.y] = [1, f.t]; for (const r of Lt.rot) mk[r.x + ',' + r.y] = [2, r.t];
       for (let y = 0; y < Lt.h; y++) for (let x = 0; x < Lt.w; x++) {
-        g.save(); g.translate(ox + x * cs, oy + y * cs); g.scale(cs, cs); g.globalAlpha = .6; spr(g, tTile, .5, .5, 1); g.globalAlpha = 1;
+        g.save(); g.translate(ox + x * cs, oy + y * cs); g.scale(cs, cs); g.globalAlpha = ta; spr(g, tTile, .5, .5, 1); g.globalAlpha = 1;
         const ch = Lt.cells[y][x], m = mk[x + ',' + y];
         if (ch === '#') spr(g, tWall, .5, .5, 1); else if (ch === 'o') spr(g, IMG.orb, .5, .5, 1); else if (ch === 'c') spr(g, IMG.crystal_off, .5, .5, 1);
         else if (ch !== ' ') special(g, ch, 0, 0, x, y); else if (m) mirrorSprite(g, m[1], m[0]);
@@ -660,22 +734,29 @@
   Object.assign(TXT.en, { tTop: 'Top 10', tr0: 'NEW', tr1: 'EASY', tr2: 'NORMAL', tr3: 'HARD', tr4: 'INSANE', tr5: 'EXTREME', tr6: 'IMPOSSIBLE', trX: 'UNBEATEN', beatBy: '{n} beat it', pExt: 'Extreme/Impossible levels beaten', topInfo: "The world's 10 hardest levels" });
   function tierOf(m) { const p = m.qplays || 0, w = m.qwins || 0; if (p < 10) return 0; if (!w) return 'X'; const r = w / p; return r >= .5 ? 1 : r >= .25 ? 2 : r >= .1 ? 3 : r >= .03 ? 4 : r >= .01 ? 5 : 6; }
   function tierTag(m) { const t = tierOf(m), e = document.createElement('span'); e.className = 'tag tr tr' + t; e.textContent = T('tr' + t); return e; }
-  let ONL = null, commTab = 'new', commOff = 0, commList = [];
+  let ONL = null, commTab = 'new', commOff = 0, commList = [], commQ = '';
+  Object.assign(TXT.pt, { rnd: 'Aleatória', rndNext: 'Outra aleatória', schPh: 'Buscar fase ou criador', schNone: 'Nenhuma fase encontrada com esse nome.', rndNone: 'Ainda não tem fase de outra pessoa pra sortear.', modChg: 'O criador mudou essa fase agora. Veja de novo antes de aprovar.' });
+  Object.assign(TXT.en, { rnd: 'Random', rndNext: 'Another random', schPh: 'Search level or creator', schNone: 'No level found with that name.', rndNone: 'There is no level from another player to pick yet.', modChg: 'The creator just changed this level. Check it again before approving.' });
+  async function rndPlay(btn) {
+    btn.disabled = true; const r = await api('random', { skip: Object.keys(save.ow || {}).slice(-1500) }); btn.disabled = false; if (r && r.err === 'none') { toast(T('rndNone')); return; } if (!r || !r.level) { toast(T('offline')); return; }
+    if (screen !== 'comm' && screen !== 'win') return; await commPlay(r.level, btn, true);
+  }
+  function commSearch() { const q = $('schQ').value.trim(); $('schQ').blur(); if (q.length < 2) { if (commTab === 'search') openComm('new'); return; } commQ = q; openComm('search'); }
   function openComm(tab) {
     if (tab) { commTab = tab; commOff = 0; commList = []; }
     ['new', 'pop', 'hard', 'top', 'mod'].forEach(t => $('ct_' + t).classList.toggle('on', t === commTab)); $('ct_top').textContent = T('tTop'); $('ct_mod').textContent = T('tMod'); $('ct_mod').style.display = save.isMod ? '' : 'none';
-    $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + T('tHard'); $('tComm').innerHTML = '<img class="ic" src="img/ui/ic_comunidade.png" alt="">' + T('comm'); $('commBack').textContent = T('back');
+    $('ct_new').textContent = T('tNew'); $('ct_pop').textContent = T('tPop'); $('ct_hard').innerHTML = '<img class="hci" src="img/hardcore.png" alt="">' + T('tHard'); $('tComm').innerHTML = '<img class="ic" src="img/ui/ic_comunidade.png" alt="">' + T('comm'); $('commBack').textContent = T('back'); $('schQ').placeholder = T('schPh'); $('tRnd').textContent = T('rnd'); if (commTab !== 'search') $('schQ').value = '';
     screen = 'comm'; show('sComm'); if (!commList.length) commLoad(); else commRender();
   }
   async function commLoad() {
     const box = $('commList'); if (!commList.length) box.innerHTML = '<div class="emp">' + T('loading') + '</div>'; $('commMore').style.display = 'none';
-    const tab = commTab, r = tab === 'mod' ? await api('modlist') : await api('list', { tab, offset: commOff }); if (tab !== commTab || screen !== 'comm') return;
+    const tab = commTab, r = tab === 'mod' ? await api('modlist') : await api('list', { tab, offset: commOff, q: commQ }); if (tab !== commTab || screen !== 'comm') return;
     if (r.err || !r.levels) { box.innerHTML = ''; const e = document.createElement('div'); e.className = 'emp'; e.textContent = T('offline'); box.appendChild(e); return; }
-    commList = commList.concat(r.levels); commOff += r.levels.length; commRender(r.levels.length >= 30);
+    { const seen = new Set(commList.map(l => l.id)); commList = commList.concat(r.levels.filter(l => !seen.has(l.id))); } commOff += r.levels.length; commRender(r.levels.length >= 30);
   }
   function commRender(more) {
     const box = $('commList'); box.innerHTML = '';
-    if (!commList.length) { const e = document.createElement('div'); e.className = 'emp'; e.textContent = commTab === 'mod' ? T('modNone') : T('none'); box.appendChild(e); }
+    if (!commList.length) { const e = document.createElement('div'); e.className = 'emp'; e.textContent = T(commTab === 'mod' ? 'modNone' : commTab === 'search' ? 'schNone' : 'none'); box.appendChild(e); }
     if (commTab === 'top' && commList.length) { const h = document.createElement('div'); h.className = 'emp'; h.textContent = T('topInfo'); box.appendChild(h); }
     let rank = 0;
     for (const lv of commList) {
@@ -687,17 +768,17 @@
       nm.appendChild(tierTag(lv)); if (lt && (lt.lm || lt.lt)) { const g = document.createElement('span'); g.className = 'tag lim'; g.innerHTML = (lt.lt ? '<img src="img/clock.png" alt="">' + fmtT(lt.lt) : '') + (lt.lm ? (lt.lt ? ' · ' : '') + lt.lm + ' ' + T('moves') : ''); nm.appendChild(g); } const sm = document.createElement('small'); const pct = lv.plays ? Math.round(lv.wins * 100 / lv.plays) : 0; const rw = document.createElement('span'); rw.className = 'tag rw'; rw.innerHTML = '<img src="img/coin.png" alt="">' + commReward(lv); nm.appendChild(rw); nm.appendChild(whoRow(lv)); sm.textContent = T('lvl') + ' ' + (lv.diff || 1) + '/10 · ' + lv.plays + ' ' + T('plays') + (lv.plays ? ' · ' + pct + '%' : '') + (commTab === 'top' ? ' · ' + T('beatBy').replace('{n}', lv.qwins || 0) : ''); nm.appendChild(sm);
       const bp = document.createElement('button'); bp.textContent = T('play'); bp.onclick = () => { sfx.click(); commPlay(lv, bp); };
       if (commTab === 'mod') { const ok = document.createElement('button'); ok.className = 'g'; ok.textContent = T('approve'); const no = document.createElement('button'); no.className = 'x'; no.textContent = T('reject');
-        const act = async v => { ok.disabled = no.disabled = true; const rr = await api('modset', { id: lv.id, ok: v }); if (rr && rr.ok) { commList = commList.filter(q => q.id !== lv.id); row.remove(); toast(v ? T('approve') + ' ✓' : T('reject')); } else { ok.disabled = no.disabled = false; toast(T('offline')); } };
+        const act = async v => { ok.disabled = no.disabled = true; const rr = await api('modset', { id: lv.id, ok: v, rev: lv.rev }); if (rr && rr.err === 'changed') { toast(T('modChg')); openComm('mod'); return; } if (rr && rr.ok) { commList = commList.filter(q => q.id !== lv.id); row.remove(); toast(v ? T('approve') + ' ✓' : T('reject')); } else { ok.disabled = no.disabled = false; toast(T('offline')); } };
         ok.onclick = () => { sfx.click(); act(true); }; no.onclick = () => { sfx.click(); act(false); }; const col = document.createElement('div'); col.className = 'modb'; col.append(bp, ok, no); row.append(th, nm, col); box.appendChild(row); continue; }
       row.append(th, nm, bp); box.appendChild(row);
     }
     $('commMore').style.display = more ? '' : 'none'; $('commMore').textContent = T('more');
   }
-  async function commPlay(meta, btn) {
+  async function commPlay(meta, btn, rand) {
     btn.disabled = true; const r = await api('get', { id: meta.id }); btn.disabled = false;
     if (r.err || !r.code) { toast(T('offline')); return; }
     const d = LV.decode(r.code, r.level.hardcore ? { puzzle: true } : null); if (!d.L) { toast(T('errOther')); return; }
-    ONL = { id: meta.id, meta: r.level }; mode = 'online'; startLevel(d.L, meta.id % 90); api('play', { id: meta.id });
+    ONL = { id: meta.id, meta: r.level, rand }; mode = 'online'; startLevel(d.L, meta.id % 90); api('play', { id: meta.id });
     // tentativa de verdade: ficou pelo menos 45s na fase e mexeu nos espelhos (abrir e sair não conta)
     const myId = meta.id; setTimeout(() => { if (mode === 'online' && ONL && ONL.id === myId && screen === 'game' && placed() >= 3) api('attempt', { id: myId }); }, 45000);
   }
@@ -712,23 +793,34 @@
   Object.assign(TXT.pt, { lvName: 'Nome da fase', needName: 'Dê um nome pra fase (mínimo 3 letras).', pubWait: 'Enviada! Ela aparece na comunidade depois de aprovada.', stPend: 'EM ANÁLISE', stOk: 'APROVADA', stRej: 'RECUSADA', myPub: 'Publicadas na comunidade', delServer: 'Apagar', delAsk2: 'Apagar?', deleted: 'Fase apagada da comunidade.', tMod: 'Aprovar', approve: 'Aprovar', reject: 'Recusar', modNone: 'Nenhuma fase esperando aprovação.' });
   Object.assign(TXT.en, { lvName: 'Level name', needName: 'Give the level a name (at least 3 letters).', pubWait: 'Sent! It shows up in the community once approved.', stPend: 'IN REVIEW', stOk: 'APPROVED', stRej: 'REJECTED', myPub: 'Published in the community', delServer: 'Delete', delAsk2: 'Delete?', deleted: 'Level deleted from the community.', tMod: 'Approve', approve: 'Approve', reject: 'Reject', modNone: 'No levels waiting for approval.' });
   // ---- publicar ----
-  let pubIdx = -1, pubHard = false;
-  function openPub(i) { pubIdx = i; pubHard = false; $('tPub').textContent = T('pubTitle'); $('pubName').textContent = T('by') + ' ' + save.pname; { const it = save.custom[i]; $('pubLvl').value = it && it.n && it.n !== T('noName') && !/^(unnamed|fase sem nome)/i.test(it.n) ? it.n : ''; $('pubLvl').placeholder = T('lvName'); $('pubLvlLbl').textContent = T('lvName') + ' *'; } pubHardTxt(); $('bPubOk').textContent = T('publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub'; }
+  Object.assign(TXT.pt, { reT: 'Reenviar fase', reSame: 'Só a solução, os limites ou as cores mudaram: a fase continua no ar com o placar dela.', reName: 'O nome mudou: ela sai do ar até ser aprovada, mas mantém o placar.', reNew: 'O desenho mudou: ela sai do ar até ser aprovada e o placar começa do zero.', reOk: 'Fase atualizada!', errUpd: 'Limite de 30 reenvios por dia.' });
+  Object.assign(TXT.en, { reT: 'Resend level', reSame: 'Only the solution, limits or colors changed: the level stays online and keeps its score.', reName: 'The name changed: it goes offline until approved, but keeps its score.', reNew: 'The layout changed: it goes offline until approved and its score restarts.', reOk: 'Level updated!', errUpd: 'Limit of 30 resends per day.' });
+  let pubId = null, pubHard = false, pubBusy = false;
+  const pubSig = c => { const d = LV.decode(c); return d.L ? JSON.stringify([d.L.w, d.L.h, d.L.src, d.L.cells, d.L.fixed, d.L.rot]) : ''; };
+  function openPub(id) {
+    const it = itBy(id), st = it && itState(it); if (!it || (st !== 'ready' && st !== 'changed')) { toast(T('edNeedPass')); sfx.err(); return; }
+    pubId = id; pubHard = !!it.hc; $('tPub').textContent = T(it.pub ? 'reT' : 'pubTitle'); $('pubName').textContent = T('by') + ' ' + save.pname; $('pubLvl').value = it.n && it.n !== T('noName') && !/^(unnamed|fase sem nome)/i.test(it.n) ? it.n : ''; $('pubLvl').placeholder = T('lvName'); $('pubLvlLbl').textContent = T('lvName') + ' *';
+    pubInfo(); pubHardTxt(); $('bPubOk').textContent = T(it.pub ? 'edResend' : 'publish'); $('bPubCancel').textContent = T('cancel'); $('sPub').classList.add('on'); prevScreen = screen; screen = 'pub';
+  }
+  function pubInfo() { const it = itBy(pubId), e = $('pubInfo'); if (!it || !it.pub) { e.style.display = 'none'; return; } const o = LV.decode(it.pubc); e.style.display = ''; e.textContent = T(pubSig(it.code) !== pubSig(it.pubc) ? 'reNew' : (o.name || '') !== $('pubLvl').value.trim() || it.st !== 'ok' ? 'reName' : 'reSame'); if (it.st !== 'ok') e.textContent = T('pubWait').replace(/^.*?! */, ''); }
+  $('pubLvl').oninput = pubInfo;
   function pubHardTxt() { const b = $('bPubHard'); b.innerHTML = (pubHard ? '<img class="hci" src="img/hardcore.png" alt="">' : '') + (pubHard ? T('hardOn') : T('hardOff')); b.classList.toggle('hot', pubHard); }
   function closePub() { $('sPub').classList.remove('on'); screen = prevScreen; }
   async function doPub() {
-    const it = save.custom[pubIdx]; if (!it) return closePub(); const ln = $('pubLvl').value.trim().slice(0, 20); if (ln.length < 3 || ln === T('noName')) { toast(T('needName')); sfx.err(); $('pubLvl').focus(); return; } it.n = ln;
-    $('bPubOk').disabled = true; const r = await api('publish', { code: it.code, name: ln, author: save.pname, hardcore: pubHard }); $('bPubOk').disabled = false;
-    if (r.id) { it.pub = r.id; persist(); closePub(); openMy(); toast(r.status === 'pending' ? T('pubWait') : T('pubDone')); achRemote(); return; }
+    const it = itBy(pubId); if (!it || pubBusy) return; const ln = $('pubLvl').value.trim().slice(0, 20); if (ln.length < 3 || ln === T('noName')) { toast(T('needName')); sfx.err(); $('pubLvl').focus(); return; }
+    if (it.n !== ln) { it.n = ln; recode(it); touch(it); } const code = it.code, upd = !!it.pub; pubBusy = true; $('bPubOk').disabled = true; const r = await api(upd ? 'update' : 'publish', { id: it.pub, code, name: ln, author: save.pname, hardcore: pubHard }); pubBusy = false; $('bPubOk').disabled = false;
+    const c = itBy(it.id); if (r.id && c) { c.pub = r.id; c.pubc = code; c.st = r.status; c.hc = pubHard ? 1 : 0; touch(c); closePub(); ED = null; openMy(); toast(r.status === 'pending' ? T('pubWait') : T(upd ? 'reOk' : 'pubDone')); achRemote(); return; }
+    if (upd && (r.err === 'notfound' || r.err === 'forbidden') && c) { for (const k of ['pub', 'pubc', 'st', 'pl', 'hc']) delete c[k]; touch(c); closePub(); ED = null; openMy(); toast(T('edGone')); return; }
     if (r.err === 'lvname') { toast(T('needName')); sfx.err(); return; }
     if (r.err === 'nothard') { toast(T('notHard').replace('{a}', r.level).replace('{b}', r.need)); sfx.err(); return; }
-    toast(r.err === 'name' ? T('errName') : r.err === 'dup' ? T('errDup') : r.err === 'limit' ? T('errLimit') : r.err === 'net' || r.err === 'server' ? T('offline') : errMsg(r.err));
+    toast(r.err === 'name' ? T('errName') : r.err === 'dup' ? T('errDup') : r.err === 'limit' ? T(upd ? 'errUpd' : 'errLimit') : r.err === 'net' || r.err === 'server' ? T('offline') : errMsg(r.err));
   }
   $('bPubHard').onclick = () => { sfx.click(); pubHard = !pubHard; pubHardTxt(); };
   $('bPubOk').onclick = () => { sfx.click(); doPub(); };
   $('bPubCancel').onclick = () => { sfx.click(); closePub(); };
   $('bComm').onclick = () => { sfx.click(); openComm(commTab); };
   ['new', 'pop', 'hard', 'top', 'mod'].forEach(t => $('ct_' + t).onclick = () => { sfx.click(); openComm(t); });
+  $('bRnd').onclick = () => { sfx.click(); rndPlay($('bRnd')); }; $('bSch').onclick = () => { sfx.click(); commSearch(); }; $('schQ').onkeydown = e => { if (e.key === 'Enter') commSearch(); };
   $('commMore').onclick = () => { sfx.click(); commLoad(); };
   $('commBack').onclick = () => { sfx.click(); toTitle(); };
   $('bReport').onclick = async () => { if (!ONL) return; sfx.click(); const r = await api('report', { id: ONL.id }); toast(r.ok ? T('reported') : T('offline')); closePause(); };
@@ -997,10 +1089,10 @@
     show('lv'); screen = 'levels'; const scr = $('lv'); requestAnimationFrame(() => { scr.scrollTop = g.offsetTop + pts[un].y * sc - scr.clientHeight * .55; });
   }
   function toTitle() { screen = 'title'; applyLang(); show('sTitle'); }
-  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else if (op.id === 'pQuit') $('qNo').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { openMy(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'cap') { $('cpBack').click(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { $('shopBack').click(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
+  window.lumoBack = function () { const op = document.querySelector('.pop.on:not(.load)'); if (op) { if (op.id === 'pOut') $('omQuit').click(); else if (op.id === 'pQuit') $('qNo').click(); else op.classList.remove('on'); return true; } if ($('pLoad').classList.contains('on')) return true; if (screen === 'game') { openPause(); return true; } if (screen === 'pause') { closePause(); return true; } if (screen === 'win') { winBack(); return true; } if (screen === 'code') { closeCode(); return true; } if (screen === 'my') { toTitle(); return true; } if (screen === 'editor') { edLeave(); return true; } if (screen === 'levels') { toTitle(); return true; } if (screen === 'cap') { $('cpBack').click(); return true; } if (screen === 'comm' || screen === 'prof' || screen === 'shop') { $('shopBack').click(); return true; } if (screen === 'wipe') { closeWipe(); return true; } if (screen === 'ach') { openSet(setFrom); return true; } if (screen === 'pub') { closePub(); return true; } if (screen === 'settings') { closeSet(); return true; } return false; };
   function openSet(from) { setFrom = from; wipeArmed = false; screen = 'settings'; const A = window.LumoAds; $('bPriv').style.display = (A && A.privacyRequired && A.privacyRequired()) ? '' : 'none'; applyLang(); $('bAch').textContent = T('achs'); show('sSet'); }
   function closeSet() { wipeArmed = false; if (setFrom === 'pause') openPause(); else toTitle(); }
-  function openPause() { screen = 'pause'; limHud(); $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : mode === 'daily' ? T('back') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
+  function openPause() { if (won) return; screen = 'pause'; limHud(); $('bToLevels').textContent = mode === 'test' ? T('editor') : mode === 'custom' ? T('mine') : mode === 'online' ? T('comm') : mode === 'daily' ? T('back') : T('levels'); $('bReport').style.display = mode === 'online' ? '' : 'none'; $('bReport').textContent = T('report'); show('sPause'); }
   function winBack() { if (mode === 'test') openEditor(); else if (mode === 'custom') openMy(); else if (mode === 'online') openComm(commTab); else if (mode === 'daily') { toTitle(); dailyBtn(); } else buildLevels(); }
   function closePause() { screen = 'game'; show(null); limHud(); if (MV.lim && !won && movesLeft() <= 0) setTimeout(outOfMoves, 300); }
 
@@ -1043,8 +1135,8 @@
   $('bToLevels').onclick = () => leave(winBack);
   $('bToTitle').onclick = () => leave(toTitle);
   $('bUndo').onclick = doUndo; $('bReset').onclick = doReset; $('bHint').onclick = askHint;
-  $('bNext').onclick = () => { sfx.click(); if (mode === 'test') saveTested(); else next(); };
-  $('bAgain').onclick = () => { sfx.click(); if (mode === 'main') { if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(cur); } else startLevel(L, cur); };
+  $('bNext').onclick = () => { sfx.click(); if (mode === 'test') openPub(ED.id); else if (mode === 'online') rndPlay($('bNext')); else next(); };
+  $('bAgain').onclick = () => { sfx.click(); if (mode === 'test') { ED = null; openMy(); } else if (mode === 'main') { if (lives() <= 0) { buildLevels(); showNoLives(); return; } loadingTo(cur); } else startLevel(L, cur); };
   $('bWinBack').onclick = () => { sfx.click(); winBack(); };
   cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(e); });
 

@@ -307,6 +307,21 @@ img{-webkit-user-drag:none;pointer-events:auto}
 #pQuit{z-index:40}#pQuit .card{max-width:min(320px,90vw)}#pQuit .big{font-size:19px;margin:6px 0}.qen{display:flex;align-items:center;gap:6px}.qen img{width:52px;image-rendering:pixelated}.qen b{font-size:32px;color:#ff7a86}
 #hud{height:74px}#hud .mid b{font-size:22px;line-height:1}#hStars{display:flex;justify-content:center;gap:3px;margin:3px 0 1px}#hStars span{position:relative;width:20px;height:20px}#hStars img{position:absolute;inset:0;width:20px;height:20px;image-rendering:pixelated}#hStars .son{transition:opacity .15s}#hStars .off .son{opacity:0}
 #hStars .lose .son{animation:hslose .55s ease-in forwards}#hStars .gain{animation:hsgain .4s cubic-bezier(.2,1.8,.4,1)}@keyframes hslose{0%{opacity:1;transform:none}30%{opacity:1;transform:scale(1.45)}100%{opacity:0;transform:translateY(16px) rotate(50deg) scale(.6)}}@keyframes hsgain{0%{transform:scale(.4)}60%{transform:scale(1.4)}100%{transform:none}}
+/* editor novo */
+#toast.up{bottom:auto!important;top:104px}#edTip.shk{animation:shk .35s}@keyframes shk{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+#sEd{padding:8px 8px 10px;gap:6px;justify-content:flex-start;overflow:hidden}#edTop{display:flex;gap:9px;width:100%;max-width:560px;align-items:center;flex:none}#edTop .tl{height:46px;flex:none}#bEdBack{width:48px}#edName{flex:1;min-width:0;width:auto;height:44px;box-sizing:border-box;border:0 solid transparent;border-radius:0;border-image:url(img/ui/painel_escuro.png) 12 fill/12px;background:none;font-size:20px;padding:0 10px}
+#sEd .tl img,.esr .tl img,#commSch .tl img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated;flex:none}#bEdTest{--b:#3ad86a;--im:url(img/ui/btn_verde.png);--ia:url(img/ui/btn_verde_ap.png);display:flex;gap:7px;align-items:center;padding:0 12px;font-size:20px;color:#06240f}#bEdTest.dim{--b:#4a4f72;--im:url(img/ui/btn_cinza.png);--ia:url(img/ui/btn_cinza_ap.png);color:#dfe3ff}
+#edTip{flex:none;height:38px;width:100%;max-width:520px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:16px;line-height:1.1;color:#cfd8ff}#edTip.ok{color:#8dffb4}#edTip.w{color:#ffd36a}
+#edBox{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}#edCv{touch-action:none;box-shadow:0 0 0 4px var(--ol);image-rendering:pixelated}
+#edActs,#edTools{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;width:100%;max-width:520px;flex:none}#edActs .tl,#edTools .tl{height:54px;padding:2px 0 3px;flex-direction:column;gap:2px;font-size:14px;line-height:1;color:#eaf2ff;min-width:0}#edTools{grid-template-columns:none;grid-auto-columns:minmax(0,1fr)}#edTools .tl{height:70px;font-size:14px;overflow:hidden}#edTools .tl img{width:36px;height:36px}#edTools .tl span{max-width:100%;line-height:.95}
+#edCats{display:flex;gap:8px;flex:none;justify-content:center;width:100%;max-width:520px;margin-top:3px}#edCats .pill{margin:0;padding:0;flex:1 1 0;min-width:0;min-height:34px;font-size:16px}#edCats .pill.on{--b:#35c8ff;--im:url(img/ui/btn_azul.png);--ia:url(img/ui/btn_azul_ap.png);--fg:#06101e;color:#06101e}
+#pEdSet .card{width:min(350px,94vw);gap:7px;max-height:94vh;overflow:auto}#pEdSet .big{height:46px;font-size:19px;margin:5px 0;flex:none}.esr{display:flex;align-items:center;gap:9px;width:100%}.esr span{flex:1;text-align:left;font-size:19px}.esr .tl{width:44px;height:40px;flex:none}.esr .tl img{width:18px;height:18px}.esr b,.esr input{width:62px;text-align:center;font-size:22px;box-sizing:border-box}.esr input{height:38px;border:0;background:#0d1330;color:#fff;font-family:inherit;outline:2px solid #070918}.esl{align-self:flex-start;font-size:18px;margin-top:2px}
+.big.danger{--b:#7a2a3c;--im:url(img/ui/btn_vinho.png);--ia:url(img/ui/btn_vinho_ap.png);--fg:#ffd6dd}#pEdSet .ecs{display:flex;overflow-x:auto;gap:8px;padding:4px;box-sizing:border-box;flex:none}#pEdSet .ecs img{width:38px;height:38px;flex:none}
+#pMy .card{width:min(320px,92vw)}#miB{width:100%;display:flex;flex-direction:column;align-items:center}#miB .big{height:46px;font-size:18px;margin:6px 0;width:100%}#miT{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* minhas fases */
+#myList .mi.my{display:block;padding:10px}.mytop{display:flex;gap:10px;align-items:center}.mytop .thumb{width:72px;height:72px;border-radius:0}.mi.my .nm{white-space:normal;line-height:1.15}.mi.my .nm>span:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px}.mi.my .tag{margin:3px 0;font-size:13px}.mi.my .nm small{font-size:15px;opacity:.85}.mybar{display:flex;gap:10px;margin-top:10px}.mybar button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;margin:0!important;height:38px!important;font-size:17px!important;padding:0 4px!important}.mi.my button img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated}.mytop>button{width:40px;height:40px!important;flex:none;margin:0!important;padding:0!important;display:grid;place-items:center}
+.mi.my button.v{--b:#3ad86a;--im:url(img/ui/btn_verde.png);--ia:url(img/ui/btn_verde_ap.png);--fg:#06240f}.tag.st.dr{background:#6c79c4;color:#fff}.tag.st.ready{background:#35c8ff;color:#06101e}
+#commSch{display:flex;gap:9px;width:min(360px,94vw);margin:2px 0 8px;flex:none}#schQ{flex:1;min-width:0;height:42px;box-sizing:border-box;border:0 solid transparent;border-image:url(img/ui/painel_escuro.png) 12 fill/12px;background:none;color:#fff;font-size:17px;padding:0 10px;outline:0}#commSch .tl{height:42px;padding:0 10px;color:#fff}#bRnd{--b:#b06bff;--im:url(img/ui/btn_roxo.png);--ia:url(img/ui/btn_roxo_ap.png);display:flex;gap:6px;align-items:center;font-size:17px}
 </style>
 </head>
 <body>
@@ -372,12 +387,12 @@ img{-webkit-user-drag:none;pointer-events:auto}
   <button class="big alt" id="myback" style="height:48px;font-size:17px;margin:4px 0">Voltar</button>
 </div>
 <div class="screen" id="sEd">
-  <input id="edName" maxlength="20" autocomplete="off" placeholder="Nome da fase">
-  <div class="szrow"><span id="tW">Largura</span><button class="sq" id="wMinus">-</button><b id="vW">5</b><button class="sq" id="wPlus">+</button><span id="tH" style="margin-left:10px">Altura</span><button class="sq" id="hMinus">-</button><b id="vH">6</b><button class="sq" id="hPlus">+</button></div>
-  <div class="szrow lims"><span id="tMv">Jogadas</span><input id="edMv" inputmode="numeric" maxlength="3" autocomplete="off"><span id="tTm">Tempo (s)</span><input id="edTm" inputmode="numeric" maxlength="4" autocomplete="off"></div>
-  <div id="edGrid"></div>
+  <div id="edTop"><button class="tl" id="bEdBack" aria-label="Voltar"><img src="img/ui/ic_voltar.png" alt=""></button><input id="edName" maxlength="20" autocomplete="off" placeholder="Nome da fase"><button class="tl" id="bEdTest"><img src="img/ui/ic_jogar.png" alt=""><span id="edTestT">Testar</span></button></div>
+  <div id="edTip"></div>
+  <div id="edBox"><canvas id="edCv"></canvas></div>
+  <div id="edActs"></div>
+  <div id="edCats"></div>
   <div id="edTools"></div>
-  <div class="row" style="margin-top:8px"><button class="pill" id="bEdClear">Limpar</button><button class="pill" id="bEdCol">Cores</button><button class="pill" id="bEdBack">Voltar</button><button class="pill hot" id="bEdTest">Testar</button></div>
 </div>
 <div class="screen over" id="sCode" style="z-index:7"><div class="card">
   <h2 id="tCode">Código</h2>
@@ -389,15 +404,17 @@ img{-webkit-user-drag:none;pointer-events:auto}
 <div class="screen" id="sComm">
   <h2 id="tComm">Comunidade</h2>
   <div class="ctabs"><button class="pill" id="ct_new">Novas</button><button class="pill" id="ct_pop">Populares</button><button class="pill" id="ct_hard">Hardcore</button><button class="pill" id="ct_top">Top 10</button><button class="pill" id="ct_mod" style="display:none">Aprovar</button></div>
+  <div id="commSch"><input id="schQ" maxlength="24" autocomplete="off" enterkeyhint="search"><button class="tl" id="bSch" aria-label="Buscar"><img src="img/ui/ic_lupa.png" alt=""></button><button class="tl" id="bRnd"><img src="img/ui/ic_sortear.png" alt=""><span id="tRnd"></span></button></div>
   <div id="commList"></div>
   <button class="big alt" id="commMore" style="height:44px;font-size:16px;margin:4px 0;display:none">Ver mais</button>
   <button class="big alt" id="commBack" style="height:48px;font-size:17px;margin:4px 0">Voltar</button>
 </div>
 <div class="screen over" id="sPub" style="z-index:7"><div class="card">
   <h2 id="tPub">Publicar fase</h2>
-  <label id="pubLvlLbl" style="font-size:14px;opacity:.8">Nome da fase *</label>
-  <input id="pubLvl" maxlength="20" autocomplete="off">
+  <label id="pubLvlLbl" style="display:block;text-align:left;width:100%;font-size:14px;opacity:.8">Nome da fase *</label>
+  <input class="pubin" id="pubLvl" maxlength="20" autocomplete="off">
   <p id="pubName" style="margin:0;color:#ffd36a"></p>
+  <p id="pubInfo" style="margin:4px 0 6px;font-size:16px;line-height:1.2;color:#a6f4ff;display:none"></p>
   <button class="big alt" id="bPubHard" style="height:48px;font-size:15px">Modo hardcore: desligado</button>
   <button class="big" id="bPubOk" style="height:50px;font-size:18px">Publicar</button>
   <button class="big alt" id="bPubCancel" style="height:44px;font-size:16px">Cancelar</button>
@@ -428,7 +445,8 @@ img{-webkit-user-drag:none;pointer-events:auto}
   <p id="shopHow" class="shopHow"></p>
   <div id="shopList"></div>
   <button class="big alt" id="shopBack" style="height:48px;font-size:17px">Voltar</button></div>
-<div class="pop" id="pCol"><div class="card" style="width:min(350px,94vw);gap:8px"><h2 id="ecT">Cores dos blocos</h2><div id="ecV"></div><b id="ecPT"></b><div class="ecs" id="ecP"></div><b id="ecWT"></b><div class="ecs" id="ecW"></div><button class="big" id="ecOk" style="height:48px;margin:10px 0 4px">Pronto</button></div></div>
+<div class="pop" id="pEdSet"><div class="card"><h2 id="esT"></h2><div class="esr"><span id="esWL"></span><button class="tl" id="wMinus"><img src="img/ui/ic_menos.png" alt="-"></button><b id="vW">6</b><button class="tl" id="wPlus"><img src="img/ui/ic_mais.png" alt="+"></button></div><div class="esr"><span id="esHL"></span><button class="tl" id="hMinus"><img src="img/ui/ic_menos.png" alt="-"></button><b id="vH">7</b><button class="tl" id="hPlus"><img src="img/ui/ic_mais.png" alt="+"></button></div><div class="esr"><span id="esML"></span><button class="tl" id="es_mm"><img src="img/ui/ic_menos.png" alt="-"></button><input id="edMv" inputmode="numeric" maxlength="3" autocomplete="off"><button class="tl" id="es_mp"><img src="img/ui/ic_mais.png" alt="+"></button></div><div class="esr"><span id="esTL"></span><button class="tl" id="es_tm"><img src="img/ui/ic_menos.png" alt="-"></button><input id="edTm" inputmode="numeric" maxlength="4" autocomplete="off"><button class="tl" id="es_tp"><img src="img/ui/ic_mais.png" alt="+"></button></div><b class="esl" id="ecPT"></b><div class="ecs" id="ecP"></div><b class="esl" id="ecWT"></b><div class="ecs" id="ecW"></div><button class="big danger" id="bEdClear"></button><button class="big" id="ecOk"></button></div></div>
+<div class="pop" id="pMy"><div class="card"><h2 id="miT"></h2><div id="miB"></div></div></div>
 <div class="pop" id="pPro"><div class="card" style="width:min(340px,92vw)"><h2>Lumo <img class="selo" style="height:30px" src="img/ui/selo_pro.png" alt="PRO"></h2><p id="proSub"></p><div class="prow" id="proRow"></div><ul id="proL"></ul><button class="big" id="proBuy" style="height:52px;margin:6px 0"></button><p id="proOnce" style="font-size:14px"></p><button class="pill" id="proNo"></button></div></div>
 <div class="screen" id="sSet">
   <h2 id="tSet">Configurações</h2>

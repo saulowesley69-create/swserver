@@ -65,14 +65,28 @@ Deno.serve(async (req) => {
   try {
     if (a === "time") return out({ now: Date.now() });
     if (a === "list") {
-      const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : b.tab === "top" ? "top" : "new"; const off = Math.max(0, Math.min(5000, Number(b.offset) | 0));
+      const tab = b.tab === "pop" ? "pop" : b.tab === "hard" ? "hard" : b.tab === "top" ? "top" : "new"; const off = Math.max(0, Math.min(200000, Number(b.offset) | 0));
       let q = db.from("levels").select(COLS + ",puzzle,author_id").eq("hidden", false).eq("status", "ok");
       if (tab === "top") { if (off > 0) return out({ levels: [] }); q = q.gte("qplays", 20).gte("qwins", 1).order("wr", { ascending: true }).order("qplays", { ascending: false }); }
+      else if (b.tab === "search") {
+        const t = String(b.q || "").normalize("NFC").replace(/[^\p{L}\p{N} -]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 24); if (t.length < 2) return out({ levels: [] });
+        q = q.or(`name.ilike."%${t}%",author.ilike."%${t}%"`).order("plays", { ascending: false }).order("id", { ascending: false });
+      }
       else if (tab === "hard") q = q.eq("hardcore", true).order("plays", { ascending: false }).order("created_at", { ascending: false });
       else if (tab === "pop") q = q.order("plays", { ascending: false }).order("created_at", { ascending: false });
       else q = q.order("created_at", { ascending: false });
       const { data, error } = await (tab === "top" ? q.range(0, 9) : q.range(off, off + 29)); if (error) throw error;
       return out({ levels: await withCover(data || []) });
+    }
+    if (a === "random") {
+      // sorteia uma fase aprovada, de preferência uma que a pessoa ainda não zerou e que não é dela
+      const skip = new Set((Array.isArray(b.skip) ? b.skip : []).slice(0, 2000).map(Number).filter(Number.isInteger));
+      const base = () => { let q = db.from("levels").select(COLS + ",author_id", { count: "exact" }).eq("hidden", false).eq("status", "ok"); if (okId(player)) q = q.neq("author_id", player as string); return q.order("id"); };
+      const { count, error } = await base().range(0, 0); if (error) throw error; if (!count) return out({ err: "none" }, 404);
+      const off = Math.floor(Math.random() * count), from = Math.max(0, Math.min(off, count - 100)); const { data, error: e2 } = await base().range(from, from + 99); if (e2) throw e2;
+      // deno-lint-ignore no-explicit-any
+      const all = (data || []) as any[], fresh = all.filter(l => !skip.has(Number(l.id))), pool = fresh.length ? fresh : all; if (!pool.length) return out({ err: "none" }, 404);
+      const [lv] = await withCover([pool[Math.floor(Math.random() * pool.length)]]); return out({ level: lv, again: !fresh.length });
     }
     if (a === "campaign") {
       // fases oficiais vindas do servidor (dá pra lançar mundos novos sem atualizar o app)
@@ -97,9 +111,10 @@ Deno.serve(async (req) => {
       return out({ pct: m, players: total });
     }
     if (a === "get") {
-      const { data, error } = await db.from("levels").select(COLS + ",code,puzzle").eq("id", Number(b.id)).eq("hidden", false).maybeSingle(); if (error) throw error;
+      const { data, error } = await db.from("levels").select(COLS + ",code,puzzle,status,author_id").eq("id", Number(b.id)).eq("hidden", false).maybeSingle(); if (error) throw error;
       if (!data) return out({ err: "notfound" }, 404);
-      const { code, puzzle, ...meta } = data as Record<string, unknown>; return out({ level: meta, code: meta.hardcore ? puzzle : code });
+      const { code, puzzle, status, author_id, ...meta } = data as unknown as Record<string, unknown>;
+      if (status !== "ok" && !(okId(player) && (author_id === player || await isMod(player as string)))) return out({ err: "notfound" }, 404); return out({ level: meta, code: meta.hardcore ? puzzle : code });
     }
     if (!okId(player)) return out({ err: "player" }, 400);
     if (a === "ach") {
@@ -136,23 +151,44 @@ Deno.serve(async (req) => {
       const { data, error } = await db.from("players").update({ cover: c, pro }).eq("player_id", player).select("name"); if (error) throw error;
       return data && data.length ? out({ ok: true }) : out({ err: "noname" }, 404);
     }
-    if (a === "publish") {
+    if (a === "publish" || a === "update") {
+      // update = o dono reenvia uma fase que já publicou (com solução, limites ou desenho novos)
+      const id = Number(b.id); let old: Record<string, unknown> | null = null;
+      if (a === "update") {
+        const { data } = await db.from("levels").select("id,author_id,hash,name,status,hidden,hardcore,code,rev").eq("id", id).maybeSingle(); if (!data) return out({ err: "notfound" }, 404);
+        if (data.author_id !== player) return out({ err: "forbidden" }, 403); if (data.hidden) return out({ err: "notfound" }, 404); old = data;
+      }
       const name = String(b.name || "").trim().slice(0, 20); if (name.length < 3 || /^(unnamed|fase sem nome|sem nome|no name|level|fase)\b/i.test(name)) return out({ err: "lvname" }, 400); const { data: reg } = await db.from("players").select("name").eq("player_id", player).maybeSingle(); const author = reg ? reg.name : (String(b.author || "").trim().slice(0, 20) || "Jogador");
       if (!clean(name) || !clean(author)) return out({ err: "name" }, 400);
       const r = LV.decode(String(b.code || "")); if (!r.L) return out({ err: r.err || "format" }, 400);
       const L = r.L;
+      // o limite diário conta os envios, então apagar e postar de novo não zera a conta
       const since = new Date(Date.now() - 864e5).toISOString();
-      const { count } = await db.from("levels").select("id", { count: "exact", head: true }).eq("author_id", player).gte("created_at", since);
-      if ((count || 0) >= 10) return out({ err: "limit" }, 429);
+      const { count } = await db.from("pub_log").select("id", { count: "exact", head: true }).eq("player_id", player).eq("kind", a).gte("at", since);
+      if ((count || 0) >= (a === "publish" ? 10 : 30)) return out({ err: "limit" }, 429);
       const D = difficulty(L);
       if (b.hardcore && (D.score < HARD_MIN || D.par < HARD_PAR)) return out({ err: "nothard", level: D.level, need: Math.round(HARD_MIN / 2.5) }, 400);
       const hash = await sha(JSON.stringify([L.w, L.h, L.src, L.cells, L.fixed, L.rot]));
-      const { data, error } = await db.from("levels").insert({ code: LV.encode(L, name), puzzle: LV.encodePuzzle(L, name), hash, name, author, author_id: player, hardcore: !!b.hardcore, w: L.w, h: L.h, diff: D.level, score: D.score, status: (await isMod(player as string)) ? "ok" : "pending" }).select("id").single();
+      const mod = await isMod(player as string);
+      const row: Record<string, unknown> = { code: LV.encode(L, name), puzzle: LV.encodePuzzle(L, name), hash, name, author, hardcore: !!b.hardcore, w: L.w, h: L.h, diff: D.level, score: D.score };
+      let status = mod ? "ok" : "pending", res;
+      if (old) {
+        // mudou só a solução, os limites ou as cores: continua no ar e mantém o placar. Mudou o desenho ou o nome: volta pra análise.
+        const same = old.hash === hash; if (same && old.name === name && old.status === "ok") status = "ok";
+        Object.assign(row, { status, rev: Number(old.rev) + 1, updated_at: new Date().toISOString() });
+        if (!same) Object.assign(row, { plays: 0, wins: 0, qplays: 0, qwins: 0, reports: 0 });
+        res = await db.from("levels").update(row).eq("id", id).eq("author_id", player).select("id").single();
+        if (!res.error && !same) { await db.from("results").delete().eq("level_id", id); await db.from("reports").delete().eq("level_id", id); }
+      } else res = await db.from("levels").insert({ ...row, author_id: player, status }).select("id").single();
+      const { data, error } = res;
       if (error) { if ((error as { code?: string }).code === "23505") return out({ err: "dup" }, 409); throw error; }
-      return out({ id: data.id, level: D.level, status: (await isMod(player as string)) ? "ok" : "pending" });
+      await db.from("pub_log").insert({ player_id: player, kind: a });
+      return out({ id: data!.id, level: D.level, status });
     }
     if (a === "play" || a === "win" || a === "attempt") {
-      const id = Number(b.id); const { data, error } = await db.from("levels").select("code,author_id").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
+      const id = Number(b.id); const { data, error } = await db.from("levels").select("code,author_id,status,hidden").eq("id", id).maybeSingle(); if (error) throw error; if (!data) return out({ err: "notfound" }, 404);
+      // fase em análise ou recusada não conta jogada nem dá prêmio
+      if (data.status !== "ok" || data.hidden) return out({ ok: true, won: a === "win", own: true });
       let won = false;
       if (a === "win") {
         const L = LV.decode(data.code).L; if (!L) return out({ err: "format" }, 400);
@@ -174,8 +210,13 @@ Deno.serve(async (req) => {
     if (a === "report") { const { error } = await db.rpc("lumo_report", { p_level: Number(b.id), p_player: player }); if (error) throw error; return out({ ok: true }); }
     // minhas fases publicadas (para apagar no editor)
     if (a === "mine") {
-      const { data, error } = await db.from("levels").select("id,name,status,plays,hardcore,diff,created_at").eq("author_id", player).order("created_at", { ascending: false }).limit(100); if (error) throw error;
+      const { data, error } = await db.from("levels").select("id,name,status,plays,wins,hardcore,diff,created_at,rev,thumb:puzzle").eq("author_id", player).eq("hidden", false).order("created_at", { ascending: false }).limit(200); if (error) throw error;
       return out({ levels: data || [] });
+    }
+    // código completo de uma fase minha (pra editar mesmo num celular novo)
+    if (a === "mycode") {
+      const { data, error } = await db.from("levels").select("id,name,code,status,hardcore,rev").eq("id", Number(b.id)).eq("author_id", player).eq("hidden", false).maybeSingle(); if (error) throw error;
+      return data ? out({ level: data }) : out({ err: "notfound" }, 404);
     }
     if (a === "delete") {
       const id = Number(b.id); const { data } = await db.from("levels").select("author_id").eq("id", id).maybeSingle(); if (!data) return out({ err: "notfound" }, 404);
@@ -185,14 +226,16 @@ Deno.serve(async (req) => {
     // moderação: fases novas só aparecem depois de aprovadas
     if (a === "modlist") {
       if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);
-      const { data, error } = await db.from("levels").select(COLS + ",puzzle,author_id").or("status.eq.pending,and(status.eq.ok,reports.gte.5)").order("created_at", { ascending: true }).limit(50); if (error) throw error;
+      const { data, error } = await db.from("levels").select(COLS + ",puzzle,author_id,rev").or("status.eq.pending,and(status.eq.ok,reports.gte.5)").order("created_at", { ascending: true }).limit(50); if (error) throw error;
       return out({ levels: await withCover(data || []) });
     }
     if (a === "modset") {
       if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);
       const id = Number(b.id), st = b.ok ? "ok" : "rejected"; const upd: Record<string, unknown> = { status: st, reports: 0 };
       if (b.name) { const nm = String(b.name).trim().slice(0, 20); if (nm.length >= 3 && clean(nm)) upd.name = nm; }
-      const { error } = await db.from("levels").update(upd).eq("id", id); if (error) throw error; return out({ ok: true });
+      // rev: se o dono trocou a fase depois que a lista foi aberta, a aprovação não vale (senão aprovaria sem ver)
+      let q = db.from("levels").update(upd).eq("id", id); if (b.ok || b.rev !== undefined) q = q.eq("rev", Number(b.rev) || 1);
+      const { data: ch, error } = await q.select("id"); if (error) throw error; return ch && ch.length ? out({ ok: true }) : out({ err: "changed" }, 409);
     }
     if (a === "rotate") {
       const to = b.to; if (!okId(to) || to === player) return out({ err: "id" }, 400);
