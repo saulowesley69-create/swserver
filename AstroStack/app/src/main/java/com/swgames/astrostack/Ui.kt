@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +86,8 @@ class AppState {
     var raw by mutableStateOf(false)
     var removeGradient by mutableStateOf(true)
     var redNebula by mutableStateOf(false)
+    var reports by mutableStateOf<List<CamReport>?>(null)
+    var expTest by mutableStateOf("")
     var dither by mutableStateOf(true)
     var darkInfo by mutableStateOf<String?>(null)
 
@@ -98,6 +102,9 @@ class AppState {
     }
 }
 
+/** O que o aparelho diz sobre uma das câmeras dele. */
+class CamReport(val id: String, val title: String, val lines: List<String>, val canUse: Boolean, val inUse: Boolean)
+
 interface Actions {
     fun start()
     fun stop()
@@ -106,6 +113,9 @@ interface Actions {
     fun save()
     fun rerender()
     fun toggleRaw()
+    fun investigate()
+    fun useCamera(id: String)
+    fun copyReport()
 }
 
 @Composable
@@ -137,6 +147,44 @@ fun AstroApp(s: AppState, a: Actions, preview: (Context) -> View) {
             }
 
             BottomPanel(s, a, Modifier.align(Alignment.BottomCenter))
+
+            s.reports?.let { InvestigateScreen(s, it, a) }
+        }
+    }
+}
+
+@Composable
+private fun InvestigateScreen(s: AppState, list: List<CamReport>, a: Actions) {
+    androidx.activity.compose.BackHandler { s.reports = null }
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).clickable(enabled = false) {}
+            .statusBarsPadding().navigationBarsPadding().padding(16.dp),
+    ) {
+        Text("Investigar câmera", color = Red, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (s.expTest.isNotEmpty()) {
+                Text(s.expTest, color = Red, fontSize = 14.sp, lineHeight = 20.sp)
+                Spacer(Modifier.height(12.dp))
+            }
+            for (r in list) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp)) {
+                    Text(r.title, color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    for (l in r.lines) Text(l, color = RedSoft, fontSize = 13.sp, lineHeight = 19.sp)
+                    if (r.canUse) {
+                        Spacer(Modifier.height(8.dp))
+                        ToggleChip(if (r.inUse) "Em uso" else "Usar esta", r.inUse, Modifier.width(140.dp)) {
+                            if (!r.inUse) a.useCamera(r.id)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ToggleChip("Copiar tudo", false, Modifier.weight(1f)) { a.copyReport() }
+            ToggleChip("Fechar", false, Modifier.weight(1f)) { s.reports = null }
         }
     }
 }
@@ -270,6 +318,10 @@ private fun BottomPanel(s: AppState, a: Actions, modifier: Modifier) {
             ToggleChip(if (s.rawOk) "RAW" else "sem RAW", s.raw, Modifier.weight(1f)) {
                 if (!s.busy) a.toggleRaw()
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        ToggleChip("Investigar câmera", s.reports != null, Modifier.fillMaxWidth()) {
+            if (!s.busy) a.investigate()
         }
 
         Spacer(Modifier.height(16.dp))

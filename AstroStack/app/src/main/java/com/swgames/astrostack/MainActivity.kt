@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity(), Actions {
     private var rawInfo: RawInfo? = null
     private var noNoiseReduction = false
     @Volatile private var useRaw = false
+    private var forcedId: String? = null
+    private var currentId: String? = null
     @Volatile private var gainR = 2.0f
     @Volatile private var gainB = 1.7f
 
@@ -173,7 +175,13 @@ class MainActivity : ComponentActivity(), Actions {
                 bestScore = score; bestId = id; manualOk = manual
             }
         }
+        forcedId?.let { f ->
+            bestId = f
+            manualOk = mgr.getCameraCharacteristics(f).get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+                ?.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true
+        }
         val id = bestId ?: run { setStatus("Não achei a câmera traseira."); return }
+        currentId = id
         val ch = mgr.getCameraCharacteristics(id)
 
         sensorOrientation = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
@@ -201,7 +209,8 @@ class MainActivity : ComponentActivity(), Actions {
         val bl = ch.get(CameraCharacteristics.SENSOR_BLACK_LEVEL_PATTERN)
         val wl = ch.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL)
         val rs = map.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width.toLong() * it.height }
-        if (caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW) && rs != null && bl != null && wl != null && cfa in 0..3) {
+        // (alguns aparelhos entregam RAW sem anunciar: se tem tamanho de RAW na lista, vale tentar)
+        if (rs != null && bl != null && wl != null && cfa in 0..3) {
             rawSize = rs
             rawInfo = RawInfo(cfa, FloatArray(4) { bl.getOffsetForIndex(it and 1, it shr 1).toFloat() }, wl.toFloat())
         } else {
@@ -241,6 +250,126 @@ class MainActivity : ComponentActivity(), Actions {
         } catch (e: Exception) {
             setStatus("Não deu pra abrir a câmera: ${e.message}")
         }
+    }
+
+    // =====================================================================
+    // Investigar câmera: só LÊ o que o aparelho informa, não muda nada nele
+    // =====================================================================
+    override fun investigate() {
+        if (state.busy) return
+        state.expTest = ""
+        state.reports = buildReports()
+        testLongExposure()
+    }
+
+    private fun buildReports(): List<CamReport> {
+        val mgr = getSystemService(CAMERA_SERVICE) as CameraManager
+        val public = try { mgr.cameraIdList.toList() } catch (_: Exception) { emptyList() }
+        val physical = LinkedHashSet<String>()
+        for (id in public) try { physical.addAll(mgr.getCameraCharacteristics(id).physicalCameraIds) } catch (_: Exception) {}
+        val out = ArrayList<CamReport>()
+        for (id in LinkedHashSet(public + physical + (0..63).map { it.toString() })) {
+            try {
+                val c = mgr.getCameraCharacteristics(id)
+                val back = c.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+                val caps = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: intArrayOf()
+                val map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                val exp = (c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.upper ?: 0L) / 1e9
+                val iso = c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+                val foc = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+                val ap = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)?.firstOrNull()
+                val px = c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
+                val manual = caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)
+                val rawCap = caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)
+                val rawSizes = listOf("RAW16" to ImageFormat.RAW_SENSOR, "RAW10" to ImageFormat.RAW10, "RAW12" to ImageFormat.RAW12)
+                    .mapNotNull { (n, f) -> try { map?.getOutputSizes(f)?.maxByOrNull { it.width.toLong() * it.height }?.let { "$n $it" } } catch (_: Exception) { null } }
+                val nr = c.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
+                    ?.contains(CaptureRequest.NOISE_REDUCTION_MODE_OFF) == true
+                val level = when (c.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)) {
+                    0 -> "LIMITED"; 1 -> "FULL"; 2 -> "LEGACY"; 3 -> "LEVEL 3"; 4 -> "EXTERNAL"; else -> "?"
+                }
+                val raw = when {
+                    rawCap -> "RAW: SIM " + rawSizes.joinToString()
+                    rawSizes.isNotEmpty() -> "RAW: escondido, dá pra tentar (" + rawSizes.joinToString() + ")"
+                    else -> "RAW: não"
+                }
+                out.add(CamReport(
+                    id,
+                    "Câmera $id " + (if (back) "traseira" else "frontal") + (if (id !in public) " (escondida)" else ""),
+                    listOf(
+                        raw,
+                        "Exposição máxima: " + (if (exp > 0) "%.2f s".format(exp) else "não informa"),
+                        "ISO: " + (iso?.let { "${it.lower} a ${it.upper}" } ?: "não informa") + " | manual: " + (if (manual) "sim" else "não"),
+                        "Lente: ${foc ?: "?"} mm f/${ap ?: "?"} | sensor: ${px ?: "?"}",
+                        "Desliga filtro de ruído: " + (if (nr) "sim" else "não") + " | nível: $level",
+                    ),
+                    canUse = back && map?.getOutputSizes(ImageFormat.YUV_420_888)?.isNotEmpty() == true,
+                    inUse = id == currentId,
+                ))
+            } catch (_: Exception) { /* esse número não existe no aparelho */ }
+        }
+        return out
+    }
+
+    /** Pede uma foto maior que o limite anunciado e vê quanto a câmera realmente fez. */
+    private fun testLongExposure() {
+        val cam = camera ?: return
+        val s = session ?: return
+        val ps = previewSurface ?: return
+        val ask = maxOf(4_000_000_000L, maxExposureNs * 2)
+        state.expTest = "Testando ${ask / 1_000_000_000} s de exposição, espera um pouco…"
+        camHandler.post {
+            try {
+                val b = cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                b.addTarget(ps)
+                applyManual(b, ask, 800)
+                s.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureCompleted(x: CameraCaptureSession, req: CaptureRequest, res: TotalCaptureResult) {
+                        val got = (res.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L) / 1e9
+                        val lim = maxExposureNs / 1e9
+                        onUi {
+                            state.expTest = "Teste de exposição: pedi ${ask / 1_000_000_000} s, a câmera respondeu ${"%.2f".format(got)} s. " +
+                                (if (got > lim * 1.2) "Ela passa do limite anunciado!" else "O limite é de verdade.")
+                        }
+                    }
+                    override fun onCaptureFailed(x: CameraCaptureSession, req: CaptureRequest, f: android.hardware.camera2.CaptureFailure) {
+                        onUi { state.expTest = "Teste de exposição: a câmera recusou passar do limite." }
+                    }
+                }, camHandler)
+            } catch (e: Exception) {
+                onUi { state.expTest = "Teste de exposição não rodou: ${e.message}" }
+            }
+        }
+    }
+
+    override fun useCamera(id: String) {
+        if (state.busy) return
+        forcedId = id
+        useRaw = false
+        state.raw = false
+        masterDark = null // cada câmera tem o seu dark
+        state.darkInfo = null
+        state.reports = null
+        setStatus("Trocando de câmera…")
+        camHandler.post {
+            try { session?.close() } catch (_: Exception) {}
+            session = null
+            try { camera?.close() } catch (_: Exception) {}
+            camera = null
+            try { reader?.close() } catch (_: Exception) {}
+            try { openCamera() } catch (e: Exception) {
+                forcedId = null
+                setStatus("Essa câmera não abriu (${e.message}). Fecha e abre o app pra voltar pra normal.")
+            }
+        }
+    }
+
+    override fun copyReport() {
+        val txt = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}\n${state.expTest}\n\n" +
+            (state.reports ?: emptyList()).joinToString("\n\n") { r -> r.title + "\n" + r.lines.joinToString("\n") }
+        (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+            .setPrimaryClip(android.content.ClipData.newPlainText("AstroStack", txt))
+        android.widget.Toast.makeText(this, "Copiado!", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     @Suppress("DEPRECATION")
