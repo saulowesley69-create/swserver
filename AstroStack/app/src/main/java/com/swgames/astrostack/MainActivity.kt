@@ -94,6 +94,19 @@ class MainActivity : ComponentActivity(), Actions {
     private var darkBuilder: DarkBuilder? = null
     @Volatile private var masterDark: MasterDark? = null
 
+    @Volatile private var galleryStack = false
+    @Volatile private var galleryRun = false
+    private val picker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { stackGallery(it) }
+
+    /** Quanto a câmera fez DE VERDADE (tem celular que ignora o tempo pedido). */
+    private val shotCb = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(s: CameraCaptureSession, req: CaptureRequest, res: TotalCaptureResult) {
+            val got = res.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return
+            val iso = res.get(CaptureResult.SENSOR_SENSITIVITY) ?: 0
+            if (got < shotExpNs * 0.8) setStatus("Atenção: pedi ${"%.1f".format(shotExpNs / 1e9)} s e a câmera só fez ${"%.2f".format(got / 1e9)} s (ISO $iso).\nTire com a câmera do celular e use Juntar da galeria.")
+        }
+    }
+
     private val darkFrames = 10
     private val ditherEvery = 5
 
@@ -503,7 +516,7 @@ class MainActivity : ComponentActivity(), Actions {
         val dark = masterDark
         val darkOk = dark != null && dark.exposureNs == shotExpNs && dark.iso == shotIso
         worker.execute {
-            if (mode == Mode.LIGHTS) stacker = null
+            if (mode == Mode.LIGHTS) { stacker = null; galleryStack = false }
             if (mode == Mode.DARKS) darkBuilder = null
         }
 
@@ -543,6 +556,7 @@ class MainActivity : ComponentActivity(), Actions {
     private fun stopInternal(restartPreview: Boolean) {
         val was = running
         running = false
+        galleryRun = false
         capMode = Mode.IDLE
         onUi {
             state.mode = Mode.IDLE
@@ -586,7 +600,7 @@ class MainActivity : ComponentActivity(), Actions {
             applyManual(b, shotExpNs, shotIso)
             // o empilhamento já tira o ruído; o filtro do celular apagaria estrela fraca
             if (noNoiseReduction) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
-            s.capture(b.build(), null, camHandler)
+            s.capture(b.build(), shotCb, camHandler)
             framesTaken++
             val n = framesTaken
             val kind = if (capMode == Mode.DARKS) "Dark" else "Foto"
@@ -694,7 +708,7 @@ class MainActivity : ComponentActivity(), Actions {
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("sem acesso à galeria")
             contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-            if (useRaw) saveTiff(st, name.replace(".jpg", ".tif"))
+            if (useRaw || galleryStack) saveTiff(st, name.replace(".jpg", ".tif"))
             name
         } catch (e: Exception) {
             setStatus("Não deu pra salvar: ${e.message}")
@@ -716,10 +730,107 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     // =====================================================================
+    // Empilhar fotos tiradas pela câmera do próprio celular
+    // =====================================================================
+    override fun fromGallery() {
+        if (state.busy) return
+        setStatus("Escolha as fotos do MESMO pedaço do céu, tiradas em sequência (segure a primeira e marque as outras).")
+        try { picker.launch(arrayOf("image/*")) } catch (e: Exception) { setStatus("Não abriu a galeria: ${e.message}") }
+    }
+
+    private fun nameOf(u: android.net.Uri): String = try {
+        contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: u.toString()
+    } catch (_: Exception) { u.toString() }
+
+    private fun stackGallery(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        if (uris.size < 2) { setStatus("Marque pelo menos 2 fotos."); return }
+        galleryRun = true
+        state.mode = Mode.LIGHTS
+        state.total = uris.size
+        state.done = 0
+        state.stacked = 0
+        state.stars = 0
+        val strength = state.strength
+        val grad = state.removeGradient
+        val red = state.redNebula
+        worker.execute {
+            var bad = 0
+            var other = 0
+            try {
+                stacker = null
+                galleryStack = true
+                val list = uris.sortedBy { nameOf(it) } // o nome tem a hora, então fica na ordem
+                for ((k, u) in list.withIndex()) {
+                    if (!galleryRun) break
+                    setStatus("Juntando foto ${k + 1} de ${list.size}…")
+                    val f = try { loadFrame(u) } catch (_: Exception) { null }
+                    if (f == null) { other++; continue }
+                    val st = stacker ?: Stacker(f.w, f.h, null, gallery = true).also { stacker = it }
+                    if (f.w != st.w || f.h != st.h) other++
+                    else if (!st.add(f)) bad++
+                    val bmp = if (k % 3 == 0) st.render(2, strength, grad, red)?.let { toBitmap(it) } else null
+                    onUi {
+                        if (bmp != null) { state.result = bmp; state.showResult = true }
+                        state.done = k + 1
+                        state.stacked = st.stacked
+                        state.stars = st.lastStarCount
+                    }
+                }
+                val st = stacker
+                if (st == null || st.stacked < 2) {
+                    setStatus("Não consegui alinhar essas fotos. Precisam ser do mesmo pedaço do céu, com o mesmo zoom.")
+                } else {
+                    val bmp = st.render(2, strength, grad, red)?.let { toBitmap(it) }
+                    onUi { if (bmp != null) state.result = bmp }
+                    val name = saveStack(st)
+                    setStatus("Pronto! ${st.stacked} de ${list.size} fotos empilhadas." +
+                        (if (bad > 0) "\n$bad não alinharam." else "") +
+                        (if (other > 0) "\n$other com tamanho diferente ou que não abriram." else "") +
+                        (if (name.isNotEmpty()) "\nSalvo em Imagens/AstroStack/$name" else ""))
+                }
+            } catch (e: Throwable) {
+                setStatus("Erro ao juntar: ${e.message ?: e.javaClass.simpleName}")
+            }
+            galleryRun = false
+            onUi { state.mode = Mode.IDLE }
+        }
+    }
+
+    private fun loadFrame(u: android.net.Uri): Frame {
+        val src = android.graphics.ImageDecoder.createSource(contentResolver, u)
+        val bmp = android.graphics.ImageDecoder.decodeBitmap(src) { d, info, _ ->
+            d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            val big = maxOf(info.size.width, info.size.height)
+            if (big > 2400) d.setTargetSize((info.size.width * 2400L / big).toInt(), (info.size.height * 2400L / big).toInt())
+        }
+        val w = bmp.width
+        val h = bmp.height
+        val r = FloatArray(w * h)
+        val g = FloatArray(w * h)
+        val b = FloatArray(w * h)
+        val lum = FloatArray(w * h)
+        val line = IntArray(w)
+        for (y in 0 until h) {
+            bmp.getPixels(line, 0, w, 0, y, w, 1)
+            for (x in 0 until w) {
+                val i = y * w + x
+                val p = line[x]
+                r[i] = (p shr 16 and 255).toFloat(); g[i] = (p shr 8 and 255).toFloat(); b[i] = (p and 255).toFloat()
+                lum[i] = 0.299f * r[i] + 0.587f * g[i] + 0.114f * b[i]
+            }
+        }
+        bmp.recycle()
+        return Frame(w, h, r, g, b, lum)
+    }
+
+    // =====================================================================
     // Conversões
     private fun toBitmap(img: RenderedImage): Bitmap {
         val raw = Bitmap.createBitmap(img.pixels, img.w, img.h, Bitmap.Config.ARGB_8888)
-        if (sensorOrientation % 360 == 0) return raw
+        if (galleryStack || sensorOrientation % 360 == 0) return raw
         val m = Matrix().apply { postRotate(sensorOrientation.toFloat()) }
         return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
     }

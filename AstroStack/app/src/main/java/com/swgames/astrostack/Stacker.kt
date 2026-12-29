@@ -37,13 +37,16 @@ class Frame(
     /** Pixels quentes: pontinhos isolados muito mais fortes que os 4 vizinhos. */
     fun removeHotPixels(sigma: Float) {
         val thr = 4f * sigma + 15f
-        for (y in 1 until h - 1) {
+        for (y in 3 until h - 3) {
             val row = y * w
-            for (x in 1 until w - 1) {
+            for (x in 3 until w - 3) {
                 val i = row + x
                 val v = lum[i]
                 val m = max(max(lum[i - 1], lum[i + 1]), max(lum[i - w], lum[i + w]))
-                if (v > m + thr) {
+                if (v <= m + thr) continue
+                // estrela nítida sempre espalha um pouco de luz pros vizinhos; pixel quente não
+                val sky = (lum[i - 3] + lum[i + 3] + lum[i - 3 * w] + lum[i + 3 * w]) * 0.25f
+                if (v - sky > 6f * max(0f, m - sky) + thr) {
                     lum[i] = (lum[i - 1] + lum[i + 1] + lum[i - w] + lum[i + w]) * 0.25f
                     r[i] = (r[i - 1] + r[i + 1] + r[i - w] + r[i + w]) * 0.25f
                     g[i] = (g[i - 1] + g[i + 1] + g[i - w] + g[i + w]) * 0.25f
@@ -60,20 +63,43 @@ data class Star(val x: Float, val y: Float, val flux: Float)
 data class Transform(val c: Float, val s: Float, val tx: Float, val ty: Float) {
     fun mapX(x: Float, y: Float) = c * x - s * y + tx
     fun mapY(x: Float, y: Float) = s * x + c * y + ty
+    fun invX(x: Float, y: Float) = c * (x - tx) + s * (y - ty)
+    fun invY(x: Float, y: Float) = -s * (x - tx) + c * (y - ty)
 
     companion object {
         val IDENTITY = Transform(1f, 0f, 0f, 0f)
     }
 }
 
+/** Transform + correção curva da lente. Diz de onde, na foto nova, vem cada ponto da pilha. */
+class Warp(val t: Transform, val px: FloatArray, val py: FloatArray, w: Int, h: Int) {
+    private val hw = w / 2f
+    private val hh = h / 2f
+    private val k = 1f / hw
+    fun u(x: Float) = (x - hw) * k
+    fun v(y: Float) = (y - hh) * k
+    private fun poly(p: FloatArray, a: Float, b: Float) =
+        (p[0] + p[1] * a + p[2] * b + p[3] * a * a + p[4] * a * b + p[5] * b * b).coerceIn(-25f, 25f)
+    fun srcX(x: Float, y: Float) = t.invX(x, y) + poly(px, u(x), v(y))
+    fun srcY(x: Float, y: Float) = t.invY(x, y) + poly(py, u(x), v(y))
+}
+
 object StarDetector {
+    /** Acha estrelas olhando o quanto cada ponto passa do céu EM VOLTA dele (cidade clareia um lado só). */
     fun detect(f: Frame, maxStars: Int): List<Star> {
-        val (med, sig) = f.bgStats()
-        val thr = med + max(5f * sig, 8f)
-        val low = med + 2.5f * sig
         val w = f.w
         val h = f.h
-        val l = f.lum
+        val big = boxBlur(boxBlur(f.lum, w, h, 12), w, h, 12)
+        val l = boxBlur(f.lum, w, h, 1)
+        for (i in l.indices) l[i] -= big[i]
+        val step = max(1, l.size / 60000)
+        val smp = FloatArray(l.size / step) { l[it * step] }
+        smp.sort()
+        val med = smp[smp.size / 2]
+        for (i in smp.indices) smp[i] = abs(smp[i] - med)
+        smp.sort()
+        val sig = max(1.4826f * smp[smp.size / 2], 0.1f)
+        val thr = med + max(6f * sig, 1.5f)
         val border = 10
         val found = ArrayList<Star>()
         for (y in border until h - border) {
@@ -83,29 +109,25 @@ object StarDetector {
                 val v = l[i]
                 if (v <= thr) continue
                 var isMax = true
-                var count = 0
-                for (dy in -2..2) {
-                    for (dx in -2..2) {
-                        if (dx == 0 && dy == 0) continue
-                        val u = l[i + dy * w + dx]
-                        if (u > v || (u == v && (dy < 0 || (dy == 0 && dx < 0)))) isMax = false
-                        if (u > low) count++
-                    }
+                for (dy in -3..3) for (dx in -3..3) {
+                    if (dx == 0 && dy == 0) continue
+                    val u = l[i + dy * w + dx]
+                    if (u > v || (u == v && (dy < 0 || (dy == 0 && dx < 0)))) isMax = false
                 }
-                // count >= 3 descarta pixel quente solitário
-                if (!isMax || count < 3) continue
+                if (!isMax) continue
+                // estrela é um ponto isolado: folha, fio e telhado têm brilho (ou sombra) em volta
+                var ring = 0f
+                for (d in -7..7) {
+                    ring = max(ring, abs(l[i - 7 * w + d] - med)); ring = max(ring, abs(l[i + 7 * w + d] - med))
+                    ring = max(ring, abs(l[i + d * w - 7] - med)); ring = max(ring, abs(l[i + d * w + 7] - med))
+                }
+                if (ring > max(0.4f * (v - med), 5f * sig)) continue
                 var sx = 0f
                 var sy = 0f
                 var sw = 0f
-                for (dy in -3..3) {
-                    for (dx in -3..3) {
-                        val wt = l[i + dy * w + dx] - med
-                        if (wt > 0f) {
-                            sx += wt * dx
-                            sy += wt * dy
-                            sw += wt
-                        }
-                    }
+                for (dy in -3..3) for (dx in -3..3) {
+                    val wt = l[i + dy * w + dx] - med
+                    if (wt > 0f) { sx += wt * dx; sy += wt * dy; sw += wt }
                 }
                 if (sw > 0f) found.add(Star(x + sx / sw, y + sy / sw, sw))
             }
@@ -162,9 +184,70 @@ object Aligner {
         val fine = match(ref.take(80), cAll, t, 2.5f)
         t = fit(fine) ?: t
 
+        // Só vale se boa parte das estrelas casou. Com poucas, seria um encaixe no chute, que borra a pilha.
+        if (match(ref.take(80), cAll, t, 5f).size < max(6, min(r.size, c.size) / 4)) return null
         // Sanidade: rotação pequena entre fotos
         if (abs(t.s) > 0.2f) return null
         return t
+    }
+
+    /**
+     * Lente grande-angular entorta as bordas, então só girar e deslocar não basta.
+     * Aqui as estrelas dizem quanto cada canto precisa ser puxado (curva de 2º grau).
+     */
+    fun warp(ref: List<Star>, cur: List<Star>, t: Transform, w: Int, h: Int): Warp {
+        var out = Warp(t, FloatArray(6), FloatArray(6), w, h)
+        for (tol in floatArrayOf(7f, 4f, 2.5f, 2f)) {
+            val cand = ArrayList<FloatArray>() // u, v, erroX, erroY
+            for (rs in ref) {
+                val sx = out.srcX(rs.x, rs.y)
+                val sy = out.srcY(rs.x, rs.y)
+                var best: Star? = null
+                var bd = tol * tol
+                var near = 0
+                for (cs in cur) {
+                    val d = (cs.x - sx) * (cs.x - sx) + (cs.y - sy) * (cs.y - sy)
+                    if (d < tol * tol) near++
+                    if (d < bd) { bd = d; best = cs }
+                }
+                val q = best ?: continue
+                if (near > 1) continue // dúvida entre duas estrelas: não usa
+                cand.add(floatArrayOf(out.u(rs.x), out.v(rs.y), q.x - t.invX(rs.x, rs.y), q.y - t.invY(rs.x, rs.y), sqrt(bd)))
+            }
+            if (cand.size < 8) return out
+            val med = cand.map { it[4] }.sorted()[cand.size / 2]
+            val use = cand.filter { it[4] <= 3f * med + 0.5f }
+            val quad = use.size >= 14
+            out = Warp(t, solve(use, 2, quad), solve(use, 3, quad), w, h)
+        }
+        return out
+    }
+
+    /** Mínimos quadrados com freio nos termos curvos, pra não inventar onde não tem estrela. */
+    private fun solve(p: List<FloatArray>, col: Int, quad: Boolean): FloatArray {
+        val n = if (quad) 6 else 3
+        val m = Array(n) { DoubleArray(n + 1) }
+        for (q in p) {
+            val u = q[0].toDouble()
+            val v = q[1].toDouble()
+            val f = doubleArrayOf(1.0, u, v, u * u, u * v, v * v)
+            for (i in 0 until n) {
+                for (j in 0 until n) m[i][j] += f[i] * f[j]
+                m[i][n] += f[i] * q[col]
+            }
+        }
+        for (i in 1 until n) m[i][i] += if (i < 3) 0.05 else 0.2
+        for (i in 0 until n) {
+            var pv = i
+            for (k in i + 1 until n) if (abs(m[k][i]) > abs(m[pv][i])) pv = k
+            val tmp = m[i]; m[i] = m[pv]; m[pv] = tmp
+            if (abs(m[i][i]) < 1e-9) return FloatArray(6)
+            for (k in 0 until n) if (k != i) {
+                val z = m[k][i] / m[i][i]
+                for (j in i..n) m[k][j] -= z * m[i][j]
+            }
+        }
+        return FloatArray(6) { if (it < n) (m[it][n] / m[it][it]).toFloat() else 0f }
     }
 
     private fun key(x: Int, y: Int): Long = (x.toLong() shl 32) or (y.toLong() and 0xffffffffL)
@@ -263,7 +346,7 @@ class DarkBuilder(val w: Int, val h: Int, val exposureNs: Long, val iso: Int) {
  * A pilha. Guarda média e variância de cada pixel ao vivo (Welford),
  * e a partir da 3ª foto rejeita o que foge mais de 3σ (avião, satélite, pixel quente).
  */
-class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
+class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val gallery: Boolean = false) {
     private val mr = FloatArray(w * h)
     private val mg = FloatArray(w * h)
     private val mb = FloatArray(w * h)
@@ -278,6 +361,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
     private var skyB = 0f
     private var refStars: List<Star>? = null
     private var prior = Transform.IDENTITY
+    private var misses = 0
     var stacked = 0
         private set
     var lastStarCount = 0
@@ -288,9 +372,9 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
     val usesDark get() = dark != null
 
     // Sem dark frame: estima o padrão fixo do sensor pela média SEM alinhar.
-    private val ur: FloatArray? = if (dark == null) FloatArray(w * h) else null
-    private val ug: FloatArray? = if (dark == null) FloatArray(w * h) else null
-    private val ub: FloatArray? = if (dark == null) FloatArray(w * h) else null
+    private val ur: FloatArray? = if (dark == null && !gallery) FloatArray(w * h) else null
+    private val ug: FloatArray? = if (dark == null && !gallery) FloatArray(w * h) else null
+    private val ub: FloatArray? = if (dark == null && !gallery) FloatArray(w * h) else null
     private var rawFrames = 0
 
     /** Adiciona uma foto. Retorna false se ela foi rejeitada (não alinhou). */
@@ -304,7 +388,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             }
         }
         val (_, sigma) = f.bgStats()
-        f.removeHotPixels(sigma)
+        if (!gallery) f.removeHotPixels(sigma) // a câmera do celular já faz isso nas fotos dela
         val a = ur
         val bg = ug
         val c = ub
@@ -313,9 +397,11 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
                 a[i] += f.r[i]; bg[i] += f.g[i]; c[i] += f.b[i]
             }
             rawFrames++
-            if (rawFrames >= 3) removeFixedPattern(f, sigma, a, bg, c)
+            // só depois que o céu já andou no sensor: antes disso estrela e defeito são iguais
+            val moved = max(abs(prior.tx), abs(prior.ty))
+            if (rawFrames >= 4 && moved > 8f) removeFixedPattern(f, sigma, a, bg, c)
         }
-        val stars = StarDetector.detect(f, 80)
+        val stars = StarDetector.detect(f, 200)
         lastStarCount = stars.size
         val ref = refStars
         val t: Transform
@@ -324,38 +410,47 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             refStars = stars
             t = Transform.IDENTITY
         } else {
-            t = Aligner.align(ref, stars, prior, w) ?: return false
+            t = Aligner.align(ref, stars, prior, w) ?: Aligner.align(ref, stars, Transform.IDENTITY, w) ?: run {
+                // a 1ª foto saiu tremida e nada casa com ela: recomeça usando esta como base
+                if (stacked == 1 && ++misses >= 3 && stars.size >= 6) {
+                    for (z in listOf(mr, mg, mb, vr, vg, vb)) z.fill(0f)
+                    cnt.fill(0); cov.fill(0)
+                    refStars = null; prior = Transform.IDENTITY; stacked = 0; misses = 0
+                }
+                return false
+            }
             prior = t
         }
         skyR = channelMedian(f.r); skyG = channelMedian(f.g); skyB = channelMedian(f.b)
-        accumulate(f, t)
+        val q = if (ref == null) Warp(t, FloatArray(6), FloatArray(6), w, h) else Aligner.warp(ref, stars, t, w, h)
+        accumulate(f, q)
         stacked++
         return true
     }
 
     /**
-     * Padrão fixo = média sem alinhar − versão borrada dela.
-     * Ignora as estrelas e é limitado a ±2σ pra nunca apagar estrela de verdade.
+     * Pixel morno: na média SEM alinhar ele fica sempre no mesmo lugar e sozinho.
+     * Estrela deixa um rastro (vários vizinhos acesos), então não entra aqui.
      */
     private fun removeFixedPattern(f: Frame, sigma: Float, ur: FloatArray, ug: FloatArray, ub: FloatArray) {
         val inv = 1f / rawFrames
-        val lim = 2f * sigma
-        val n = w * h
-        val starThr = 1.5f * sigma
-        val mean = FloatArray(n)
-        val clipped = FloatArray(n)
+        val min = 2.5f * sigma / sqrt(rawFrames.toFloat())
+        val nb = FloatArray(8)
         for ((u, target) in listOf(Pair(ur, f.r), Pair(ug, f.g), Pair(ub, f.b))) {
-            for (i in 0 until n) mean[i] = u[i] * inv
-            val blur1 = boxBlur(mean, w, h, 10)
-            for (i in 0 until n) clipped[i] = min(mean[i], blur1[i] + starThr)
-            val blur2 = boxBlur(clipped, w, h, 10)
-            val mask = boxBlur(FloatArray(n) { if (mean[it] > blur1[it] + starThr) 1f else 0f }, w, h, 3)
-            for (i in 0 until n) {
-                if (mask[i] > 0f) continue
-                target[i] -= (clipped[i] - blur2[i]).coerceIn(-lim, lim)
+            for (y in 1 until h - 1) for (x in 1 until w - 1) {
+                val i = y * w + x
+                val v = u[i]
+                var hi1 = -1e30f; var hi2 = -1e30f; var hi3 = -1e30f
+                nb[0] = u[i - 1]; nb[1] = u[i + 1]; nb[2] = u[i - w]; nb[3] = u[i + w]
+                nb[4] = u[i - w - 1]; nb[5] = u[i - w + 1]; nb[6] = u[i + w - 1]; nb[7] = u[i + w + 1]
+                for (q in nb) {
+                    if (q > hi1) { hi3 = hi2; hi2 = hi1; hi1 = q } else if (q > hi2) { hi3 = hi2; hi2 = q } else if (q > hi3) hi3 = q
+                }
+                val d = (v - hi3) * inv
+                if (d > min) target[i] -= d
             }
         }
-        for (i in 0 until n) f.lum[i] = 0.299f * f.r[i] + 0.587f * f.g[i] + 0.114f * f.b[i]
+        for (i in 0 until w * h) f.lum[i] = 0.299f * f.r[i] + 0.587f * f.g[i] + 0.114f * f.b[i]
     }
 
     private fun channelMedian(a: FloatArray): Float {
@@ -365,22 +460,17 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
         return v[v.size / 2]
     }
 
-    private fun accumulate(f: Frame, t: Transform) {
-        val c = t.c
-        val s = t.s
+    private fun accumulate(f: Frame, t: Warp) {
         val maxX = (w - 1).toFloat()
         val maxY = (h - 1).toFloat()
         val kappa = 3f
         var rejected = 0L
         var tested = 0L
         for (y in 0 until h) {
-            val dy = y - t.ty
-            val dx0 = -t.tx
-            // inversa: fonte = R^T * (destino - t)
-            var xs = c * dx0 + s * dy
-            var ys = -s * dx0 + c * dy
             val row = y * w
             for (x in 0 until w) {
+                val xs = t.srcX(x.toFloat(), y.toFloat())
+                val ys = t.srcY(x.toFloat(), y.toFloat())
                 if (xs >= 0f && ys >= 0f && xs < maxX && ys < maxY) {
                     val x0 = xs.toInt()
                     val y0 = ys.toInt()
@@ -419,8 +509,6 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
                         cnt[o] = n1.toShort()
                     }
                 }
-                xs += c
-                ys -= s
             }
         }
         lastRejectedPct = if (tested > 0) 100f * rejected / tested else 0f
@@ -500,7 +588,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
         val local = boxBlur(boxBlur(grain, dw, dh, gr), dw, dh, gr)
         val gm = max(median(local, good), 0.01f)
         for (i in 0 until n) local[i] = (local[i] / gm).coerceIn(1f, 5f)
-        val star = FloatArray(n) { val q = sf * local[it]; ((fine[it] - far[it] - 4f * q) / (5f * q)).coerceIn(0f, 1f) }
+        val star = FloatArray(n) { val q = sf * local[it]; ((fine[it] - far[it] - 2.5f * q) / (2.5f * q)).coerceIn(0f, 1f) }
         val sr = max(1, 6 / scale)
         val starWide = boxBlur(star, dw, dh, sr)
         val area = ((2 * sr + 1) * (2 * sr + 1)).toFloat()
@@ -522,17 +610,17 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             val num = soft(FloatArray(n) { (f1[it] - fa[it]) * sig[it] })
             val base = soft(FloatArray(n) { (fine[it] - far[it]) * sig[it] })
             val floor = 0.05f * sf * sf
-            return FloatArray(n) { ((num[it] - base[it]) / (base[it] + floor)).coerceIn(-0.6f, 0.9f) }
+            return FloatArray(n) { ((num[it] - base[it]) / (base[it] + floor)).coerceIn(-0.4f, 0.55f) }
         }
         val dr = tint(rr)
         val dg = tint(gg)
         val db = tint(bb)
         // brilho: nítido nas estrelas, mais liso no céu vazio
-        val lumSoft = boxBlur(boxBlur(lum, dw, dh, 2), dw, dh, 2)
+        val lumSoft = FloatArray(n) { min(lum[it], wide[it] + 4f * sf * local[it]) }.let { boxBlur(boxBlur(it, dw, dh, 2), dw, dh, 2) }
         for (i in 0 until n) {
             val m = mask[i]
             val k = star[i] // só o miolo da estrela fica 100% nítido; halo e nebulosa ficam lisos
-            val l = k * (0.7f * lum[i] + 0.3f * fine[i]) + (1f - k) * (0.2f * fine[i] + 0.8f * lumSoft[i])
+            val l = k * (0.7f * lum[i] + 0.3f * fine[i]) + (1f - k) * (0.3f * fine[i] + 0.7f * lumSoft[i])
             val up = m * min(max(0f, l - lumBg), 160f)
             rr[i] = l + dr[i] * up; gg[i] = l + dg[i] * up; bb[i] = l + db[i] * up
         }

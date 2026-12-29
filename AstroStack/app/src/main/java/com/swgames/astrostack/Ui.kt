@@ -116,6 +116,7 @@ interface Actions {
     fun investigate()
     fun useCamera(id: String)
     fun copyReport()
+    fun fromGallery()
 }
 
 @Composable
@@ -320,8 +321,13 @@ private fun BottomPanel(s: AppState, a: Actions, modifier: Modifier) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        ToggleChip("Investigar câmera", s.reports != null, Modifier.fillMaxWidth()) {
-            if (!s.busy) a.investigate()
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ToggleChip("Juntar da galeria", false, Modifier.weight(1f)) {
+                if (!s.busy) a.fromGallery()
+            }
+            ToggleChip("Investigar câmera", s.reports != null, Modifier.weight(1f)) {
+                if (!s.busy) a.investigate()
+            }
         }
 
         Spacer(Modifier.height(16.dp))
