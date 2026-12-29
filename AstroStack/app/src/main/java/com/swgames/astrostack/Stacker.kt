@@ -762,20 +762,40 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
                 grid[cy * gx + cx] = if (vals.isEmpty()) 0f else vals[(vals.size * 0.3f).toInt()]
             }
         }
-        val base = grid.sorted()[0]
+        // Luz de cidade é uma rampa suave pela foto toda. Nuvem de Magalhães, nebulosa e telhado são um calombo
+        // num pedaço só: ficam fora do ajuste e por isso continuam na imagem.
+        val np = 10
+        fun terms(u: Double, v: Double) = doubleArrayOf(1.0, u, v, u * u, u * v, v * v, u * u * u, u * u * v, u * v * v, v * v * v)
+        val rows = Array(gx * gy) { terms((it % gx + 0.5) / gx * 2 - 1, (it / gx + 0.5) / gy * 2 - 1) }
+        val wt = DoubleArray(gx * gy) { 1.0 }
+        var p = DoubleArray(np)
+        for (pass in 0 until 12) {
+            val m = Array(np) { DoubleArray(np + 1) }
+            for (k in rows.indices) for (i in 0 until np) {
+                for (j in 0 until np) m[i][j] += wt[k] * rows[k][i] * rows[k][j]
+                m[i][np] += wt[k] * rows[k][i] * grid[k]
+            }
+            for (i in 0 until np) m[i][i] += 1e-3
+            for (i in 0 until np) {
+                var pv = i
+                for (k in i + 1 until np) if (abs(m[k][i]) > abs(m[pv][i])) pv = k
+                val t = m[i]; m[i] = m[pv]; m[pv] = t
+                for (k in 0 until np) if (k != i) {
+                    val z = m[k][i] / m[i][i]
+                    for (j in i..np) m[k][j] -= z * m[i][j]
+                }
+            }
+            p = DoubleArray(np) { m[it][np] / m[it][it] }
+            val res = DoubleArray(rows.size) { k -> grid[k] - rows[k].indices.sumOf { rows[k][it] * p[it] } }
+            val sg = max(1.48 * res.map { abs(it) }.sorted()[res.size / 2], 0.01)
+            for (k in wt.indices) wt[k] = if (res[k] > 0) 1.0 / (1.0 + (res[k] / (1.2 * sg)).let { it * it * it * it }) else 1.0 / (1.0 + (res[k] / (3 * sg)).let { it * it })
+        }
         for (y in 0 until dh) {
-            val fy = ((y + 0.5f) / ch - 0.5f).coerceIn(0f, (gy - 1).toFloat())
-            val y0 = min(fy.toInt(), gy - 1)
-            val y1 = min(y0 + 1, gy - 1)
-            val ty = fy - y0
+            val v = (y + 0.5) / dh * 2 - 1
             for (x in 0 until dw) {
-                val fx = ((x + 0.5f) / cw - 0.5f).coerceIn(0f, (gx - 1).toFloat())
-                val x0 = min(fx.toInt(), gx - 1)
-                val x1 = min(x0 + 1, gx - 1)
-                val tx = fx - x0
-                val top = grid[y0 * gx + x0] * (1 - tx) + grid[y0 * gx + x1] * tx
-                val bot = grid[y1 * gx + x0] * (1 - tx) + grid[y1 * gx + x1] * tx
-                a[y * dw + x] -= (top * (1 - ty) + bot * ty) - base
+                val u = (x + 0.5) / dw * 2 - 1
+                val f = p[0] + u * (p[1] + u * (p[3] + u * p[6])) + v * (p[2] + v * (p[5] + v * p[9])) + u * v * (p[4] + u * p[7] + v * p[8])
+                a[y * dw + x] -= (f - p[0]).toFloat()
             }
         }
     }

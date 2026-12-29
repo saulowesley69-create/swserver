@@ -45,4 +45,27 @@ class SomaTeste {
         println("escala 0 soma: $seen de 20 estrelas escondidas apareceram, fundo $bg")
         assertTrue("só $seen", seen >= 15)
     }
+
+    /** "Tirar poluição" tem que tirar a luz da cidade e DEIXAR uma nuvem grande e fraca. */
+    @Test fun poluicaoSaiNuvemFica() {
+        val w = 480; val h = 800; val rnd = Random(2); val pos = Random(6)
+        val st = List(60) { floatArrayOf(20 + pos.nextFloat() * 440, 20 + pos.nextFloat() * 760) }
+        val k = Stacker(w, h, null, true)
+        repeat(8) {
+            val a = FloatArray(w * h) { i ->
+                val x = i % w; val y = i / w
+                val city = 45f * (y / 800f) * (y / 800f) + 12f * x / w
+                val c = 7f * exp(-((x - 300f) * (x - 300f) + (y - 560f) * (y - 560f)) / (2 * 38f * 38f))
+                (20 + city + c + rnd.nextGaussian() * 4).toFloat()
+            }
+            for (q in st) for (y in -4..4) for (x in -4..4) a[(q[1].toInt() + y) * w + q[0].toInt() + x] += 120 * exp(-(x * x + y * y) / 3f)
+            k.add(Frame(w, h, a.copyOf(), a.copyOf(), a.copyOf(), a.copyOf()))
+        }
+        val im = k.render(1, 40f, true)!!
+        fun med(cx: Int, cy: Int): Int { val v = ArrayList<Int>(); for (y in cy - 14..cy + 14) for (x in cx - 14..cx + 14) v.add(im.pixels[y * w + x] and 255); v.sort(); return v[v.size / 2] }
+        val cloud = med(300, 560); val sides = listOf(med(60, 60), med(420, 60), med(60, 740), med(420, 740), med(90, 560), med(240, 300))
+        println("escala 0 poluicao nova: nuvem $cloud ceu $sides")
+        assertTrue("apagou a nuvem", cloud > sides.max() + 15)
+        assertTrue("sobrou luz de cidade $sides", sides.max() - sides.min() < 30)
+    }
 }
