@@ -33,6 +33,8 @@ class RawTeste {
             blob(x + dx, y, 2.4f, a, if (k % 2 == 0) floatArrayOf(1f, .8f, .4f) else floatArrayOf(.4f, .8f, 1f))
         }
         blob(w * .5f + dx, h * .5f, 40f, 14f, floatArrayOf(1.6f, .5f, .7f))
+        blob(w * .2f + dx, h * .75f, 26f, 3f, floatArrayOf(1f, 0f, .15f)) // hidrogênio bem fraco
+        blob(w * .8f + dx, h * .75f, 6f, 700f, floatArrayOf(1f, .5f, .25f)) // estrela vermelha gorda
         val b = ByteBuffer.allocate(stride * h).order(ByteOrder.LITTLE_ENDIAN)
         for (y in 0 until h) for (x in 0 until w) b.putShort(y * stride + x * 2, (black + img[y * w + x] + rnd.nextGaussian() * 7).coerceIn(0.0, 1023.0).toInt().toShort())
         return b
@@ -78,6 +80,34 @@ class RawTeste {
             val c = px(im.w / 2, im.h / 2)
             println("  nebulosa r ${c shr 16 and 255} g ${c shr 8 and 255} b ${c and 255}")
             assertTrue("nebulosa perdeu a cor", (c shr 16 and 255) > (c shr 8 and 255) + 12)
+        }
+    }
+
+    @Test fun nebulosaVermelhaRealcaSemInventar() {
+        val w = 960; val h = 720; val rnd = Random(2)
+        var st: Stacker? = null
+        for (i in 0 until 16) {
+            val f = RawConv.toFrame(sensor(3, w, h, rnd, i * .7f, w * 2), w, h, w * 2, RawInfo(3, FloatArray(4) { black }, white), 1f, 1f)
+            val s = st ?: Stacker(f.w, f.h, null).also { st = it }
+            assertTrue(s.add(f))
+        }
+        for (scale in 1..2) {
+            val a = st!!.render(scale, 40f, false, false)!!
+            val b = st!!.render(scale, 40f, false, true)!!
+            fun red(m: RenderedImage, fx: Float, fy: Float, rad: Int): Float {
+                var s = 0f; var n = 0
+                val cx = (m.w * fx).toInt(); val cy = (m.h * fy).toInt()
+                for (y in cy - rad..cy + rad) for (x in cx - rad..cx + rad) { val p = m.pixels[y * m.w + x]; s += (p shr 16 and 255) - (p shr 8 and 255); n++ }
+                return s / n
+            }
+            var changed = 0; var n = 0
+            for (y in 12 until b.h / 5) for (x in 12 until b.w - 24) { n++; if ((b.pixels[y * b.w + x] shr 16 and 255) - (a.pixels[y * b.w + x] shr 16 and 255) > 12) changed++ }
+            val pct = 100f * changed / n
+            val rad = 5 / scale + 1
+            println("escala $scale vermelha: fraca antes ${red(a, .2f, .75f, rad)} depois ${red(b, .2f, .75f, rad)} | falso no céu vazio $pct% | em volta da estrela vermelha antes ${red(a, .8f, .81f, 2)} depois ${red(b, .8f, .81f, 2)}")
+            assertTrue("nao realcou", red(b, .2f, .75f, rad) > red(a, .2f, .75f, rad) + 25)
+            assertTrue("inventou $pct", pct < 1.5f)
+            assertTrue("halo falso", red(b, .8f, .81f, 2) < red(a, .8f, .81f, 2) + 20)
         }
     }
 

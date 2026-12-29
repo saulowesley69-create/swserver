@@ -417,8 +417,9 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
      * @param scale 1 = resolução cheia, 2 = metade (pra mostrar na tela)
      * @param strength 0..100, força do realce
      * @param removeGradient tira o brilho da poluição luminosa
+     * @param redNebula realça o vermelho do hidrogênio (H-alfa) fraco e espalhado
      */
-    fun render(scale: Int, strength: Float, removeGradient: Boolean): RenderedImage? {
+    fun render(scale: Int, strength: Float, removeGradient: Boolean, redNebula: Boolean = false): RenderedImage? {
         if (stacked == 0) return null
         val dw = w / scale
         val dh = h / scale
@@ -470,6 +471,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             val a = median(rr, good); val b = median(gg, good); val c = median(bb, good); val m = (a + b + c) / 3f
             for (i in 0 until n) { rr[i] += m - a; gg[i] += m - b; bb[i] += m - c }
         }
+        val ha = if (redNebula) hydrogen(rr, gg, bb, good, dw, dh, scale) else null
         // Só guarda cor onde existe sinal de verdade (estrela ou nebulosa). No céu vazio a "cor" é só ruído,
         // e borrar esse ruído virava aquelas manchas roxas e azuis.
         val lum = FloatArray(n) { (rr[it] + gg[it] + bb[it]) / 3f }
@@ -518,12 +520,42 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
         val px = IntArray(n)
         for (i in 0 until n) {
             if (!good[i]) { px[i] = 0xFF000000.toInt(); continue }
-            val r = lv.apply(rr[i])
-            val g = lv.apply(gg[i])
-            val b = lv.apply(bb[i])
+            val h = if (ha != null) ha[i] else 0f
+            val r = lv.apply(rr[i] + h)
+            val g = lv.apply(gg[i] + 0.08f * h)
+            val b = lv.apply(bb[i] + 0.25f * h)
             px[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
         }
         return RenderedImage(dw, dh, px)
+    }
+
+    /**
+     * Mapa do hidrogênio: vermelho que sobra depois de descontar o verde, sem as estrelas e bem alisado.
+     * O ganho é fixo e só entra o que passa de 3x o ruído: se não tem nebulosa, não aparece nada.
+     */
+    private fun hydrogen(r: FloatArray, g: FloatArray, b: FloatArray, good: BooleanArray, dw: Int, dh: Int, scale: Int): FloatArray {
+        val n = r.size
+        val fine = boxBlur(FloatArray(n) { (r[it] + g[it] + b[it]) / 3f }, dw, dh, 1)
+        val rad = max(3, 12 / scale)
+        val near = boxBlur(boxBlur(fine, dw, dh, rad), dw, dh, rad)
+        val sPix = robustSigma(fine, near, good)
+        // onde tem estrela o peso é zero, e o buraco é preenchido com a vizinhança
+        val star = FloatArray(n) { if (fine[it] - near[it] > 4f * sPix) 1f else 0f }
+        val grow = boxBlur(star, dw, dh, max(1, 5 / scale))
+        val med = median(r, good) - 1.4f * median(g, good)
+        val wt = FloatArray(n) { if (grow[it] > 0.001f || !good[it]) 0f else 1f }
+        val ex = FloatArray(n) { (r[it] - 1.4f * g[it] - med) * wt[it] }
+        val sr = max(2, 5 / scale)
+        val num = boxBlur(boxBlur(ex, dw, dh, sr), dw, dh, sr)
+        val den = boxBlur(boxBlur(wt, dw, dh, sr), dw, dh, sr)
+        val map = FloatArray(n) { if (den[it] > 0.05f) num[it] / den[it] else 0f }
+        val base = median(map, good)
+        val s = robustSigma(map, FloatArray(n), good)
+        val knee = 25f * sPix
+        return FloatArray(n) {
+            val h = max(0f, map[it] - base - 3f * s)
+            if (good[it]) 6f * h / (1f + h / knee) else 0f
+        }
     }
 
     /** Copia a pilha sem nenhum realce (pra salvar em TIFF de 16 bits). */

@@ -351,9 +351,10 @@ class MainActivity : ComponentActivity(), Actions {
     override fun rerender() {
         val strength = state.strength
         val grad = state.removeGradient
+        val red = state.redNebula
         worker.execute {
             val st = stacker ?: return@execute
-            val out = st.render(2, strength, grad) ?: return@execute
+            val out = st.render(2, strength, grad, red) ?: return@execute
             val bmp = toBitmap(out)
             onUi { state.result = bmp }
         }
@@ -473,6 +474,7 @@ class MainActivity : ComponentActivity(), Actions {
         val mode = capMode
         val strength = state.strength
         val grad = state.removeGradient
+        val red = state.redNebula
         worker.execute {
             try {
                 val frame = try { toFrame(img) } finally { img.close() }
@@ -488,7 +490,7 @@ class MainActivity : ComponentActivity(), Actions {
                         Stacker(frame.w, frame.h, use).also { stacker = it }
                     }
                     val ok = st.add(frame)
-                    val bmp = st.render(2, strength, grad)?.let { toBitmap(it) }
+                    val bmp = st.render(2, strength, grad, red)?.let { toBitmap(it) }
                     val stacked = st.stacked
                     val stars = st.lastStarCount
                     val rej = st.lastRejectedPct
@@ -551,7 +553,7 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     private fun saveStack(st: Stacker): String {
-        val out = st.render(1, state.strength, state.removeGradient) ?: return ""
+        val out = st.render(1, state.strength, state.removeGradient, state.redNebula) ?: return ""
         val bmp = toBitmap(out)
         val name = "AstroStack_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
         return try {

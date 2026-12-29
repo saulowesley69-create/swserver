@@ -83,6 +83,7 @@ class AppState {
     var rawOk by mutableStateOf(false)
     var raw by mutableStateOf(false)
     var removeGradient by mutableStateOf(true)
+    var redNebula by mutableStateOf(false)
     var dither by mutableStateOf(true)
     var darkInfo by mutableStateOf<String?>(null)
 
@@ -259,7 +260,14 @@ private fun BottomPanel(s: AppState, a: Actions, modifier: Modifier) {
             ToggleChip("Lembrar de mexer", s.dither, Modifier.weight(1f)) {
                 s.dither = !s.dither
             }
-            ToggleChip(if (s.rawOk) "RAW" else "sem RAW", s.raw, Modifier.weight(0.7f)) {
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            ToggleChip("Nebulosa vermelha", s.redNebula, Modifier.weight(1f)) {
+                s.redNebula = !s.redNebula
+                a.rerender()
+            }
+            ToggleChip(if (s.rawOk) "RAW" else "sem RAW", s.raw, Modifier.weight(1f)) {
                 if (!s.busy) a.toggleRaw()
             }
         }
