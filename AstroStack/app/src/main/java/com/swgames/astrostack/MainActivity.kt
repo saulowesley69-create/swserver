@@ -69,6 +69,16 @@ class MainActivity : ComponentActivity(), Actions {
     @Volatile private var testing = false
     private var warm = false
     private var shotAt = 0L
+
+    /** Maior exposição (s) que a câmera faz DE VERDADE, medida no relógio. 0 = ainda não medida. */
+    @Volatile private var realMax = 0.0
+    private val summing get() = realMax > 0 && shotExpNs > realMax * 1.05e9
+    private var subs = 1
+    private var skip = 0
+    private var skipUntil = 0L
+    private var soma: Soma? = null
+    private var somaLivre: Soma? = null
+    private val stacking = java.util.concurrent.atomic.AtomicBoolean(false)
     private var forcedId: String? = null
     private var currentId: String? = null
     @Volatile private var gainR = 2.0f
@@ -138,6 +148,10 @@ class MainActivity : ComponentActivity(), Actions {
             forcedId = p.getString("id", null)
             useRaw = p.getBoolean("raw", false)
             useJpeg = p.getBoolean("jpeg", true)
+            realMax = p.getFloat("real", 0f).toDouble()
+            // no moto g14 o contador de tempo do sensor estoura em ~0,54 s
+            if (realMax == 0.0 && android.os.Build.MODEL.contains("g14", true)) realMax = 0.5
+            if (realMax > 0) { useJpeg = false; useRaw = false; forcedId = null }
         }
         setContent { AstroApp(state, this) { textureView } }
 
@@ -219,9 +233,9 @@ class MainActivity : ComponentActivity(), Actions {
         val isoList = listOf(100, 200, 400, 800, 1600, 3200, 6400).filter { it in minIso..maxIso }.ifEmpty { listOf(maxIso) }
         onUi {
             state.exposures = exps
-            state.expIdx = exps.indices.minByOrNull { abs(exps[it] - 10.0) } ?: 0
+            state.expIdx = exps.indices.minByOrNull { abs(exps[it] - (if (realMax > 0) 6.0 else 10.0)) } ?: 0
             state.isos = isoList
-            state.isoIdx = isoList.indices.minByOrNull { abs(isoList[it] - 1600) } ?: 0
+            state.isoIdx = isoList.indices.minByOrNull { abs(isoList[it] - (if (realMax > 0) 6400 else 1600)) } ?: 0
         }
 
         val map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return
@@ -341,6 +355,7 @@ class MainActivity : ComponentActivity(), Actions {
 
     /** Pede uma foto maior que o limite anunciado e vê quanto a câmera realmente fez. */
     private fun testLongExposure() {
+        if (realMax > 0) { state.expTest = "Tempo de verdade dessa câmera: até ${"%.1f".format(realMax)} s. O app soma várias pra fazer as longas."; return }
         val cam = camera ?: return
         val s = session ?: return
         val ps = previewSurface ?: return
@@ -385,7 +400,7 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     private fun showMode() {
-        val t = "Modo: " + (if (useRaw) "RAW" else if (useJpeg) "foto da câmera" else "rápido") + " • câmera ${currentId ?: "?"}"
+        val t = "Modo: " + (if (realMax > 0) "soma de fotos de ${"%.1f".format(realMax)} s" else if (useRaw) "RAW" else if (useJpeg) "foto da câmera" else "rápido") + " • câmera ${currentId ?: "?"}"
         onUi { state.modeName = t }
     }
 
@@ -478,10 +493,12 @@ class MainActivity : ComponentActivity(), Actions {
             val res = ArrayList<String>()
             val good = ArrayList<String>()
             val limits = ArrayList<String>()
+            var honest = 0.0
             try {
                 withCamera(mgr) { cam, rd, imgs ->
                     for (sec in listOf(0.1, 0.25, 0.5, 1.0)) {
                         val t = measure(cam, rd, imgs, ways[0], (sec * 1e9).toLong())
+                        if (t >= sec * 0.9) honest = maxOf(honest, sec)
                         limits.add("$sec s -> ${"%.2f".format(t)}")
                     }
                 }
@@ -499,6 +516,11 @@ class MainActivity : ComponentActivity(), Actions {
                 }
             } catch (e: Throwable) { res.add("erro geral: ${e.message}") }
             testing = false
+            if (honest in 0.09..0.6 && good.isEmpty()) {
+                realMax = honest
+                chooseMode(null, raw = false, jpeg = false)
+                getSharedPreferences("modo", MODE_PRIVATE).edit().putFloat("real", honest.toFloat()).apply()
+            }
             val txt = "DESTRAVAR O TEMPO\n" + (if (good.isEmpty()) "Nenhum ajuste destravou." else "DESTRAVOU: " + good.joinToString(" | ")) +
                 "\nPedido -> real: " + limits.joinToString(", ") + "\nPedindo 2 s: " + res.joinToString("; ") +
                 "\nChaves da marca: " + (if (vendor.isEmpty()) "nenhuma" else vendor.joinToString(", "))
@@ -570,6 +592,7 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     override fun findBest() {
+        if (realMax > 0) { state.expTest = "Já sei o melhor pra esse celular: somar fotos de ${"%.1f".format(realMax)} s. É só usar o botão grande."; return }
         if (state.busy || testing) return
         val mgr = getSystemService(CAMERA_SERVICE) as CameraManager
         val list = ArrayList<Probe>()
@@ -725,7 +748,7 @@ class MainActivity : ComponentActivity(), Actions {
         val rs = rawSize
         val r = if (useRaw && rs != null) ImageReader.newInstance(rs.width, rs.height, ImageFormat.RAW_SENSOR, 2)
         else if (useJpeg) ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 2)
-        else ImageReader.newInstance(yuvSize.width, yuvSize.height, ImageFormat.YUV_420_888, 2)
+        else ImageReader.newInstance(yuvSize.width, yuvSize.height, ImageFormat.YUV_420_888, 3)
         r.setOnImageAvailableListener({ rd -> onImage(rd) }, camHandler)
         reader = r
         try {
@@ -845,6 +868,7 @@ class MainActivity : ComponentActivity(), Actions {
         if (state.busy) return
         shotExpNs = (state.exposure * 1e9).toLong()
         shotIso = state.iso
+        subs = maxOf(1, Math.round(state.exposure / maxOf(realMax, 0.01)).toInt())
         target = if (mode == Mode.DARKS) darkFrames else state.frames
         framesTaken = 0
         dithered = false
@@ -909,6 +933,7 @@ class MainActivity : ComponentActivity(), Actions {
     // Sequência de fotos (thread da câmera)
     private fun captureNext() {
         if (!running) return
+        if (summing) { startSumming(); return }
         if (framesTaken >= target) { finishSession(); return }
 
         // Dithering manual: a cada N fotos, pede pra mexer o celular de leve
@@ -957,9 +982,96 @@ class MainActivity : ComponentActivity(), Actions {
         }
     }
 
+    /** Câmera sem parar em exposições curtas; onImage vai somando. */
+    private fun startSumming() {
+        val cam = camera ?: return
+        val s = session ?: return
+        val r = reader ?: return
+        try {
+            val b = cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+            b.addTarget(r.surface)
+            applyManual(b, (realMax * 1e9).toLong(), shotIso)
+            if (noNoiseReduction) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
+            b.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_OFF)
+            soma?.clear()
+            skip = 8 // as primeiras ainda saem com o ajuste da prévia
+            skipUntil = 0L
+            stacking.set(false)
+            s.setRepeatingRequest(b.build(), null, camHandler)
+            setStatus("Começando… cada foto é a soma de $subs de ${"%.1f".format(realMax)} s.")
+        } catch (e: Exception) {
+            setStatus("Erro ao fotografar: ${e.message}")
+            stopInternal(true)
+        }
+    }
+
+    private fun sumImage(img: Image) {
+        try {
+            if (skip > 0) { skip--; return }
+            if (System.nanoTime() < skipUntil || framesTaken >= target) return
+            if (state.mode == Mode.DITHER) onUi { if (running) state.mode = capMode }
+            val so = soma?.takeIf { it.w == img.width && it.h == img.height } ?: Soma(img.width, img.height).also { soma = it; somaLivre = null }
+            if (so.n < subs * 2) { // se o empilhamento atrasar, segue somando mais um pouco
+                val p = img.planes
+                fun bytes(k: Int) = ByteArray(p[k].buffer.remaining()).also { p[k].buffer.get(it) }
+                so.add(bytes(0), p[0].rowStride, p[0].pixelStride, bytes(1), p[1].rowStride, p[1].pixelStride, bytes(2), p[2].rowStride, p[2].pixelStride)
+            }
+            val kind = if (capMode == Mode.DARKS) "Dark" else "Foto"
+            if (so.n % 2 == 0) setStatus("$kind ${framesTaken + 1} de $target: juntando luz ${"%.1f".format(so.n * realMax)} s de ${state.expLabel()} (ISO $shotIso)")
+            if (so.n < subs || !stacking.compareAndSet(false, true)) return
+        } finally { img.close() }
+        // pedaço cheio: entrega pro empilhador e já começa outro
+        val full = soma ?: return
+        soma = somaLivre?.also { it.clear() } ?: Soma(full.w, full.h)
+        somaLivre = null
+        framesTaken++
+        val k = framesTaken
+        val mode = capMode
+        if (mode == Mode.LIGHTS && state.dither && k % ditherEvery == 0 && k < target) {
+            skipUntil = System.nanoTime() + 4_000_000_000L
+            onUi { state.mode = Mode.DITHER; state.status = "Dê um toquinho bem leve no celular (alguns milímetros)…" }
+            try { tone?.startTone(ToneGenerator.TONE_PROP_BEEP, 200) } catch (_: Exception) {}
+        }
+        worker.execute {
+            try {
+                val f = full.toFrame()
+                camHandler.post { somaLivre = full }
+                stackFrame(f, mode, k, k % 3 == 1 || k == target)
+            } catch (e: Throwable) {
+                setStatus("Erro no processamento: ${e.message}")
+            }
+            stacking.set(false)
+            if (k >= target) camHandler.post { if (running) finishSession() }
+        }
+    }
+
+    private fun stackFrame(frame: Frame, mode: Mode, k: Int, draw: Boolean) {
+        if (mode == Mode.DARKS) {
+            val db = darkBuilder ?: DarkBuilder(frame.w, frame.h, shotExpNs, shotIso).also { darkBuilder = it }
+            db.add(frame)
+            onUi { state.done = db.count }
+            return
+        }
+        val st = stacker ?: run {
+            val d = masterDark
+            Stacker(frame.w, frame.h, if (d != null && d.exposureNs == shotExpNs && d.iso == shotIso) d else null).also { stacker = it }
+        }
+        val ok = st.add(frame)
+        val bmp = if (draw) st.render(2, state.strength, state.removeGradient, state.redNebula)?.let { toBitmap(it) } else null
+        onUi {
+            if (bmp != null) { state.result = bmp; if (k == 1) state.showResult = true }
+            state.done = k
+            state.stacked = st.stacked
+            state.stars = st.lastStarCount
+            state.rejectedPct = st.lastRejectedPct
+            if (!ok) state.status = "Essa foto não alinhou e foi descartada (nuvem ou celular mexeu?)."
+        }
+    }
+
     private fun onImage(rd: ImageReader) {
         val img = try { rd.acquireNextImage() } catch (_: Exception) { null } ?: return
         if (!running) { img.close(); return }
+        if (summing) { sumImage(img); return }
         if (warm) { warm = false; img.close(); captureNext(); return }
         val took = System.nanoTime() - shotAt
         val fake = shotExpNs >= 1_000_000_000L && took < shotExpNs * 0.7

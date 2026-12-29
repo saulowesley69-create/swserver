@@ -99,7 +99,7 @@ object StarDetector {
         for (i in smp.indices) smp[i] = abs(smp[i] - med)
         smp.sort()
         val sig = max(1.4826f * smp[smp.size / 2], 0.1f)
-        val thr = med + max(6f * sig, 1.5f)
+        val thr = med + max(6f * sig, 0.8f)
         val border = 10
         val found = ArrayList<Star>()
         for (y in border until h - border) {
@@ -725,7 +725,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
                 val med = s[n / 2]
                 for (k in 0 until n) s[k] = abs(s[k] - med)
                 s.sort()
-                val sigma = max(1.4826f * s[n / 2], 0.3f)
+                val sigma = max(1.4826f * s[n / 2], 0.08f)
                 val black = med - 2.8f * sigma
                 val range = max(255f - black, 1f)
                 val bn = ((med - black) / range).coerceIn(1e-4f, 0.99f)
