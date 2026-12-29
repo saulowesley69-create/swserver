@@ -72,9 +72,9 @@ class RawTeste {
             cores.sort()
             println("escala $scale poluicao $grad: cor do fundo mediana ${cores[cores.size / 2]} p70 ${cores[cores.size * 7 / 10]} p90 ${cores[cores.size * 9 / 10]}")
             assertTrue("fundo colorido", cores[cores.size * 7 / 10] <= 3)
-            val bi = java.awt.image.BufferedImage(im.w, im.h, java.awt.image.BufferedImage.TYPE_INT_RGB)
-            bi.setRGB(0, 0, im.w, im.h, im.pixels, 0, im.w)
-            javax.imageio.ImageIO.write(bi, "png", java.io.File("build/teste_${scale}_$grad.png"))
+            val ppm = ByteArray(im.w * im.h * 3)
+            for (i in 0 until im.w * im.h) { val p = im.pixels[i]; ppm[i * 3] = (p shr 16).toByte(); ppm[i * 3 + 1] = (p shr 8).toByte(); ppm[i * 3 + 2] = p.toByte() }
+            java.io.File("build/teste_${scale}_$grad.ppm").writeBytes("P6 ${im.w} ${im.h} 255\n".toByteArray() + ppm)
             val c = px(im.w / 2, im.h / 2)
             println("  nebulosa r ${c shr 16 and 255} g ${c shr 8 and 255} b ${c and 255}")
             assertTrue("nebulosa perdeu a cor", (c shr 16 and 255) > (c shr 8 and 255) + 12)

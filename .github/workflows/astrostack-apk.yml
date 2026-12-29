@@ -50,7 +50,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: AstroStack-apk
-          path: AstroStack/AstroStack.apk
+          path: |
+            AstroStack/AstroStack.apk
+            AstroStack/app/build/teste*
 
       - name: Publicar em Releases (link direto pro celular)
         uses: softprops/action-gh-release@v2
@@ -58,9 +60,7 @@ jobs:
           tag_name: astrostack-v${{ github.run_number }}
           name: AstroStack v0.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          files: |
-            AstroStack/AstroStack.apk
-            AstroStack/app/build/teste_*.png
+          files: AstroStack/AstroStack.apk
           body: |
             Baixe o **AstroStack.apk** abaixo e instale no Android.
             (Se pedir, permita "instalar apps de fontes desconhecidas".)
