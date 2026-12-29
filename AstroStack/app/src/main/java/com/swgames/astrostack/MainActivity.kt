@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity(), Actions {
     private var jpegSize = Size(1920, 1440)
     @Volatile private var testing = false
     private var warm = false
+    private var shotAt = 0L
     private var forcedId: String? = null
     private var currentId: String? = null
     @Volatile private var gainR = 2.0f
@@ -158,6 +159,7 @@ class MainActivity : ComponentActivity(), Actions {
     override fun onResume() {
         super.onResume()
         if (textureView.isAvailable) openCamera()
+        backFromPhoneCamera()
     }
 
     override fun onPause() {
@@ -400,6 +402,173 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     /** Tira 2 fotos de 8 s em cada jeito possível, conta as estrelas e fica com o melhor. */
+    // =====================================================================
+    // A câmera do próprio celular fotografa; quando volta pro app, ele junta tudo sozinho
+    // =====================================================================
+    private val askPhotos = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) openPhoneCamera() else setStatus("Pra juntar sozinho, o app precisa ver as fotos. Escolha Permitir tudo.")
+    }
+
+    override fun phoneCamera() {
+        if (state.busy) return
+        val perm = if (android.os.Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_IMAGES" else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) openPhoneCamera() else askPhotos.launch(perm)
+    }
+
+    private fun openPhoneCamera() {
+        getSharedPreferences("modo", MODE_PRIVATE).edit().putLong("since", System.currentTimeMillis() / 1000).apply()
+        setStatus("Tire as fotos e volte pro AstroStack: ele junta tudo sozinho.")
+        closeCamera()
+        try { startActivity(android.content.Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) }
+        catch (e: Exception) { setStatus("Não consegui abrir a câmera. Abra você mesmo, tire as fotos e volte aqui.") }
+    }
+
+    private fun backFromPhoneCamera() {
+        val sp = getSharedPreferences("modo", MODE_PRIVATE)
+        val since = sp.getLong("since", 0L)
+        if (since == 0L || state.busy || testing) return
+        if (System.currentTimeMillis() / 1000 - since < 4) return // ainda estava abrindo a câmera
+        ui.postDelayed({ // um respiro pra última foto terminar de salvar
+            if (state.busy) return@postDelayed
+            val found = ArrayList<android.net.Uri>()
+            try {
+                contentResolver.query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID),
+                    "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.Images.Media.RELATIVE_PATH} LIKE 'DCIM/%'",
+                    arrayOf("$since"), "${MediaStore.Images.Media.DATE_ADDED} ASC",
+                )?.use { c -> while (c.moveToNext()) found.add(android.content.ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0))) }
+            } catch (e: Exception) { setStatus("Não consegui ver as fotos: ${e.message}") }
+            if (found.size >= 2) {
+                sp.edit().putLong("since", 0L).apply()
+                stackGallery(found)
+            } else setStatus("Achei ${found.size} foto nova. Tire pelo menos 2 e volte, ou use Juntar da galeria.")
+        }, 2500)
+    }
+
+    // =====================================================================
+    // Destravar o tempo: procura um ajuste em que a câmera exponha de verdade.
+    // Mede no RELÓGIO de quanto em quanto tempo chega foto, porque o que ela informa não é confiável.
+    // =====================================================================
+    private class Way(val name: String, val template: Int, val ctrlOff: Boolean, val fps: Boolean, val vendor: String? = null, val value: Int = 0)
+
+    override fun unlockTime() {
+        if (state.busy || testing) return
+        val mgr = getSystemService(CAMERA_SERVICE) as CameraManager
+        val ch = mgr.getCameraCharacteristics("0")
+        val vendor = ch.availableCaptureRequestKeys.map { it.name }.filter { !it.startsWith("android.") }
+        val ways = ArrayList<Way>()
+        ways.add(Way("normal", CameraDevice.TEMPLATE_STILL_CAPTURE, false, false))
+        ways.add(Way("controle desligado", CameraDevice.TEMPLATE_STILL_CAPTURE, true, false))
+        ways.add(Way("fps baixo", CameraDevice.TEMPLATE_STILL_CAPTURE, false, true))
+        ways.add(Way("manual", CameraDevice.TEMPLATE_MANUAL, true, true))
+        ways.add(Way("prévia", CameraDevice.TEMPLATE_PREVIEW, false, true))
+        vendor.filter { it.contains("appmode", true) }.take(1).forEach { k ->
+            for (v in 0..40) ways.add(Way("modo $v", CameraDevice.TEMPLATE_STILL_CAPTURE, false, false, k, v))
+        }
+        testing = true
+        state.reports = null
+        state.showResult = false
+        state.mode = Mode.LIGHTS
+        state.total = ways.size
+        state.done = 0
+        Thread {
+            val gate = java.util.concurrent.CountDownLatch(1)
+            camHandler.post { closeCamera(); gate.countDown() }
+            gate.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            val res = ArrayList<String>()
+            val good = ArrayList<String>()
+            val limits = ArrayList<String>()
+            try {
+                withCamera(mgr) { cam, rd, imgs ->
+                    for (sec in listOf(0.1, 0.25, 0.5, 1.0)) {
+                        val t = measure(cam, rd, imgs, ways[0], (sec * 1e9).toLong())
+                        limits.add("$sec s -> ${"%.2f".format(t)}")
+                    }
+                }
+                for ((k, way) in ways.withIndex()) {
+                    if (!testing) break
+                    setStatus("Procurando o ajuste ${k + 1} de ${ways.size}…")
+                    val t = try { var r = 0.0; withCamera(mgr) { c, rd, im -> r = measure(c, rd, im, way, 2_000_000_000L) }; r } catch (_: Throwable) { -1.0 }
+                    res.add("${way.name}: " + if (t < 0) "erro" else "%.2f s".format(t))
+                    if (t >= 1.6) {
+                        val long = try { var r = 0.0; withCamera(mgr) { c, rd, im -> r = measure(c, rd, im, way, 8_000_000_000L) }; r } catch (_: Throwable) { -1.0 }
+                        good.add("${way.name}: 2 s ok, 8 s -> ${"%.1f".format(long)} s")
+                        if (good.size >= 3) break
+                    }
+                    onUi { state.done = k + 1 }
+                }
+            } catch (e: Throwable) { res.add("erro geral: ${e.message}") }
+            testing = false
+            val txt = "DESTRAVAR O TEMPO\n" + (if (good.isEmpty()) "Nenhum ajuste destravou." else "DESTRAVOU: " + good.joinToString(" | ")) +
+                "\nPedido -> real: " + limits.joinToString(", ") + "\nPedindo 2 s: " + res.joinToString("; ") +
+                "\nChaves da marca: " + (if (vendor.isEmpty()) "nenhuma" else vendor.joinToString(", "))
+            onUi { state.mode = Mode.IDLE; state.expTest = txt; state.reports = buildReports() }
+            camHandler.post { try { openCamera() } catch (_: Exception) {} }
+        }.start()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun withCamera(mgr: CameraManager, use: (CameraDevice, ImageReader, java.util.concurrent.LinkedBlockingQueue<Long>) -> Unit) {
+        val sec = java.util.concurrent.TimeUnit.SECONDS
+        val rd = ImageReader.newInstance(yuvSize.width, yuvSize.height, ImageFormat.YUV_420_888, 3)
+        val times = java.util.concurrent.LinkedBlockingQueue<Long>()
+        rd.setOnImageAvailableListener({ r -> try { r.acquireNextImage()?.close(); times.add(System.nanoTime()) } catch (_: Exception) {} }, camHandler)
+        val dev = java.util.concurrent.LinkedBlockingQueue<Any>()
+        var cam: CameraDevice? = null
+        try {
+            mgr.openCamera("0", object : CameraDevice.StateCallback() {
+                override fun onOpened(c: CameraDevice) { dev.add(c) }
+                override fun onDisconnected(c: CameraDevice) { c.close(); dev.add("x") }
+                override fun onError(c: CameraDevice, e: Int) { c.close(); dev.add("x") }
+            }, camHandler)
+            cam = dev.poll(8, sec) as? CameraDevice ?: throw IllegalStateException("não abriu")
+            use(cam, rd, times)
+        } finally {
+            try { cam?.close() } catch (_: Exception) {}
+            rd.close()
+        }
+    }
+
+    /** Segundos de verdade entre uma foto e outra, já com o ajuste valendo. */
+    private fun measure(cam: CameraDevice, rd: ImageReader, times: java.util.concurrent.LinkedBlockingQueue<Long>, way: Way, exp: Long): Double {
+        val b = cam.createCaptureRequest(way.template)
+        b.addTarget(rd.surface)
+        applyManual(b, exp, 800)
+        if (way.ctrlOff) b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_OFF)
+        if (way.fps) (getSystemService(CAMERA_SERVICE) as CameraManager).getCameraCharacteristics("0")
+            .get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.minByOrNull { it.lower * 1000 + it.upper }
+            ?.let { b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+        if (way.vendor != null) b.set(CaptureRequest.Key(way.vendor, Int::class.javaObjectType), way.value)
+        val ses = java.util.concurrent.LinkedBlockingQueue<Any>()
+        val cfg = android.hardware.camera2.params.SessionConfiguration(
+            android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR,
+            listOf(android.hardware.camera2.params.OutputConfiguration(rd.surface)),
+            { r -> camHandler.post(r) },
+            object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(s: CameraCaptureSession) { ses.add(s) }
+                override fun onConfigureFailed(s: CameraCaptureSession) { ses.add("x") }
+            })
+        if (way.vendor != null) cfg.sessionParameters = b.build()
+        cam.createCaptureSession(cfg)
+        val s = ses.poll(6, java.util.concurrent.TimeUnit.SECONDS) as? CameraCaptureSession ?: throw IllegalStateException("sessão")
+        times.clear()
+        s.setRepeatingRequest(b.build(), null, camHandler)
+        val want = exp / 1e9
+        val end = System.nanoTime() + ((want * 4 + 4) * 1e9).toLong()
+        var prev = System.nanoTime()
+        var gap = 0.0
+        var n = 0
+        while (System.nanoTime() < end && n < 14 && testing) {
+            val t = times.poll((want * 2 + 3).toLong() + 1, java.util.concurrent.TimeUnit.SECONDS) ?: break
+            if (n > 0) gap = (t - prev) / 1e9
+            prev = t
+            n++
+            if (n >= 3 && gap >= want * 0.8 && want >= 1) break
+        }
+        try { s.stopRepeating(); s.close() } catch (_: Exception) {}
+        return gap
+    }
+
     override fun findBest() {
         if (state.busy || testing) return
         val mgr = getSystemService(CAMERA_SERVICE) as CameraManager
@@ -772,6 +941,7 @@ class MainActivity : ComponentActivity(), Actions {
             // o empilhamento já tira o ruído; o filtro do celular apagaria estrela fraca
             if (useJpeg && !useRaw) b.set(CaptureRequest.JPEG_QUALITY, 100.toByte())
             else if (noNoiseReduction) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
+            shotAt = System.nanoTime()
             s.capture(b.build(), shotCb, camHandler)
             if (warm) { // a 1ª costuma sair com o tempo da prévia: serve só pra câmera ajustar
                 setStatus("Preparando a câmera (${state.expLabel()})…")
@@ -791,6 +961,8 @@ class MainActivity : ComponentActivity(), Actions {
         val img = try { rd.acquireNextImage() } catch (_: Exception) { null } ?: return
         if (!running) { img.close(); return }
         if (warm) { warm = false; img.close(); captureNext(); return }
+        val took = System.nanoTime() - shotAt
+        val fake = shotExpNs >= 1_000_000_000L && took < shotExpNs * 0.7
         val mode = capMode
         val strength = state.strength
         val grad = state.removeGradient
@@ -823,7 +995,8 @@ class MainActivity : ComponentActivity(), Actions {
                         state.stacked = stacked
                         state.stars = stars
                         state.rejectedPct = rej
-                        if (!ok) state.status = "Essa foto não alinhou e foi descartada (nuvem ou celular mexeu?)."
+                        if (fake) state.status = "Essa câmera mente: pedi ${"%.0f".format(shotExpNs / 1e9)} s e ela entregou em ${"%.1f".format(took / 1e9)} s.\nUse Fotografar com a câmera do celular."
+                        else if (!ok) state.status = "Essa foto não alinhou e foi descartada (nuvem ou celular mexeu?)."
                     }
                 }
             } catch (e: Throwable) {

@@ -119,6 +119,8 @@ interface Actions {
     fun copyReport()
     fun fromGallery()
     fun findBest()
+    fun unlockTime()
+    fun phoneCamera()
 }
 
 @Composable
@@ -167,6 +169,8 @@ private fun InvestigateScreen(s: AppState, list: List<CamReport>, a: Actions) {
         Spacer(Modifier.height(10.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ToggleChip("Achar o melhor modo (aponte pro céu, uns 3 min)", true, Modifier.fillMaxWidth()) { a.findBest() }
+            Spacer(Modifier.height(8.dp))
+            ToggleChip("Destravar o tempo (uns 2 min)", true, Modifier.fillMaxWidth()) { a.unlockTime() }
             Spacer(Modifier.height(12.dp))
             if (s.expTest.isNotEmpty()) {
                 Text(s.expTest, color = Red, fontSize = 14.sp, lineHeight = 20.sp)
@@ -326,6 +330,10 @@ private fun BottomPanel(s: AppState, a: Actions, modifier: Modifier) {
             ToggleChip(if (s.rawOk) "RAW" else "sem RAW", s.raw, Modifier.weight(1f)) {
                 if (!s.busy) a.toggleRaw()
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        ToggleChip("Fotografar com a câmera do celular", true, Modifier.fillMaxWidth()) {
+            if (!s.busy) a.phoneCamera()
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
