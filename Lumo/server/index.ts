@@ -238,13 +238,15 @@ Deno.serve(async (req) => {
       const { data: ch, error } = await q.select("id"); if (error) throw error; return ch && ch.length ? out({ ok: true }) : out({ err: "changed" }, 409);
     }
     if (a === "rotate") {
-      const to = b.to; if (!okId(to) || to === player) return out({ err: "id" }, 400);
+      const to = b.to; if (!okId(to) || to === player || !/^q[a-z0-9]{27}$/.test(String(to))) return out({ err: "id" }, 400);
       const { data, error } = await db.rpc("lumo_rotate", { p_old: player, p_new: to }); if (error) throw error; return out({ ok: data === true });
     }
     if (a === "me") {
       const st = await serverStats(player as string); const { data: pr } = await db.from("players").select("name").eq("player_id", player).maybeSingle();
       const { data: ro } = await db.from("rotations").select("to_id").eq("player_id", player).maybeSingle();
-      return out({ name: pr ? pr.name : null, rotate: !!ro, mod: (await isMod(player as string)), ...st });
+      // pub: ID público, só pra mostrar na tela e pedir ajuda; não dá acesso à conta
+      const pub = "LUMO-" + (await sha("pub:" + player)).slice(0, 8).toUpperCase();
+      return out({ name: pr ? pr.name : null, pub, rotate: !!ro, mod: (await isMod(player as string)), ...st });
     }
     return out({ err: "action" }, 400);
   } catch (e) { console.error(e); return out({ err: "server" }, 500); }

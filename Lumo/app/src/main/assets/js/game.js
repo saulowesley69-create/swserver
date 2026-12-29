@@ -615,7 +615,9 @@
     a_first: 'First Light', a_apr: 'Apprentice', a_mestre: 'Mirror Master', a_lenda: 'Lumo Legend', a_brilho: 'Total Brightness', a_mente: 'Brilliant Mind', a_semajuda: 'No Help', a_criador: 'Creator', a_cacador: 'Challenge Hunter', a_famoso: 'Famous', a_imbativel: 'Unbeatable', a_secreta: 'Persistent',
     a_decorador: 'Decorator', a_energia: 'Full Charge', a_fio: 'Close Call', a_relampago: 'Lightning Fast', a_luzes: 'Every Light', a_cofre: 'Full Vault', a_sequencia: 'Perfect Streak', a_semana: 'Week of Light', a_explorador: 'Explorer', a_mundo: 'Perfect World', a_arquiteto: 'Architect', a_capas: 'Collector' });
   const API = 'https://enodqnuzfhzgzmvxbafy.supabase.co/functions/v1/api', AKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVub2RxbnV6Zmh6Z3ptdnhiYWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMzU4MTUsImV4cCI6MjExMzcxMTgxNX0.qBGoXpa73tQwxIPQ34RcrEEWL5f_mIZsuoqno1ej8CM';
-  if (!save.pid) { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; let s = 'p'; for (let i = 0; i < 23; i++) s += a[Math.floor(Math.random() * 36)]; save.pid = s; persist(); }
+  // pid é o código secreto da conta: nunca aparece na tela. O que o jogador vê e copia é o ID público (save.pub), que não dá acesso a nada.
+  const newPid = () => { const a = 'abcdefghijklmnopqrstuvwxyz0123456789', v = crypto.getRandomValues(new Uint32Array(27)); return 'q' + [...v].map(x => a[x % 36]).join(''); };
+  if (!save.pid) { save.pid = newPid(); save.sec = 1; persist(); }
   if (!save.pname) { save.pname = 'Jogador' + (1000 + Math.floor(Math.random() * 9000)); persist(); }
   save.ach = save.ach || {}; save.nh = save.nh || {}; save.hw = save.hw || {}; save.rst = save.rst || 0;
   async function api(action, data) { const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 15000); try { const r = await fetch(API, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + AKEY, apikey: AKEY }, body: JSON.stringify(Object.assign({ action, player: save.pid }, data || {})) }); const j = await r.json(); return j; } catch (e) { return { err: 'net' }; } finally { clearTimeout(tm); } }
@@ -633,7 +635,7 @@
   const CK = { st: 'off', ready: false, busy: false, t: 0, last: '' };
   const enc = o => { const u = new TextEncoder().encode(JSON.stringify(o)); let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(b); };
   const dec = b => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
-  const CKEYS = ['stars', 'wins', 'coins', 'skins', 'skin', 'cHue', 'cAnim', 'ach', 'nh', 'hl', 'hw', 'ow', 'xw', 'tips', 'custom', 'dly', 'got', 'pid', 'pname', 'pgName', 'nameReg', 'wipeAt', 'cvs', 'cv', 'cvCol', 'cvPat', 'cvEd'];
+  const CKEYS = ['stars', 'wins', 'coins', 'skins', 'skin', 'cHue', 'cAnim', 'ach', 'nh', 'hl', 'hw', 'ow', 'xw', 'tips', 'custom', 'dly', 'got', 'pid', 'sec', 'pname', 'pgName', 'nameReg', 'wipeAt', 'cvs', 'cv', 'cvCol', 'cvPat', 'cvEd'];
   function cloudPack() { const o = { v: 1 }; for (const k of CKEYS) if (save[k] !== undefined) o[k] = save[k]; return o; }
   function cloudMerge(c) {
     if (!c || c.v !== 1) return false; const first = !save.ckBase, before = JSON.stringify(cloudPack()), un = (a, b) => Object.assign({}, b || {}, a || {});
@@ -650,7 +652,8 @@
     { const del = save.ckDel || []; for (const x of (c.custom || []).map(itMig)) { const k = save.custom.findIndex(y => y.id === x.id || (x.code && y.code === x.code)); if (k >= 0) { if ((x.t || 0) > (save.custom[k].t || 0) && !(ED && ED.id === save.custom[k].id)) save.custom[k] = x; } else if ((first || !(del.includes(x.id) || del.includes(x.code))) && save.custom.length < 60) save.custom.push(x); } }
     if (c.dly && c.dly.last > (save.dly.last || '')) save.dly = c.dly;
     // celular novo: volta a ser o mesmo jogador (mesmas fases publicadas)
-    if (first && c.pid && c.pid !== save.pid) { save.pid = c.pid; save.pname = c.pname; save.pgName = c.pgName; save.nameReg = c.nameReg; delete save.pidNext; }
+    // ou: outro aparelho desta conta já trocou o código secreto, então usa o novo
+    if (c.pid && c.pid !== save.pid && (first || (c.sec && !save.sec))) { save.pid = c.pid; save.sec = c.sec || 0; delete save.pub; save.pname = c.pname; save.pgName = c.pgName; save.nameReg = c.nameReg; delete save.pidNext; }
     return JSON.stringify(cloudPack()) !== before;
   }
   function cloudStart() {
@@ -702,12 +705,13 @@
   }
   async function flushWins() { const q = save.pendW || []; if (!q.length) return; save.pendW = []; persist(); for (const p of q) { const r = await api('win', { id: p.id, m: p.m }); if (r && r.err === 'net') { save.pendW.push(p); continue; } if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[p.id]) { const g = Math.max(2, commReward(p.meta) - (p.hn || 0) * 4); save.coins += g; toast(T('gain').replace('{n}', g)); } save.ow[p.id] = 1; if (p.meta.hardcore) save.hw[p.id] = 1; } } persist(); updCoins(); }
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
+  function profId() { const e = $('profId'); e.textContent = save.pub ? T('pid') + ': ' + save.pub : ''; e.onclick = () => { if (!save.pub) return; copyText(save.pub); toast(T('idCopied')); sfx.click(); }; }
   async function rotateId() {
-    if (!save.pidNext) { const a = 'abcdefghijklmnopqrstuvwxyz0123456789', v = crypto.getRandomValues(new Uint32Array(27)); save.pidNext = 'q' + [...v].map(x => a[x % 36]).join(''); persist(); }
-    const r = await api('rotate', { to: save.pidNext }); if (!r || !r.ok) return false; save.pid = save.pidNext; delete save.pidNext; persist(); return true;
+    if (!save.pidNext) { save.pidNext = newPid(); persist(); } const de = save.pid, to = save.pidNext;
+    const r = await api('rotate', { to }); if (!r || !r.ok || save.pid !== de) return false; save.pid = to; save.sec = 1; delete save.pidNext; delete save.pub; persist(); return true;
   }
-  async function achRemote() { let r = await api('me'); if (r && r.rotate && await rotateId()) r = await api('me'); claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } coverSync(); if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); if (r.published >= 10) unlock('arquiteto'); } }
-  setTimeout(() => { achCheck(); achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
+  async function achRemote() { if (!save.sec) await rotateId(); const r = await api('me'); if (r && r.pub && r.pub !== save.pub) { save.pub = r.pub; persist(); if (screen === 'prof') profId(); } claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } coverSync(); if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); if (r.published >= 10) unlock('arquiteto'); } }
+  setTimeout(async () => { achCheck(); await achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 
   // miniatura da fase (desenhada com as texturas do jogo, sem a solucao)
@@ -854,7 +858,7 @@
     const row = (k, v) => '<div class="mi"><div class="nm">' + T(k) + '</div><b style="font-size:18px">' + v + '</b></div>';
     $('tProf').textContent = T('prof'); profCover(); $('profName').textContent = save.pname; if (save.pro) $('profName').insertAdjacentHTML('beforeend', SELO); ckUi(); $('profBack').textContent = T('back');
     const base = row('pBeat', beat + '/' + LV.TOTAL) + row('pStars', st + '/' + LV.TOTAL * 3) + row('pAch', Object.keys(save.ach).length + '/' + ACH_ALL.length) + row('pHard', Object.keys(save.hw).length) + row('pExt', Object.keys(save.xw || {}).length);
-    $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); $('profId').textContent = T('pid') + ': ' + save.pid; $('profId').onclick = () => { copyText(save.pid); toast(T('idCopied')); sfx.click(); }; screen = 'prof'; show('sProf');
+    $('profStats').innerHTML = base + row('pPub', '...') + row('pPlays', '...'); profId(); screen = 'prof'; show('sProf');
     const r = await api('me'); if (screen !== 'prof') return;
     $('profStats').innerHTML = base + row('pPub', r.err ? '-' : r.published) + row('pPlays', r.err ? '-' : (r.totalPlays != null ? r.totalPlays : r.maxPlays));
   }
@@ -945,7 +949,7 @@
     capP: [['Ring', 'Stars'], ['Mountain', 'Moon'], ['Gem', 'Shine'], ['Iris', 'Pupil', 'Eye'], ['Stripes', 'Light', 'Tower'], ['Feathers', 'Eyes', 'Beak'], ['Skin', 'Eyes', 'Belly'], ['Fur', 'Eyes'], ['Fur', 'Eyes', 'Nose'], ['Hood', 'Eyes'], ['Metal', 'Eyes', 'Detail'], ['Armor', 'Eyes', 'Mask'], ['Skin', 'Eyes', 'Horns'], ['Disc', 'Stars'], ['Helm', 'Eyes', 'Crown']],
     capE: ['Plain', 'Stripes', 'Scales', 'Spots', 'Checks', 'Zigzag', 'Dots', 'Cracks', 'Waves', 'Stars', 'Spikes', 'Half'], capF: ['Disc', 'Plain', 'Rays', 'Rings', 'Diamond', 'Bands', 'Grid', 'Stars', 'Sun', 'Mountains', 'Rain', 'Target'], capM: ['None', 'Simple', 'Double', 'Corners', 'Dashed', 'Studs', 'Gem', 'Crown', 'Flames', 'Steps'] });
   save.cvs = save.cvs || []; save.cvCol = (save.cvCol || []).filter(CP.dec); save.cvPat = (save.cvPat || []).filter(q => q[0] > 0 && q[0] < CP.NE && q[1]); save.cvEd = save.cvEd || {};
-  if (!CP.dec(save.cv)) save.cv = CP.free(save.pid);
+  if (!CP.dec(save.cv)) save.cv = CP.free(save.pname);
   const ownCap = i => !CP.CAPAS[i].p || save.cvs.includes(CP.CAPAS[i].k);
   const coverOf = lv => CP.dec(lv.cover) ? lv.cover : CP.free(lv.author);
   function whoRow(lv) { const d = document.createElement('div'); d.className = 'by'; d.appendChild(CP.view(coverOf(lv))); const b = document.createElement('b'); b.textContent = lv.author; d.appendChild(b); if (lv.pro) d.insertAdjacentHTML('beforeend', SELO); return d; }
