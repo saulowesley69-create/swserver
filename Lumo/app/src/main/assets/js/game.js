@@ -106,7 +106,7 @@
   function toast(msg) { const t = $('toast'); t.classList.toggle('up', screen === 'editor'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
   let hintsN = 0, goalWarned = false, orbPrev = false, wipeArmed = false, setFrom = 'title', mode = 'main', ED = null, tested = null;
   function applyLang() {
-    $('tSub').textContent = T('sub'); $('bShopT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').innerHTML = '<img class="ic" src="img/ui/ic_comunidade.png" alt="">' + T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('store'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
+    $('tSub').textContent = T('sub'); $('bShopT').textContent = T('store'); livesUi(); $('bPlay').textContent = starsOf(0) ? T('cont') : T('play'); $('bLevels').textContent = T('levels'); $('bCreate').textContent = T('create'); $('bComm').innerHTML = '<img class="ic" src="img/ui/ic_comunidade.png" alt="">' + T('comm'); try { $('bProf').textContent = T('prof'); $('bShopT').textContent = T('store'); updCoins(); } catch (e) { } $('tMy').textContent = T('mine'); $('bNew').textContent = T('newLevel'); $('bImport').textContent = T('importCode'); $('bDown').textContent = T('dlB'); $('myback').textContent = T('back'); $('edName').placeholder = T('edTitle'); $('bCodePaste').textContent = T('paste'); $('bCodeCancel').textContent = T('cancel'); $('bWinBack').textContent = T('backTo'); $('tLevels').textContent = T('levels'); $('lvback').textContent = T('back');
     $('tUndo').textContent = T('undo'); $('tReset').textContent = T('reset'); $('tHint').textContent = T('hint'); $('tWin').textContent = T('win'); $('bNext').textContent = T('next'); $('bAgain').textContent = T('again');
     $('tPause').textContent = T('pause'); $('bResume').textContent = T('resume'); $('bToLevels').textContent = T('levels'); $('bToTitle').textContent = T('title');
     volUi(); $('bVibr').textContent = save.vibr !== false ? T('vibOn') : T('vibOff'); $('bLang').textContent = T('langBtn'); $('tSet').textContent = T('settings'); $('bSettings').textContent = T('settings'); $('bToSet').textContent = T('settings'); $('setback').textContent = T('back'); $('bPriv').textContent = T('priv'); $('bWipe').textContent = wipeArmed ? T('wipeAsk') : T('wipe'); $('tVer').textContent = T('ver'); $('bTut').textContent = T('replayTut'); document.documentElement.lang = save.lang === 'pt' ? 'pt-BR' : 'en'; updateHud();
@@ -195,13 +195,17 @@
     if (k < a.length && k < b.length) { const da = [Math.sign(a[k][0] - a[k - 1][0]), Math.sign(a[k][1] - a[k - 1][1])], db = [Math.sign(b[k][0] - b[k - 1][0]), Math.sign(b[k][1] - b[k - 1][1])]; if (da[0] === db[0] && da[1] === db[1]) acc += Math.min(Math.abs(a[k][0] - a[k - 1][0]) + Math.abs(a[k][1] - a[k - 1][1]), Math.abs(b[k][0] - b[k - 1][0]) + Math.abs(b[k][1] - b[k - 1][1])); } return acc; }
   function distOn(e, p) { const P = e.pts; for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k]; const onX = Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(p[0] - a[0]) < 1e-6 && p[1] >= Math.min(a[1], b[1]) - 1e-6 && p[1] <= Math.max(a[1], b[1]) + 1e-6, onY = Math.abs(a[1] - b[1]) < 1e-6 && Math.abs(p[1] - a[1]) < 1e-6 && p[0] >= Math.min(a[0], b[0]) - 1e-6 && p[0] <= Math.max(a[0], b[0]) + 1e-6; if (onX || onY) return e.cum[k - 1] + Math.abs(p[0] - a[0]) + Math.abs(p[1] - a[1]); } return -1; }
   function shownLen(e, A) { return Math.min(e.tot, e.base + Math.max(0, A - e.delay)); }
-  function beamPlan(fresh) {
-    const now = performance.now(), A0 = (now - BA.at) * BV / 1000, prev = fresh ? [] : BA.beams, out = [];
-    (sim.beams || []).forEach((pts, i) => { const cum = plen(pts), e = { pts, cum, tot: cum[cum.length - 1], base: 0, delay: 0 };
+  // calcula por onde e quando cada raio cresce (usado nas fases e no editor)
+  function growPlan(beams, prev, A0) {
+    const out = []; (beams || []).forEach((pts, i) => { const cum = plen(pts), e = { pts, cum, tot: cum[cum.length - 1], base: 0, delay: 0 };
       const pv = prev.find(q => q.pts[0][0] === pts[0][0] && q.pts[0][1] === pts[0][1] && pts.length > 1 && q.pts.length > 1 && Math.sign(q.pts[1][0] - q.pts[0][0]) === Math.sign(pts[1][0] - pts[0][0]) && Math.sign(q.pts[1][1] - q.pts[0][1]) === Math.sign(pts[1][1] - pts[0][1]));
       if (pv) e.base = Math.min(prefixLen(pts, pv.pts), shownLen(pv, A0));
       if (i > 0) { for (let j = 0; j < i; j++) { const d = distOn(out[j], pts[0]); if (d >= 0) { e.delay = out[j].delay + Math.max(0, d - out[j].base); break; } } }
       out.push(e); });
+    return out;
+  }
+  function beamPlan(fresh) {
+    const now = performance.now(), out = growPlan(sim.beams, fresh ? [] : BA.beams, (now - BA.at) * BV / 1000);
     BA = { beams: out, at: now }; CR = {};
     for (const k in sim.lit) { const [x, y] = k.split(',').map(Number), c = [x + .5, y + .5]; let best = Infinity; for (const e of out) { const d = distOn(e, c); if (d >= 0) best = Math.min(best, d <= e.base ? 0 : e.delay + d - e.base); } CR[k] = now + (best === Infinity ? 0 : best) * 1000 / BV; }
     let mx = 0; for (const e of out) mx = Math.max(mx, e.delay + e.tot - e.base); return mx * 1000 / BV;
@@ -396,6 +400,8 @@
     edWin: 'You beat it!', edWinS: 'Level saved. You used {a} moves in {b}s.', edBackEd: 'Back to editor', edNeedPass: 'You need to beat the level before posting.', edNowPost: 'You can post this level now!', edSaved: 'Draft saved', edNeedB: 'Door without a button: it will never open.', edNeedT: 'Barrier without a switch: it will not change.', edGone: 'This level is no longer in the community. Post it again.',
     ct_b: 'Basic', ct_m: 'Mirrors', ct_c: 'Path', ct_k: 'Machines', 'n_#': 'Wall', n_c: 'Crystal', n_o: 'Trap', n_emit: 'Emitter', n_G: 'Receiver', n_f1: 'Fixed', n_r1: 'Turning', n_S: 'Double', 'n_>': 'One-way', n_R: 'Turner', n_P: 'Blue portal', n_Q: 'Orange portal', n_b: 'Button', n_D: 'Door', n_T: 'Switch', n_E: 'Green gate', n_F: 'Purple gate', n_X: 'Dbl crystal',
     'h_#': 'Wall: stops the light. Drag your finger to draw many.', h_c: 'Crystal: the light must pass through all of them.', h_o: 'Trap: if the light touches it, it goes out.', h_emit: 'Emitter: where light starts. Goes on the border; tap again to turn.', h_G: 'Receiver: the light must end here.', h_f1: 'Fixed mirror: nobody can remove it. Tap again to flip.', h_r1: 'Mirror the player can turn. Tap again to flip.', h_S: 'Double mirror: splits the light in two.', 'h_>': 'One-way: light only passes this way. Tap again to turn.', h_R: 'Turner: turns the light to the right.', h_P: 'Blue portal: place two.', h_Q: 'Orange portal: place two.', h_b: 'Button: light on it opens the door.', h_D: 'Door: opened by the button.', h_T: 'Switch: swaps green and purple gates.', h_E: 'Green gate: closes when the switch is on.', h_F: 'Purple gate: opens when the switch is on.', h_X: 'Double crystal: needs light from two sides.', h_move: 'Drag a piece to another tile.', h_erase: 'Tap or drag to erase pieces.' });
+  Object.assign(TXT.pt, { dlB: 'Baixar as postadas', dlOk: '{n} fases baixadas!', dlOne: '1 fase baixada!', dlAll: 'Todas as que você postou já estão aqui.', dlNone: 'Você ainda não postou nenhuma fase.' });
+  Object.assign(TXT.en, { dlB: 'Get my posted', dlOk: '{n} levels downloaded!', dlOne: '1 level downloaded!', dlAll: 'All your posted levels are already here.', dlNone: 'You have not posted any level yet.' });
   const newId = () => 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
   function itMig(it) { // fases de versões antigas ganham id fixo (o mesmo em qualquer aparelho) e a marca de "já passou"
     if (!it.id) { let h = 5381; for (const ch of String(it.code)) h = (h * 33 ^ ch.charCodeAt(0)) >>> 0; it.id = 'o' + h.toString(36) + String(it.code).length; it.t = it.t || 0; }
@@ -439,6 +445,17 @@
     if (!it.srv) add('danger', T('edDelL'), () => askDel('akLocT', T(it.pub ? 'akLocC' : 'akLocS').replace('{n}', it.n || T('noName')), 'akY', () => { save.ckDel = (save.ckDel || []).concat([it.id, it.code]).filter(Boolean).slice(-160); save.custom = save.custom.filter(c => c.id !== it.id); persist(); closePop('pAsk'); closePop('pMy'); openMy(); }));
     add('alt', T('edClose'), () => closePop('pMy')); openPop('pMy');
   }
+  // guarda neste aparelho uma fase minha que está na comunidade
+  async function srvGet(s) {
+    const q = await api('mycode', { id: s.id }); if (!q || !q.level || !LV.decode(q.level.code).L) return null;
+    let it = save.custom.find(c => c.pub === s.id); if (!it) { it = { id: newId(), n: q.level.name, code: q.level.code, stars: 0, ok: 1, pub: s.id, pubc: q.level.code, st: s.status, pl: s.plays, hc: s.hardcore ? 1 : 0 }; save.custom.push(it); touch(it); } return it;
+  }
+  // botão "Baixar minhas fases": pega de uma vez todas as que postei e não estão aqui
+  async function srvAll(b) {
+    if (b.disabled) return; b.disabled = true; let n = 0, bad = 0, cheio = 0, r = null;
+    try { r = await api('mine'); if (r && r.levels) for (const s of r.levels) { if (save.custom.some(c => c.pub === s.id)) continue; if (save.custom.length >= MAXC) { cheio = 1; break; } if (await srvGet(s)) n++; else bad++; } } finally { b.disabled = false; }
+    toast(!r || !r.levels || (bad && !n) ? T('offline') : cheio ? T('limit') : n ? T(n === 1 ? 'dlOne' : 'dlOk').replace('{n}', n) : T(r.levels.length ? 'dlAll' : 'dlNone')); if (n && screen === 'my') openMy();
+  }
   // traz do servidor a situação de cada fase postada, e mostra as que só existem na comunidade (celular novo)
   async function myPubLoad() {
     const r = await api('mine'); if (!r || !r.levels) return; const by = new Map(r.levels.map(l => [l.id, l])); let ch = false;
@@ -450,8 +467,7 @@
       const row = nel('div', 'mi my srv'), top = nel('div', 'mytop'), nm = nel('div', 'nm'), th = nel('canvas', 'thumb'), bar = nel('div', 'mybar'); th.width = th.height = 168; try { const d = LV.decode(s.thumb, { puzzle: true }); if (d.L) drawThumb(th, d.L); } catch (e) { }
       nm.append(nel('span', '', s.name), nel('span', 'tag st ' + s.status, T(TAGT[s.status] || 'stPend')), nel('small', '', T('edPlaysS').replace('{n}', s.plays))); top.append(th, nm, icBtn('g', 'pontos', '', () => itMenu({ srv: 1, id: '', n: s.name, pub: s.id })));
       bar.append(icBtn('g', 'editar', T('edEdit'), async b => {
-        if (save.custom.length >= MAXC) { toast(T('limit')); return; } b.disabled = true; const q = await api('mycode', { id: s.id }); b.disabled = false; if (!q || !q.level || !LV.decode(q.level.code).L) { toast(T('offline')); return; }
-        let it = save.custom.find(c => c.pub === s.id); if (!it) { it = { id: newId(), n: q.level.name, code: q.level.code, stars: 0, ok: 1, pub: s.id, pubc: q.level.code, st: s.status, pl: s.plays, hc: s.hardcore ? 1 : 0 }; save.custom.push(it); touch(it); } edOpen(it.id);
+        if (save.custom.length >= MAXC) { toast(T('limit')); return; } b.disabled = true; const it = await srvGet(s); b.disabled = false; if (!it) { toast(T('offline')); return; } edOpen(it.id);
       })); row.append(top, bar); box.append(row);
     }
   }
@@ -479,6 +495,7 @@
   $('bCreate').onclick = () => { ac(); sfx.click(); openMy(); };
   $('myback').onclick = () => { sfx.click(); toTitle(); };
   $('bNew').onclick = () => { sfx.click(); if (save.custom.length >= MAXC) { toast(T('limit')); return; } edOpen(null); };
+  $('bDown').onclick = () => { sfx.click(); srvAll($('bDown')); };
   $('bImport').onclick = () => { sfx.click(); showCode('import', ''); };
   $('bCodeOk').onclick = () => { sfx.click(); if (codeMode === 'show') closeCode(); else doImportCode(); };
   $('bCodeCancel').onclick = () => { sfx.click(); closeCode(); };
@@ -503,7 +520,7 @@
     ED = Object.assign(e, { id: it ? it.id : null, name: it ? (it.n === T('noName') ? '' : it.n || '') : '', tool: '#', cat: 'b', base: null, tip: 'h_#' }); if (it && it.code) { const d = LV.decode(it.code); if (d.L) ED.base = JSON.stringify(edDr(edFromL(d.L))); }
     ED.hist = [JSON.stringify(edDr(ED))]; ED.hi = 0; openEditor();
   }
-  function openEditor() { screen = 'editor'; show('sEd'); $('edName').value = ED.name; edTray(); edRender(); }
+  function openEditor() { screen = 'editor'; EB = null; show('sEd'); $('edName').value = ED.name; edTray(); edRender(); }
   // guarda sozinho a cada mudança: fechar o jogo ou voltar não perde nada
   function edSave() {
     const s = JSON.stringify(edDr(ED)); let it = ED.id && itBy(ED.id);
@@ -537,11 +554,21 @@
     // cores escolhidas ainda carregando: desenha de novo quando chegarem
     const w8 = [['piso', ED.ck], ['parede', ED.cj]].filter(q => q[1] && !blk(q[0], q[1])).map(q => BLK[q[0] + '_' + q[1]]).filter(Boolean); if (w8.length) Promise.all(w8.map(im => im.decode().catch(() => 0))).then(() => { if (screen === 'editor') setTimeout(edRender, 30); });
     drawBoard(g, l, cs, 0, 0, .95);
-    // prévia ao vivo: por onde a luz passa agora, sem nenhum espelho do jogador
-    try { const sm = LV.simulate(l, LV.initialM(l)); for (const [w, c] of [[.2, 'rgba(70,210,255,.28)'], [.08, 'rgba(120,235,255,.9)'], [.03, '#fff']]) { g.strokeStyle = c; g.lineWidth = cs * w; g.lineCap = 'butt'; for (const b of sm.beams || []) { g.beginPath(); b.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0] * cs, q[1] * cs)); g.stroke(); } } } catch (e) { }
-    { const s = ED.src; g.save(); g.translate((s.x + .5) * cs, (s.y + .5) * cs); g.rotate(s.d * Math.PI / 2); g.fillStyle = '#fff'; g.strokeStyle = '#070918'; g.lineWidth = 2; g.beginPath(); g.moveTo(cs * .46, 0); g.lineTo(cs * .2, -cs * .18); g.lineTo(cs * .2, cs * .18); g.closePath(); g.stroke(); g.fill(); g.restore(); }
-    if (edDrag && edDrag.mv) { const [x, y] = edDrag.at; g.strokeStyle = '#ffd84a'; g.lineWidth = 3; g.strokeRect(x * cs + 1.5, y * cs + 1.5, cs - 3, cs - 3); g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([4, 4]); g.strokeRect(edDrag.from[0] * cs + 1.5, edDrag.from[1] * cs + 1.5, cs - 3, cs - 3); g.setLineDash([]); }
+    // o tabuleiro fica guardado; a luz é desenhada por cima a cada quadro, crescendo igual nas fases
+    if (!edBase) edBase = document.createElement('canvas'); edBase.width = cv2.width; edBase.height = cv2.height; edBase.getContext('2d').drawImage(cv2, 0, 0);
+    let bm = []; try { bm = LV.simulate(l, LV.initialM(l)).beams || []; } catch (e) { }
+    const now = performance.now(); EB = { beams: growPlan(bm, EB ? EB.beams : [], EB ? (now - EB.at) * BV / 1000 : 0), at: now, k: k, l }; edDraw(now);
     edTip();
+  }
+  let edBase = null, edOff = null, EB = null;
+  function edDraw(now) {
+    if (!ED || !EB || !edBase) return; const cv2 = $('edCv'), g = cv2.getContext('2d'), cs = edCs, l = EB.l, A = (now - EB.at) * BV / 1000, pal = skinPal();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(edBase, 0, 0);
+    if (!edOff) edOff = document.createElement('canvas'); if (edOff.width !== l.w * PX || edOff.height !== l.h * PX) { edOff.width = l.w * PX; edOff.height = l.h * PX; }
+    const o = edOff.getContext('2d'); o.setTransform(PX, 0, 0, PX, 0, 0); o.clearRect(0, 0, l.w, l.h); for (const be of EB.beams) { const pts = clipPts(be, A); if (pts.length > 1) beamPx(o, pts, shownLen(be, A) < be.tot, now, pal, 0); }
+    g.globalCompositeOperation = 'lighter'; g.drawImage(edOff, 0, 0, cv2.width, cv2.height); g.globalCompositeOperation = 'source-over'; g.setTransform(EB.k, 0, 0, EB.k, 0, 0);
+    if (artOk) { g.save(); g.scale(cs, cs); for (const f of l.fixed) { g.save(); g.translate(f.x, f.y); mirrorSprite(g, f.t, 1, .62); g.restore(); } for (const q of l.rot) { g.save(); g.translate(q.x, q.y); mirrorSprite(g, q.t, 2, .62); g.restore(); } spr(g, TINT.emitter[skinIdx()] || IMG.emitter, l.src.x + .5, l.src.y + .5, 1, l.src.d * Math.PI / 2); g.restore(); }
+    if (edDrag && edDrag.mv) { const [x, y] = edDrag.at; g.strokeStyle = '#ffd84a'; g.lineWidth = 3; g.strokeRect(x * cs + 1.5, y * cs + 1.5, cs - 3, cs - 3); g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([4, 4]); g.strokeRect(edDrag.from[0] * cs + 1.5, edDrag.from[1] * cs + 1.5, cs - 3, cs - 3); g.setLineDash([]); }
   }
   function srcOpts(x, y) { const o = []; if (x === 0) o.push(0); if (y === 0) o.push(1); if (x === ED.w - 1) o.push(2); if (y === ED.h - 1) o.push(3); return o; }
   function edEmit(x, y) { const o = srcOpts(x, y); if (!o.length) { toast(T('borderOnly')); sfx.err(); return; } const me = x === ED.src.x && y === ED.src.y; ED.src = { x, y, d: me ? o[(o.indexOf(ED.src.d) + 1) % o.length] : o.includes(ED.src.d) ? ED.src.d : o[0] }; ED.g[y][x] = ''; }
@@ -1255,6 +1282,17 @@
     if (kind === 2) { c.fillStyle = '#7a5410'; c.strokeStyle = '#ffe9a8'; c.lineWidth = .03; c.beginPath(); c.arc(.5, .5, .09, 0, 6.283); c.fill(); c.stroke(); }
     c.restore();
   }
+  // o raio em pixel art: brilho, miolo branco e pontinhos correndo
+  function beamPx(c, pts, grow, now, pal, wv) {
+    c.save(); c.globalCompositeOperation = 'lighter';
+    const seg = (a, b, w, col, al) => { const h = w / 2, x0 = Math.round(Math.min(a[0], b[0]) * PX - h), x1 = Math.round(Math.max(a[0], b[0]) * PX + h), y0 = Math.round(Math.min(a[1], b[1]) * PX - h), y1 = Math.round(Math.max(a[1], b[1]) * PX + h); c.globalAlpha = al; c.fillStyle = col; c.fillRect(x0 / PX, y0 / PX, (x1 - x0) / PX, (y1 - y0) / PX); };
+    for (const [w, col, al] of [[12 + wv * 2, pal[0], .22], [8, pal[0], .45], [4, pal[1], .95], [2, '#ffffff', 1]]) for (let k = 1; k < pts.length; k++) seg(pts[k - 1], pts[k], w, col, al);
+    if (grow) { const tp = pts[pts.length - 1], q = 6 + 2 * Math.sin(now / 40); c.globalAlpha = .9; c.fillStyle = '#fff'; c.fillRect(Math.round(tp[0] * PX - q / 2), Math.round(tp[1] * PX - q / 2), q, q); c.globalAlpha = .35; c.fillStyle = pal[0]; c.fillRect(Math.round(tp[0] * PX - q), Math.round(tp[1] * PX - q), q * 2, q * 2); }
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#fff';
+    let tot = 0; const sl = []; for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); sl.push(l); tot += l; }
+    for (let d = (timeT * 2.6) % .8; d < tot; d += .8) { let r = d, k = 0; while (k < sl.length && r > sl[k]) { r -= sl[k]; k++; } if (k >= sl.length) break; const f = r / (sl[k] || 1), qx = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, qy = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f; pxr(c, Math.round(qx * PX) - 1, Math.round(qy * PX) - 1, 2, 2); }
+    c.restore();
+  }
   function draw(now) {
     timeT = now / 1000; mctx.setTransform(dpr, 0, 0, dpr, 0, 0); mctx.clearRect(0, 0, W, H);
     if (!L || (screen !== 'game' && screen !== 'win' && screen !== 'pause' && screen !== 'out')) return;
@@ -1284,14 +1322,7 @@
     const BAa = (now - BA.at) * BV / 1000;
     for (const be of BA.beams) { const pts = clipPts(be, BAa), grow = shownLen(be, BAa) < be.tot;
     if (pix && pts.length > 1) {
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; const wv = won ? 1 + (Math.sin((now - winAt) / 120) > 0 ? 2 : 0) : 0;
-      const seg = (a, b, w, col, al) => { const h = w / 2, x0 = Math.round(Math.min(a[0], b[0]) * PX - h), x1 = Math.round(Math.max(a[0], b[0]) * PX + h), y0 = Math.round(Math.min(a[1], b[1]) * PX - h), y1 = Math.round(Math.max(a[1], b[1]) * PX + h); ctx.globalAlpha = al; ctx.fillStyle = col; ctx.fillRect(x0 / PX, y0 / PX, (x1 - x0) / PX, (y1 - y0) / PX); };
-      for (const [w, col, al] of [[12 + wv * 2, pal[0], .22], [8, pal[0], .45], [4, pal[1], .95], [2, '#ffffff', 1]]) for (let k = 1; k < pts.length; k++) seg(pts[k - 1], pts[k], w, col, al);
-      if (grow) { const tp = pts[pts.length - 1], q = 6 + 2 * Math.sin(now / 40); ctx.globalAlpha = .9; ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(tp[0] * PX - q / 2), Math.round(tp[1] * PX - q / 2), q, q); ctx.globalAlpha = .35; ctx.fillStyle = pal[0]; ctx.fillRect(Math.round(tp[0] * PX - q), Math.round(tp[1] * PX - q), q * 2, q * 2); }
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
-      let tot = 0; const sl = []; for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); sl.push(l); tot += l; }
-      for (let d = (timeT * 2.6) % .8; d < tot; d += .8) { let r = d, k = 0; while (k < sl.length && r > sl[k]) { r -= sl[k]; k++; } if (k >= sl.length) break; const f = r / (sl[k] || 1), qx = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, qy = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f; pxr(ctx, Math.round(qx * PX) - 1, Math.round(qy * PX) - 1, 2, 2); }
-      ctx.restore();
+      beamPx(ctx, pts, grow, now, pal, won ? 1 + (Math.sin((now - winAt) / 120) > 0 ? 2 : 0) : 0);
     } else if (pts.length > 1) {
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); };
       const k = won ? 1 + .25 * Math.sin((now - winAt) / 120) : 1; ctx.strokeStyle = pal[0]; ctx.globalAlpha = .22; ctx.lineWidth = .34 * k; path(); ctx.stroke(); ctx.globalAlpha = .5; ctx.lineWidth = .15; path(); ctx.stroke(); ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = .05; path(); ctx.stroke();
@@ -1314,7 +1345,7 @@
     // dica de texto
     if (tipTxt && now < tipUntil) { const ctx = mctx; ctx.save(); ctx.font = '700 14px "Trebuchet MS",system-ui,sans-serif'; ctx.textAlign = 'center'; const words = tipTxt.split(' '), lines = []; let ln = ''; const mw = Math.min(W - 40, 330); for (const w of words) { const t = ln ? ln + ' ' + w : w; if (ctx.measureText(t).width > mw && ln) { lines.push(ln); ln = w; } else ln = t; } lines.push(ln); const bh = lines.length * 19 + 16, bw = mw + 22, by = Math.max(6, lay.oy - bh - 6); ctx.fillStyle = 'rgba(15,20,50,.92)'; ctx.strokeStyle = 'rgba(255,255,255,.2)'; rr(ctx, W / 2 - bw / 2, by, bw, bh, 14); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#eaf2ff'; lines.forEach((l, k) => ctx.fillText(l, W / 2, by + 24 + k * 19)); ctx.restore(); }
   }
-  function loop(now) { tick(now); draw(now); if (tut && screen === 'game') tutShow(); requestAnimationFrame(loop); }
+  function loop(now) { tick(now); draw(now); if (screen === 'editor') edDraw(performance.now()); if (tut && screen === 'game') tutShow(); requestAnimationFrame(loop); }
   window.__lumo = { get lay() { return lay; }, get mode() { return mode; }, get L() { return L; }, get M() { return M; }, load, tap, giveHint, solve: () => { const s = LV.solutionM(L); for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (!MASK[y][x]) M[y][x] = s[y][x]; else if (MASK[y][x] === 2) M[y][x] = s[y][x]; resolve(false); updateHud(); }, get sim() { return sim; }, res: () => { resolve(false); updateHud(); } };
   applyLang(); requestAnimationFrame(loop); layout();
   new ResizeObserver(layout).observe($('stage'));
