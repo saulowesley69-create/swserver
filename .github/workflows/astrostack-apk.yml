@@ -58,7 +58,9 @@ jobs:
           tag_name: astrostack-v${{ github.run_number }}
           name: AstroStack v0.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          files: AstroStack/AstroStack.apk
+          files: |
+            AstroStack/AstroStack.apk
+            AstroStack/app/build/teste_*.png
           body: |
             Baixe o **AstroStack.apk** abaixo e instale no Android.
             (Se pedir, permita "instalar apps de fontes desconhecidas".)

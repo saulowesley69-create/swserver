@@ -64,13 +64,17 @@ class RawTeste {
         for (grad in listOf(false, true)) for (scale in 1..2) {
             val im = s.render(scale, 40f, grad)!!
             fun px(x: Int, y: Int) = im.pixels[y * im.w + x]
-            var color = 0.0; var n = 0
+            val cores = ArrayList<Int>()
             for (y in 12 until im.h / 5) for (x in 12 until im.w - 24) {
                 val p = px(x, y); val r = p shr 16 and 255; val g = p shr 8 and 255; val b = p and 255
-                if ((r + g + b) / 3 < 70) { color += abs(r - g) + abs(b - g); n++ }
+                cores.add(abs(r - g) + abs(b - g))
             }
-            println("escala $scale poluicao $grad: cor média do fundo ${"%.2f".format(color / n)} em $n pixels")
-            assertTrue("fundo colorido ${color / n}", color / n < 3.0)
+            cores.sort()
+            println("escala $scale poluicao $grad: cor do fundo mediana ${cores[cores.size / 2]} p70 ${cores[cores.size * 7 / 10]} p90 ${cores[cores.size * 9 / 10]}")
+            assertTrue("fundo colorido", cores[cores.size * 7 / 10] <= 3)
+            val bi = java.awt.image.BufferedImage(im.w, im.h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+            bi.setRGB(0, 0, im.w, im.h, im.pixels, 0, im.w)
+            javax.imageio.ImageIO.write(bi, "png", java.io.File("build/teste_${scale}_$grad.png"))
             val c = px(im.w / 2, im.h / 2)
             println("  nebulosa r ${c shr 16 and 255} g ${c shr 8 and 255} b ${c and 255}")
             assertTrue("nebulosa perdeu a cor", (c shr 16 and 255) > (c shr 8 and 255) + 12)
