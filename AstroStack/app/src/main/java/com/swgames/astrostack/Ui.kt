@@ -86,6 +86,7 @@ class AppState {
     var raw by mutableStateOf(false)
     var removeGradient by mutableStateOf(true)
     var redNebula by mutableStateOf(false)
+    var modeName by mutableStateOf("")
     var reports by mutableStateOf<List<CamReport>?>(null)
     var expTest by mutableStateOf("")
     var dither by mutableStateOf(true)
@@ -117,6 +118,7 @@ interface Actions {
     fun useCamera(id: String)
     fun copyReport()
     fun fromGallery()
+    fun findBest()
 }
 
 @Composable
@@ -164,6 +166,8 @@ private fun InvestigateScreen(s: AppState, list: List<CamReport>, a: Actions) {
         Text("Investigar câmera", color = Red, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            ToggleChip("Achar o melhor modo (aponte pro céu, uns 3 min)", true, Modifier.fillMaxWidth()) { a.findBest() }
+            Spacer(Modifier.height(12.dp))
             if (s.expTest.isNotEmpty()) {
                 Text(s.expTest, color = Red, fontSize = 14.sp, lineHeight = 20.sp)
                 Spacer(Modifier.height(12.dp))
@@ -196,7 +200,10 @@ private fun TopBar(s: AppState) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("AstroStack", color = Red, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Column {
+            Text("AstroStack", color = Red, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            if (s.modeName.isNotEmpty()) Text(s.modeName, color = RedSoft, fontSize = 11.sp)
+        }
         Spacer(Modifier.weight(1f))
         if (s.stacked > 0) {
             StatChip("★ ${s.stars}")

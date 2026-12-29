@@ -63,6 +63,11 @@ class MainActivity : ComponentActivity(), Actions {
     private var rawInfo: RawInfo? = null
     private var noNoiseReduction = false
     @Volatile private var useRaw = false
+    /** Foto pronta (JPEG), com o mesmo tratamento da câmera do celular. É o padrão; RAW ganha dele quando ligado. */
+    @Volatile private var useJpeg = true
+    private var jpegSize = Size(1920, 1440)
+    @Volatile private var testing = false
+    private var warm = false
     private var forcedId: String? = null
     private var currentId: String? = null
     @Volatile private var gainR = 2.0f
@@ -128,6 +133,11 @@ class MainActivity : ComponentActivity(), Actions {
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
         }
 
+        getSharedPreferences("modo", MODE_PRIVATE).let { p ->
+            forcedId = p.getString("id", null)
+            useRaw = p.getBoolean("raw", false)
+            useJpeg = p.getBoolean("jpeg", true)
+        }
         setContent { AstroApp(state, this) { textureView } }
 
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -170,7 +180,7 @@ class MainActivity : ComponentActivity(), Actions {
     // Câmera
     @SuppressLint("MissingPermission")
     private fun openCamera() {
-        if (camera != null) return
+        if (camera != null || testing) return
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
         val mgr = getSystemService(CAMERA_SERVICE) as CameraManager
 
@@ -216,16 +226,14 @@ class MainActivity : ComponentActivity(), Actions {
         val yuvSizes = map.getOutputSizes(ImageFormat.YUV_420_888)
         yuvSize = yuvSizes.filter { maxOf(it.width, it.height) <= 2400 }.maxByOrNull { it.width * it.height }
             ?: yuvSizes.minByOrNull { it.width * it.height } ?: Size(1920, 1080)
+        jpegSize = jpegSizeOf(map)
         // RAW: só se o aparelho disser que entrega o sensor puro, num padrão Bayer comum
         val caps = ch.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: intArrayOf()
-        val cfa = ch.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT) ?: -1
-        val bl = ch.get(CameraCharacteristics.SENSOR_BLACK_LEVEL_PATTERN)
-        val wl = ch.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL)
         val rs = map.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width.toLong() * it.height }
         // (alguns aparelhos entregam RAW sem anunciar: se tem tamanho de RAW na lista, vale tentar)
-        if (rs != null && bl != null && wl != null && cfa in 0..3) {
+        if (rs != null && rs.width <= 5000) {
             rawSize = rs
-            rawInfo = RawInfo(cfa, FloatArray(4) { bl.getOffsetForIndex(it and 1, it shr 1).toFloat() }, wl.toFloat())
+            rawInfo = rawInfoOf(ch)
         } else {
             rawSize = null; rawInfo = null; useRaw = false
         }
@@ -234,6 +242,7 @@ class MainActivity : ComponentActivity(), Actions {
         val temRaw = rawInfo != null
         val rawOn = useRaw
         onUi { state.rawOk = temRaw; state.raw = rawOn }
+        showMode()
         val aspect = yuvSize.width.toFloat() / yuvSize.height
         previewSize = map.getOutputSizes(SurfaceTexture::class.java)
             .filter { it.width <= 1920 && it.height <= 1080 && abs(it.width.toFloat() / it.height - aspect) < 0.05f }
@@ -242,7 +251,7 @@ class MainActivity : ComponentActivity(), Actions {
         setStatus(
             "Pronto. Exposição máxima do seu celular: ${"%.0f".format(maxSec)} s" +
                 (if (!manualOk) "\nAviso: seu celular pode ignorar o modo manual." else "") +
-                (if (temRaw) "\nEsse celular tem RAW! Toque no botão RAW pra usar." else "\nEsse celular não libera RAW pros apps.") +
+                (if (temRaw) "\nEsse celular tem RAW! Toque no botão RAW pra usar." else "\nNovo: em Investigar câmera, toque em Achar o melhor modo.") +
                 "\nApoie o celular firme e aponte pro céu."
         )
 
@@ -257,7 +266,11 @@ class MainActivity : ComponentActivity(), Actions {
                 }
                 override fun onError(cam: CameraDevice, error: Int) {
                     cam.close(); camera = null
-                    setStatus("Erro na câmera ($error)")
+                    if (forcedId != null) {
+                        chooseMode(null, raw = false, jpeg = true)
+                        setStatus("Essa câmera deu erro ($error). Voltei pra normal.")
+                        openCamera()
+                    } else setStatus("Erro na câmera ($error)")
                 }
             }, camHandler)
         } catch (e: Exception) {
@@ -355,10 +368,159 @@ class MainActivity : ComponentActivity(), Actions {
         }
     }
 
+    private fun jpegSizeOf(map: android.hardware.camera2.params.StreamConfigurationMap): Size {
+        val all = map.getOutputSizes(ImageFormat.JPEG)?.toList() ?: return Size(1920, 1080)
+        return all.filter { it.width <= 4700 && abs(it.width.toFloat() / it.height - 4f / 3f) < 0.05f }
+            .maxByOrNull { it.width.toLong() * it.height } ?: all.filter { it.width <= 4700 }.maxByOrNull { it.width.toLong() * it.height } ?: all.last()
+    }
+
+    /** As câmeras escondidas às vezes não dizem o nível de preto: aí vai o mais comum (10 bits). */
+    private fun rawInfoOf(ch: CameraCharacteristics): RawInfo {
+        val cfa = ch.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT)?.takeIf { it in 0..3 } ?: 0
+        val bl = ch.get(CameraCharacteristics.SENSOR_BLACK_LEVEL_PATTERN)
+        val wl = ch.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL) ?: 1023
+        return RawInfo(cfa, FloatArray(4) { bl?.getOffsetForIndex(it and 1, it shr 1)?.toFloat() ?: 64f }, wl.toFloat())
+    }
+
+    private fun showMode() {
+        val t = "Modo: " + (if (useRaw) "RAW" else if (useJpeg) "foto da câmera" else "rápido") + " • câmera ${currentId ?: "?"}"
+        onUi { state.modeName = t }
+    }
+
+    private fun chooseMode(id: String?, raw: Boolean, jpeg: Boolean) {
+        forcedId = id
+        useRaw = raw
+        useJpeg = jpeg
+        getSharedPreferences("modo", MODE_PRIVATE).edit().putString("id", id).putBoolean("raw", raw).putBoolean("jpeg", jpeg).apply()
+    }
+
+    private class Probe(val id: String, val fmt: Int, val label: String) {
+        var stars = -1
+        var note = "não abriu"
+    }
+
+    /** Tira 2 fotos de 8 s em cada jeito possível, conta as estrelas e fica com o melhor. */
+    override fun findBest() {
+        if (state.busy || testing) return
+        val mgr = getSystemService(CAMERA_SERVICE) as CameraManager
+        val list = ArrayList<Probe>()
+        val main = currentId ?: "0"
+        val base = if (main in mgr.cameraIdList) main else "0"
+        list.add(Probe(base, ImageFormat.JPEG, "Foto da câmera"))
+        list.add(Probe(base, ImageFormat.YUV_420_888, "Modo rápido"))
+        for (i in 0..63) try {
+            val c = mgr.getCameraCharacteristics("$i")
+            val sz = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)?.getOutputSizes(ImageFormat.RAW_SENSOR)
+            val exp = c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.upper ?: 0L
+            if (c.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK && exp >= 900_000_000L &&
+                sz != null && sz.any { it.width <= 5000 }) list.add(Probe("$i", ImageFormat.RAW_SENSOR, "RAW câmera $i"))
+        } catch (_: Exception) {}
+        testing = true
+        state.reports = null
+        state.showResult = false
+        state.mode = Mode.LIGHTS
+        state.total = list.size
+        state.done = 0
+        Thread {
+            val gate = java.util.concurrent.CountDownLatch(1)
+            camHandler.post { closeCamera(); gate.countDown() }
+            gate.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            for ((k, p) in list.withIndex()) {
+                if (!testing) break
+                setStatus("Testando ${k + 1} de ${list.size}: ${p.label}…\nCelular parado, apontado pras estrelas.")
+                try { probe(mgr, p) } catch (e: Throwable) { p.note = "erro: ${e.message ?: e.javaClass.simpleName}" }
+                onUi { state.done = k + 1 }
+                Thread.sleep(700)
+            }
+            val done = testing
+            testing = false
+            val best = list.filter { it.stars >= 6 }.maxByOrNull { it.stars }
+            if (done && best != null) chooseMode(if (best.id == "0") null else best.id, best.fmt == ImageFormat.RAW_SENSOR, best.fmt == ImageFormat.JPEG)
+            masterDark = null
+            val txt = "TESTE DE MODOS (8 s, ISO 1600)\n" + list.joinToString("\n") { "• ${it.label}: " + (if (it.stars >= 0) "${it.stars} estrelas, " else "") + it.note } +
+                "\n" + (if (!done) "Teste interrompido." else if (best != null) "Escolhido: ${best.label}" else "Nenhum achou estrelas suficientes. Aponte pra um pedaço limpo do céu e repita.")
+            onUi {
+                state.mode = Mode.IDLE
+                state.darkInfo = null
+                state.expTest = txt
+                if (done) state.reports = buildReports()
+            }
+            camHandler.post { try { openCamera() } catch (e: Exception) { setStatus("Erro ao voltar: ${e.message}") } }
+        }.start()
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun probe(mgr: CameraManager, p: Probe) {
+        val sec = java.util.concurrent.TimeUnit.SECONDS
+        val ch = mgr.getCameraCharacteristics(p.id)
+        val map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return
+        val size = when (p.fmt) {
+            ImageFormat.JPEG -> jpegSizeOf(map)
+            ImageFormat.RAW_SENSOR -> map.getOutputSizes(p.fmt).filter { it.width <= 5000 }.maxByOrNull { it.width.toLong() * it.height } ?: return
+            else -> map.getOutputSizes(p.fmt).filter { maxOf(it.width, it.height) <= 2400 }.maxByOrNull { it.width * it.height } ?: return
+        }
+        val top = ch.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.upper ?: 1_000_000_000L
+        val exp = minOf(8_000_000_000L, top)
+        val rd = ImageReader.newInstance(size.width, size.height, p.fmt, 2)
+        val imgs = java.util.concurrent.LinkedBlockingQueue<Image>()
+        rd.setOnImageAvailableListener({ r -> try { r.acquireNextImage()?.let { imgs.add(it) } } catch (_: Exception) {} }, camHandler)
+        val dev = java.util.concurrent.LinkedBlockingQueue<Any>()
+        var cam: CameraDevice? = null
+        try {
+            mgr.openCamera(p.id, object : CameraDevice.StateCallback() {
+                override fun onOpened(c: CameraDevice) { dev.add(c) }
+                override fun onDisconnected(c: CameraDevice) { c.close(); dev.add("desconectou") }
+                override fun onError(c: CameraDevice, e: Int) { c.close(); dev.add("erro $e") }
+            }, camHandler)
+            val got = dev.poll(8, sec)
+            cam = got as? CameraDevice ?: run { p.note = "não abriu (${got ?: "sem resposta"})"; return }
+            val ses = java.util.concurrent.LinkedBlockingQueue<Any>()
+            cam.createCaptureSession(listOf(rd.surface), object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(s: CameraCaptureSession) { ses.add(s) }
+                override fun onConfigureFailed(s: CameraCaptureSession) { ses.add("recusou") }
+            }, camHandler)
+            val s = ses.poll(8, sec) as? CameraCaptureSession ?: run { p.note = "abriu, mas recusou esse formato"; return }
+            var took = 0.0
+            var real = 0.0
+            var last: Image? = null
+            for (n in 0 until 2) { // a 1ª é pra câmera pegar o ajuste
+                if (!testing) break
+                last?.close(); last = null
+                val b = cam.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
+                b.addTarget(rd.surface)
+                applyManual(b, exp, 1600)
+                if (p.fmt == ImageFormat.JPEG) b.set(CaptureRequest.JPEG_QUALITY, 100.toByte())
+                val t0 = System.nanoTime()
+                s.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureCompleted(x: CameraCaptureSession, r: CaptureRequest, res: TotalCaptureResult) {
+                        real = (res.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 0L) / 1e9
+                    }
+                }, camHandler)
+                last = imgs.poll(30, sec)
+                took = (System.nanoTime() - t0) / 1e9
+                if (last == null) { p.note = "a foto não chegou em 30 s"; return }
+            }
+            val img = last ?: return
+            val raw = if (p.fmt == ImageFormat.RAW_SENSOR) rawInfoOf(ch) else null
+            val f = try {
+                if (raw != null) { val q = img.planes[0]; RawConv.toFrame(q.buffer, img.width, img.height, q.rowStride, raw, gainR, gainB) } else toFrame(img)
+            } finally { img.close() }
+            val (bg, sg) = f.bgStats()
+            f.removeHotPixels(sg)
+            p.stars = StarDetector.detect(f, 5000).size
+            p.note = "demorou %.1f s (diz que fez %.1f s), céu %.1f, ruído %.1f, %dx%d".format(took, real, bg, sg, size.width, size.height) +
+                (if (raw != null) ", preto ${raw.black[0].toInt()} branco ${raw.white.toInt()} cor ${raw.cfa}" else "")
+        } finally {
+            while (true) (imgs.poll() ?: break).close()
+            try { cam?.close() } catch (_: Exception) {}
+            rd.close()
+        }
+    }
+
     override fun useCamera(id: String) {
         if (state.busy) return
-        forcedId = id
-        useRaw = false
+        chooseMode(id, raw = false, jpeg = true)
         state.raw = false
         masterDark = null // cada câmera tem o seu dark
         state.darkInfo = null
@@ -393,6 +555,7 @@ class MainActivity : ComponentActivity(), Actions {
         previewSurface = ps
         val rs = rawSize
         val r = if (useRaw && rs != null) ImageReader.newInstance(rs.width, rs.height, ImageFormat.RAW_SENSOR, 2)
+        else if (useJpeg) ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 2)
         else ImageReader.newInstance(yuvSize.width, yuvSize.height, ImageFormat.YUV_420_888, 2)
         r.setOnImageAvailableListener({ rd -> onImage(rd) }, camHandler)
         reader = r
@@ -407,6 +570,11 @@ class MainActivity : ComponentActivity(), Actions {
                         useRaw = false
                         onUi { state.raw = false }
                         setStatus("A câmera não aceitou o RAW. Voltei pro modo normal.")
+                        try { reader?.close() } catch (_: Exception) {}
+                        createSession(cam)
+                    } else if (useJpeg) {
+                        useJpeg = false
+                        showMode()
                         try { reader?.close() } catch (_: Exception) {}
                         createSession(cam)
                     } else setStatus("Falha ao configurar a câmera.")
@@ -473,13 +641,14 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     override fun toggleRaw() {
-        if (rawInfo == null) { setStatus("Esse celular não libera RAW pros apps. O modo normal continua funcionando."); return }
+        if (rawInfo == null) { setStatus("Essa câmera não libera RAW. Em Investigar câmera tem o Achar o melhor modo, que testa as escondidas."); return }
         if (state.busy) return
         useRaw = !useRaw
         val on = useRaw
         state.raw = on
         masterDark = null // dark de um modo não serve pro outro
         state.darkInfo = null
+        showMode()
         setStatus(if (on) "RAW ligado: direto do sensor, sem o filtro do celular. Demora um pouco mais por foto." else "RAW desligado.")
         camHandler.post {
             val cam = camera ?: return@post
@@ -510,6 +679,7 @@ class MainActivity : ComponentActivity(), Actions {
         target = if (mode == Mode.DARKS) darkFrames else state.frames
         framesTaken = 0
         dithered = false
+        warm = shotExpNs >= 1_000_000_000L
         running = true
         capMode = mode
 
@@ -557,6 +727,7 @@ class MainActivity : ComponentActivity(), Actions {
         val was = running
         running = false
         galleryRun = false
+        testing = false
         capMode = Mode.IDLE
         onUi {
             state.mode = Mode.IDLE
@@ -599,8 +770,13 @@ class MainActivity : ComponentActivity(), Actions {
             b.addTarget(r.surface)
             applyManual(b, shotExpNs, shotIso)
             // o empilhamento já tira o ruído; o filtro do celular apagaria estrela fraca
-            if (noNoiseReduction) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
+            if (useJpeg && !useRaw) b.set(CaptureRequest.JPEG_QUALITY, 100.toByte())
+            else if (noNoiseReduction) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
             s.capture(b.build(), shotCb, camHandler)
+            if (warm) { // a 1ª costuma sair com o tempo da prévia: serve só pra câmera ajustar
+                setStatus("Preparando a câmera (${state.expLabel()})…")
+                return
+            }
             framesTaken++
             val n = framesTaken
             val kind = if (capMode == Mode.DARKS) "Dark" else "Foto"
@@ -614,6 +790,7 @@ class MainActivity : ComponentActivity(), Actions {
     private fun onImage(rd: ImageReader) {
         val img = try { rd.acquireNextImage() } catch (_: Exception) { null } ?: return
         if (!running) { img.close(); return }
+        if (warm) { warm = false; img.close(); captureNext(); return }
         val mode = capMode
         val strength = state.strength
         val grad = state.removeGradient
@@ -630,7 +807,7 @@ class MainActivity : ComponentActivity(), Actions {
                     val st = stacker ?: run {
                         val d = masterDark
                         val use = if (d != null && d.exposureNs == shotExpNs && d.iso == shotIso) d else null
-                        Stacker(frame.w, frame.h, use).also { stacker = it }
+                        Stacker(frame.w, frame.h, use, gallery = useJpeg && !useRaw).also { stacker = it }
                     }
                     val ok = st.add(frame)
                     val bmp = st.render(2, strength, grad, red)?.let { toBitmap(it) }
@@ -696,7 +873,8 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     private fun saveStack(st: Stacker): String {
-        val out = st.render(1, state.strength, state.removeGradient, state.redNebula) ?: return ""
+        val out = try { st.render(1, state.strength, state.removeGradient, state.redNebula) }
+            catch (_: OutOfMemoryError) { st.render(2, state.strength, state.removeGradient, state.redNebula) } ?: return ""
         val bmp = toBitmap(out)
         val name = "AstroStack_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
         return try {
@@ -708,7 +886,7 @@ class MainActivity : ComponentActivity(), Actions {
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("sem acesso à galeria")
             contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-            if (useRaw || galleryStack) saveTiff(st, name.replace(".jpg", ".tif"))
+            if (useRaw || useJpeg || galleryStack) saveTiff(st, name.replace(".jpg", ".tif"))
             name
         } catch (e: Exception) {
             setStatus("Não deu pra salvar: ${e.message}")
@@ -799,12 +977,13 @@ class MainActivity : ComponentActivity(), Actions {
         }
     }
 
-    private fun loadFrame(u: android.net.Uri): Frame {
-        val src = android.graphics.ImageDecoder.createSource(contentResolver, u)
+    private fun loadFrame(u: android.net.Uri): Frame = decodeFrame(android.graphics.ImageDecoder.createSource(contentResolver, u))
+
+    private fun decodeFrame(src: android.graphics.ImageDecoder.Source): Frame {
         val bmp = android.graphics.ImageDecoder.decodeBitmap(src) { d, info, _ ->
             d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
             val big = maxOf(info.size.width, info.size.height)
-            if (big > 2400) d.setTargetSize((info.size.width * 2400L / big).toInt(), (info.size.height * 2400L / big).toInt())
+            if (big > 2100) d.setTargetSize((info.size.width * 2100L / big).toInt(), (info.size.height * 2100L / big).toInt())
         }
         val w = bmp.width
         val h = bmp.height
@@ -839,6 +1018,11 @@ class MainActivity : ComponentActivity(), Actions {
         val w = img.width
         val h = img.height
         val info = rawInfo
+        if (img.format == ImageFormat.JPEG) {
+            val bb = img.planes[0].buffer
+            val bytes = ByteArray(bb.remaining()).also { bb.get(it) }
+            return decodeFrame(android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes)))
+        }
         if (img.format == ImageFormat.RAW_SENSOR && info != null) {
             val p = img.planes[0]
             return RawConv.toFrame(p.buffer, w, h, p.rowStride, info, gainR, gainB)
