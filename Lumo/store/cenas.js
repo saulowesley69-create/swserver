@@ -12,6 +12,6 @@ const css=()=>p.addStyleTag({content:'#achPop,#toast,#tutB,#tutH,.toast{display:
 const novo=async()=>{await p.evaluate(()=>localStorage.clear());await p.goto('http://127.0.0.1:8767/index.html');await p.waitForTimeout(1300);await css()};
 for(const n of [73,88,103,133]){await novo();await p.evaluate(n=>{__lumo.load(n)},n);await p.waitForTimeout(350);await tut();await p.evaluate(()=>__lumo.solve());let q=null;for(let k=0;k<70;k++){const im=await p.screenshot();if(await p.evaluate(()=>document.getElementById('sWin').classList.contains('on')))break;q=im;await p.waitForTimeout(30)}fs.writeFileSync(`/home/claude/loja2/c_f${n+1}_${lg}.png`,q);if(n===73){await p.waitForTimeout(3200);await S('vitoria')}}
 await novo();await p.evaluate(()=>__s.mapa());await p.waitForTimeout(700);await S('mapa');
-await novo();await p.evaluate(()=>__s.editor(28));await p.waitForTimeout(700);await S('editor');
+await novo();await p.evaluate(()=>__s.editor(9));await p.waitForTimeout(700);await S('editor');
 await novo();await p.evaluate(()=>{__s.titulo();__s.prof()});await p.waitForTimeout(600);await S('perfil');
 await c.close()}await b.close()})().catch(e=>{console.log('FALHOU',e.message.slice(0,400))});
