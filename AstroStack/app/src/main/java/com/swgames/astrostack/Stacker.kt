@@ -465,17 +465,38 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             subtractGradient(gg, dw, dh)
             subtractGradient(bb, dw, dh)
         }
-        // Tira o ruído colorido: borra só a cor (2 passadas ≈ gaussiano), mantém o brilho nítido.
-        val cr = max(2, 14 / scale)
+        // Cada canal com o fundo na mesma altura ANTES de mexer na cor (senão o céu inteiro parece colorido)
+        run {
+            val a = median(rr, good); val b = median(gg, good); val c = median(bb, good); val m = (a + b + c) / 3f
+            for (i in 0 until n) { rr[i] += m - a; gg[i] += m - b; bb[i] += m - c }
+        }
+        // Só guarda cor onde existe sinal de verdade (estrela ou nebulosa). No céu vazio a "cor" é só ruído,
+        // e borrar esse ruído virava aquelas manchas roxas e azuis.
         val lum = FloatArray(n) { (rr[it] + gg[it] + bb[it]) / 3f }
-        val dr = boxBlur(boxBlur(FloatArray(n) { rr[it] - lum[it] }, dw, dh, cr), dw, dh, cr)
-        val dg = boxBlur(boxBlur(FloatArray(n) { gg[it] - lum[it] }, dw, dh, cr), dw, dh, cr)
-        val db = boxBlur(boxBlur(FloatArray(n) { bb[it] - lum[it] }, dw, dh, cr), dw, dh, cr)
-        // ruído do brilho: mistura 50% com uma versão levemente borrada
-        val lumSoft = boxBlur(lum, dw, dh, 1)
-        for (i in 0 until n) lum[i] = 0.5f * lum[i] + 0.5f * lumSoft[i]
+        val fine = boxBlur(lum, dw, dh, 1)
+        val wide = boxBlur(boxBlur(lum, dw, dh, max(3, 12 / scale)), dw, dh, max(3, 12 / scale))
+        val far = boxBlur(boxBlur(lum, dw, dh, max(20, 160 / scale)), dw, dh, max(20, 160 / scale))
+        val sf = robustSigma(fine, far, good)
+        val sw = robustSigma(wide, far, good)
+        val star = FloatArray(n) { ((fine[it] - far[it] - 4f * sf) / (5f * sf)).coerceIn(0f, 1f) }
+        val sr = max(1, 6 / scale)
+        val starWide = boxBlur(star, dw, dh, sr)
+        val area = ((2 * sr + 1) * (2 * sr + 1)).toFloat()
+        val mask = FloatArray(n) {
+            val nearStar = (starWide[it] * area / 6f).coerceIn(0f, 1f)
+            val nebula = ((wide[it] - far[it] - 4f * sw) / (5f * sw)).coerceIn(0f, 1f)
+            max(star[it], max(nearStar, nebula))
+        }
+        val cr = max(1, 3 / scale)
+        val dr = boxBlur(FloatArray(n) { rr[it] - lum[it] }, dw, dh, cr)
+        val dg = boxBlur(FloatArray(n) { gg[it] - lum[it] }, dw, dh, cr)
+        val db = boxBlur(FloatArray(n) { bb[it] - lum[it] }, dw, dh, cr)
+        // brilho: nítido nas estrelas, mais liso no céu vazio
+        val lumSoft = boxBlur(fine, dw, dh, 2)
         for (i in 0 until n) {
-            rr[i] = lum[i] + dr[i]; gg[i] = lum[i] + dg[i]; bb[i] = lum[i] + db[i]
+            val m = mask[i]
+            val l = m * (0.7f * lum[i] + 0.3f * fine[i]) + (1f - m) * (0.35f * fine[i] + 0.65f * lumSoft[i])
+            rr[i] = l + dr[i] * m * 1.3f; gg[i] = l + dg[i] * m * 1.3f; bb[i] = l + db[i] * m * 1.3f
         }
 
         // Fundo neutro: iguala a mediana dos 3 canais (tira o tom verde/roxo do céu)
@@ -503,6 +524,22 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             px[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
         }
         return RenderedImage(dw, dh, px)
+    }
+
+    /** Copia a pilha sem nenhum realce (pra salvar em TIFF de 16 bits). */
+    fun writeTiff(out: java.io.OutputStream) = Tiff.write(out, w, h, mr, mg, mb, 40f, 60f)
+
+    private fun robustSigma(a: FloatArray, base: FloatArray, good: BooleanArray): Float {
+        val step = max(1, a.size / 50000)
+        val vals = ArrayList<Float>()
+        var i = 0
+        while (i < a.size) { if (good[i]) vals.add(a[i] - base[i]); i += step }
+        if (vals.isEmpty()) return 1f
+        vals.sort()
+        val med = vals[vals.size / 2]
+        val dev = FloatArray(vals.size) { abs(vals[it] - med) }
+        dev.sort()
+        return max(1.4826f * dev[dev.size / 2], 0.02f)
     }
 
     private fun median(a: FloatArray, good: BooleanArray): Float {

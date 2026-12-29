@@ -33,13 +33,16 @@ jobs:
       - name: Compilar APK
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon 2>&1 | tee build.log || {
+          gradle testDebugUnitTest assembleDebug --no-daemon -i 2>&1 | tee build.log || {
             # Mostra os erros como anotações (dá pra ler pela API pública)
-            grep -E "^e: |error:|What went wrong" -A2 build.log | head -40 | while IFS= read -r l; do
+            grep -E "^e: |error:|What went wrong" -A2 build.log | head -40; grep -E "FAILED|AssertionError|escala|nebulosa" build.log | head -20 | while IFS= read -r l; do
               echo "::error::$l"
             done
             exit 1
           }
+
+      - name: Medidas do teste
+        run: grep -E "escala [0-9]|nebulosa r" build.log | while IFS= read -r l; do echo "::notice::$l"; done
 
       - name: Renomear APK
         run: cp app/build/outputs/apk/debug/app-debug.apk AstroStack.apk

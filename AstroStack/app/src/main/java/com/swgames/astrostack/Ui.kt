@@ -76,10 +76,12 @@ class AppState {
     var expIdx by mutableStateOf(0)
     var isos by mutableStateOf(listOf(1600))
     var isoIdx by mutableStateOf(0)
-    val frameOptions = listOf(5, 10, 20, 30, 50, 100)
+    val frameOptions = listOf(5, 10, 20, 30, 50, 100, 200, 300)
     var framesIdx by mutableStateOf(2)
 
-    var strength by mutableStateOf(50f)
+    var strength by mutableStateOf(40f)
+    var rawOk by mutableStateOf(false)
+    var raw by mutableStateOf(false)
     var removeGradient by mutableStateOf(true)
     var dither by mutableStateOf(true)
     var darkInfo by mutableStateOf<String?>(null)
@@ -102,6 +104,7 @@ interface Actions {
     fun clearDarks()
     fun save()
     fun rerender()
+    fun toggleRaw()
 }
 
 @Composable
@@ -255,6 +258,9 @@ private fun BottomPanel(s: AppState, a: Actions, modifier: Modifier) {
             }
             ToggleChip("Lembrar de mexer", s.dither, Modifier.weight(1f)) {
                 s.dither = !s.dither
+            }
+            ToggleChip(if (s.rawOk) "RAW" else "sem RAW", s.raw, Modifier.weight(0.7f)) {
+                if (!s.busy) a.toggleRaw()
             }
         }
 

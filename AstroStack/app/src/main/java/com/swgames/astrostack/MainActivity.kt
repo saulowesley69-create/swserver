@@ -13,6 +13,8 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.media.AudioManager
 import android.media.Image
 import android.media.ImageReader
@@ -57,6 +59,24 @@ class MainActivity : ComponentActivity(), Actions {
     private var sensorOrientation = 90
     private var maxExposureNs = 1_000_000_000L
     private var maxIso = 3200
+    private var rawSize: Size? = null
+    private var rawInfo: RawInfo? = null
+    private var noNoiseReduction = false
+    @Volatile private var useRaw = false
+    @Volatile private var gainR = 2.0f
+    @Volatile private var gainB = 1.7f
+
+    /** Guarda o equilíbrio de branco (luz do dia) que a própria câmera calculou pro sensor dela. */
+    private val gainsCb = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(s: CameraCaptureSession, req: CaptureRequest, res: TotalCaptureResult) {
+            val g = res.get(CaptureResult.COLOR_CORRECTION_GAINS) ?: return
+            val green = (g.greenEven + g.greenOdd) / 2f
+            if (running || green <= 0f) return // durante a sessão não muda, senão cada foto sai de uma cor
+            val r = g.red / green
+            val b = g.blue / green
+            if (r in 0.5f..5f && b in 0.5f..5f) { gainR = r; gainB = b }
+        }
+    }
 
     private val allExposures = listOf(0.5, 1.0, 2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0, 25.0, 30.0)
 
@@ -175,6 +195,23 @@ class MainActivity : ComponentActivity(), Actions {
         val yuvSizes = map.getOutputSizes(ImageFormat.YUV_420_888)
         yuvSize = yuvSizes.filter { maxOf(it.width, it.height) <= 2400 }.maxByOrNull { it.width * it.height }
             ?: yuvSizes.minByOrNull { it.width * it.height } ?: Size(1920, 1080)
+        // RAW: só se o aparelho disser que entrega o sensor puro, num padrão Bayer comum
+        val caps = ch.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: intArrayOf()
+        val cfa = ch.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT) ?: -1
+        val bl = ch.get(CameraCharacteristics.SENSOR_BLACK_LEVEL_PATTERN)
+        val wl = ch.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL)
+        val rs = map.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width.toLong() * it.height }
+        if (caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW) && rs != null && bl != null && wl != null && cfa in 0..3) {
+            rawSize = rs
+            rawInfo = RawInfo(cfa, FloatArray(4) { bl.getOffsetForIndex(it and 1, it shr 1).toFloat() }, wl.toFloat())
+        } else {
+            rawSize = null; rawInfo = null; useRaw = false
+        }
+        noNoiseReduction = ch.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
+            ?.contains(CaptureRequest.NOISE_REDUCTION_MODE_OFF) == true
+        val temRaw = rawInfo != null
+        val rawOn = useRaw
+        onUi { state.rawOk = temRaw; state.raw = rawOn }
         val aspect = yuvSize.width.toFloat() / yuvSize.height
         previewSize = map.getOutputSizes(SurfaceTexture::class.java)
             .filter { it.width <= 1920 && it.height <= 1080 && abs(it.width.toFloat() / it.height - aspect) < 0.05f }
@@ -183,6 +220,7 @@ class MainActivity : ComponentActivity(), Actions {
         setStatus(
             "Pronto. Exposição máxima do seu celular: ${"%.0f".format(maxSec)} s" +
                 (if (!manualOk) "\nAviso: seu celular pode ignorar o modo manual." else "") +
+                (if (temRaw) "\nEsse celular tem RAW! Toque no botão RAW pra usar." else "\nEsse celular não libera RAW pros apps.") +
                 "\nApoie o celular firme e aponte pro céu."
         )
 
@@ -211,7 +249,9 @@ class MainActivity : ComponentActivity(), Actions {
         st.setDefaultBufferSize(previewSize.width, previewSize.height)
         val ps = Surface(st)
         previewSurface = ps
-        val r = ImageReader.newInstance(yuvSize.width, yuvSize.height, ImageFormat.YUV_420_888, 2)
+        val rs = rawSize
+        val r = if (useRaw && rs != null) ImageReader.newInstance(rs.width, rs.height, ImageFormat.RAW_SENSOR, 2)
+        else ImageReader.newInstance(yuvSize.width, yuvSize.height, ImageFormat.YUV_420_888, 2)
         r.setOnImageAvailableListener({ rd -> onImage(rd) }, camHandler)
         reader = r
         try {
@@ -221,7 +261,13 @@ class MainActivity : ComponentActivity(), Actions {
                     startPreview()
                 }
                 override fun onConfigureFailed(s: CameraCaptureSession) {
-                    setStatus("Falha ao configurar a câmera.")
+                    if (useRaw) {
+                        useRaw = false
+                        onUi { state.raw = false }
+                        setStatus("A câmera não aceitou o RAW. Voltei pro modo normal.")
+                        try { reader?.close() } catch (_: Exception) {}
+                        createSession(cam)
+                    } else setStatus("Falha ao configurar a câmera.")
                 }
             }, camHandler)
         } catch (e: Exception) {
@@ -248,7 +294,7 @@ class MainActivity : ComponentActivity(), Actions {
             val b = cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
             b.addTarget(ps)
             applyManual(b, minOf(250_000_000L, maxExposureNs), minOf(maxIso, 3200))
-            s.setRepeatingRequest(b.build(), null, camHandler)
+            s.setRepeatingRequest(b.build(), gainsCb, camHandler)
         } catch (e: Exception) {
             setStatus("Erro na prévia: ${e.message}")
         }
@@ -281,6 +327,24 @@ class MainActivity : ComponentActivity(), Actions {
             if (st == null || st.stacked == 0) { setStatus("Ainda não tem nada pra salvar."); return@execute }
             val name = saveStack(st)
             if (name.isNotEmpty()) setStatus("Salvo em Imagens/AstroStack/$name")
+        }
+    }
+
+    override fun toggleRaw() {
+        if (rawInfo == null) { setStatus("Esse celular não libera RAW pros apps. O modo normal continua funcionando."); return }
+        if (state.busy) return
+        useRaw = !useRaw
+        val on = useRaw
+        state.raw = on
+        masterDark = null // dark de um modo não serve pro outro
+        state.darkInfo = null
+        setStatus(if (on) "RAW ligado: direto do sensor, sem o filtro do celular. Demora um pouco mais por foto." else "RAW desligado.")
+        camHandler.post {
+            val cam = camera ?: return@post
+            try { session?.close() } catch (_: Exception) {}
+            session = null
+            try { reader?.close() } catch (_: Exception) {}
+            createSession(cam)
         }
     }
 
@@ -390,6 +454,8 @@ class MainActivity : ComponentActivity(), Actions {
             val b = cam.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
             b.addTarget(r.surface)
             applyManual(b, shotExpNs, shotIso)
+            // o empilhamento já tira o ruído; o filtro do celular apagaria estrela fraca
+            if (noNoiseReduction) b.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
             s.capture(b.build(), null, camHandler)
             framesTaken++
             val n = framesTaken
@@ -497,11 +563,25 @@ class MainActivity : ComponentActivity(), Actions {
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("sem acesso à galeria")
             contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+            if (useRaw) saveTiff(st, name.replace(".jpg", ".tif"))
             name
         } catch (e: Exception) {
             setStatus("Não deu pra salvar: ${e.message}")
             ""
         }
+    }
+
+    /** A pilha sem realce, em 16 bits, pra editar no computador (Siril, GIMP...). */
+    private fun saveTiff(st: Stacker, name: String) {
+        try {
+            val v = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/tiff")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AstroStack")
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return
+            contentResolver.openOutputStream(uri)?.use { o -> val b = java.io.BufferedOutputStream(o, 1 shl 16); st.writeTiff(b); b.flush() }
+        } catch (_: Exception) { /* o JPG já foi salvo */ }
     }
 
     // =====================================================================
@@ -516,6 +596,11 @@ class MainActivity : ComponentActivity(), Actions {
     private fun toFrame(img: Image): Frame {
         val w = img.width
         val h = img.height
+        val info = rawInfo
+        if (img.format == ImageFormat.RAW_SENSOR && info != null) {
+            val p = img.planes[0]
+            return RawConv.toFrame(p.buffer, w, h, p.rowStride, info, gainR, gainB)
+        }
         val yP = img.planes[0]
         val uP = img.planes[1]
         val vP = img.planes[2]
