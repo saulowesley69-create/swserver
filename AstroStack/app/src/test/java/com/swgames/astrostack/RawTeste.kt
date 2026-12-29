@@ -120,3 +120,25 @@ class RawTeste {
         java.io.File("build/teste.tif").writeBytes(o.toByteArray())
     }
 }
+
+class EstrelaPiscandoTeste {
+    /** Estrela que pisca muito não pode virar furo preto no meio. */
+    @Test fun semFuroPreto() {
+        val w = 300; val h = 240; val rnd = Random(5); val pos = Random(8)
+        val st = List(25) { floatArrayOf(25 + pos.nextFloat() * 250, 25 + pos.nextFloat() * 190, 60 + pos.nextFloat() * 400) }
+        val s = Stacker(w, h, null)
+        for (f in 0 until 25) {
+            val a = FloatArray(w * h) { (14 + rnd.nextGaussian() * 2).toFloat() }
+            for (q in st) {
+                val tw = (1 + rnd.nextGaussian() * .35).coerceIn(.3, 2.0).toFloat()
+                for (y in q[1].toInt() - 8..q[1].toInt() + 8) for (x in q[0].toInt() - 8..q[0].toInt() + 8)
+                    a[y * w + x] = (a[y * w + x] + q[2] * tw * exp(-((x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1])) / 6f)).coerceIn(0f, 255f)
+            }
+            s.add(Frame(w, h, a.copyOf(), a.copyOf(), a.copyOf(), a.copyOf()))
+        }
+        assertTrue(s.stacked >= 20)
+        val im = s.render(1, 40f, false)!!
+        for (q in st) for (dy in -1..1) for (dx in -1..1)
+            assertTrue("furo na estrela", (im.pixels[(q[1].toInt() + dy) * w + q[0].toInt() + dx] and 255) > 60)
+    }
+}

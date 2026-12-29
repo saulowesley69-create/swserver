@@ -271,6 +271,11 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
     private val vg = FloatArray(w * h)
     private val vb = FloatArray(w * h)
     private val cnt = ShortArray(w * h)
+    /** Quantas fotos passaram por aqui, mesmo as recusadas: diz se é borda da imagem ou não. */
+    private val cov = ShortArray(w * h)
+    private var skyR = 0f
+    private var skyG = 0f
+    private var skyB = 0f
     private var refStars: List<Star>? = null
     private var prior = Transform.IDENTITY
     var stacked = 0
@@ -322,6 +327,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             t = Aligner.align(ref, stars, prior, w) ?: return false
             prior = t
         }
+        skyR = channelMedian(f.r); skyG = channelMedian(f.g); skyB = channelMedian(f.b)
         accumulate(f, t)
         stacked++
         return true
@@ -350,6 +356,13 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
             }
         }
         for (i in 0 until n) f.lum[i] = 0.299f * f.r[i] + 0.587f * f.g[i] + 0.114f * f.b[i]
+    }
+
+    private fun channelMedian(a: FloatArray): Float {
+        val step = max(1, a.size / 20000)
+        val v = FloatArray(a.size / step) { a[it * step] }
+        v.sort()
+        return v[v.size / 2]
     }
 
     private fun accumulate(f: Frame, t: Transform) {
@@ -383,14 +396,15 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
                     val pg = f.g[i] * w00 + f.g[i + 1] * w10 + f.g[i + w] * w01 + f.g[i + w + 1] * w11
                     val pb = f.b[i] * w00 + f.b[i + 1] * w10 + f.b[i + w] * w01 + f.b[i + w + 1] * w11
                     val n = cnt[o].toInt()
+                    cov[o]++
                     var accept = true
                     if (n >= 3) {
                         tested++
                         val inv = 1f / (n - 1)
-                        // piso no sigma: protege estrelas brilhantes (cintilação) de serem cortadas
-                        val sr = max(sqrt(vr[o] * inv), 2f + 0.05f * abs(mr[o]))
-                        val sg = max(sqrt(vg[o] * inv), 2f + 0.05f * abs(mg[o]))
-                        val sb = max(sqrt(vb[o] * inv), 2f + 0.05f * abs(mb[o]))
+                        // piso no sigma: estrela pisca muito, então quanto mais acima do céu, mais folga
+                        val sr = max(sqrt(vr[o] * inv), 2f + 0.05f * abs(mr[o]) + 0.35f * max(0f, mr[o] - skyR))
+                        val sg = max(sqrt(vg[o] * inv), 2f + 0.05f * abs(mg[o]) + 0.35f * max(0f, mg[o] - skyG))
+                        val sb = max(sqrt(vb[o] * inv), 2f + 0.05f * abs(mb[o]) + 0.35f * max(0f, mb[o] - skyB))
                         if (abs(pr - mr[o]) > kappa * sr || abs(pg - mg[o]) > kappa * sg || abs(pb - mb[o]) > kappa * sb) {
                             accept = false
                             rejected++
@@ -449,7 +463,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
                 if (k > 0) {
                     rr[o] = r / k; gg[o] = g / k; bb[o] = b / k
                 }
-                good[o] = cnt[(y * scale) * w + x * scale] >= minCount
+                good[o] = cov[(y * scale) * w + x * scale] >= minCount
             }
         }
         // Bordas com poucas fotos: preenche com o fundo médio (depois vira preto)
@@ -480,25 +494,47 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
         val far = boxBlur(boxBlur(lum, dw, dh, max(20, 160 / scale)), dw, dh, max(20, 160 / scale))
         val sf = robustSigma(fine, far, good)
         val sw = robustSigma(wide, far, good)
-        val star = FloatArray(n) { ((fine[it] - far[it] - 4f * sf) / (5f * sf)).coerceIn(0f, 1f) }
+        // Cantos claros têm mais ruído que o resto: ali a exigência sobe junto
+        val grain = FloatArray(n) { min(abs(lum[it] - fine[it]), 6f * sf) }
+        val gr = max(8, 40 / scale)
+        val local = boxBlur(boxBlur(grain, dw, dh, gr), dw, dh, gr)
+        val gm = max(median(local, good), 0.01f)
+        for (i in 0 until n) local[i] = (local[i] / gm).coerceIn(1f, 5f)
+        val star = FloatArray(n) { val q = sf * local[it]; ((fine[it] - far[it] - 4f * q) / (5f * q)).coerceIn(0f, 1f) }
         val sr = max(1, 6 / scale)
         val starWide = boxBlur(star, dw, dh, sr)
         val area = ((2 * sr + 1) * (2 * sr + 1)).toFloat()
-        val mask = FloatArray(n) {
+        val mask0 = FloatArray(n) {
             val nearStar = (starWide[it] * area / 6f).coerceIn(0f, 1f)
-            val nebula = ((wide[it] - far[it] - 4f * sw) / (5f * sw)).coerceIn(0f, 1f)
+            val nebula = ((wide[it] - far[it] - 4f * sw * local[it]) / (10f * sw * local[it])).coerceIn(0f, 1f)
             max(star[it], max(nearStar, nebula))
         }
-        val cr = max(1, 3 / scale)
-        val dr = boxBlur(FloatArray(n) { rr[it] - lum[it] }, dw, dh, cr)
-        val dg = boxBlur(FloatArray(n) { gg[it] - lum[it] }, dw, dh, cr)
-        val db = boxBlur(FloatArray(n) { bb[it] - lum[it] }, dw, dh, cr)
+        val mask = boxBlur(boxBlur(mask0, dw, dh, max(1, 3 / scale)), dw, dh, max(1, 3 / scale))
+        // A cor vem da PROPORÇÃO entre os canais numa vizinhança, só do que está acima do céu.
+        // Assim cada estrela tem uma cor só, e ela some junto com o brilho em vez de virar pontinho.
+        val lumBg = median(lum, good)
+        val sig = FloatArray(n) { min(max(0f, fine[it] - far[it] - 2f * sf * local[it]), 12f * sf) }
+        val cr = max(2, 5 / scale)
+        fun soft(a: FloatArray) = boxBlur(boxBlur(a, dw, dh, cr), dw, dh, cr)
+        fun tint(a: FloatArray): FloatArray {
+            val f1 = boxBlur(a, dw, dh, 1)
+            val fa = boxBlur(boxBlur(a, dw, dh, max(20, 160 / scale)), dw, dh, max(20, 160 / scale))
+            val num = soft(FloatArray(n) { (f1[it] - fa[it]) * sig[it] })
+            val base = soft(FloatArray(n) { (fine[it] - far[it]) * sig[it] })
+            val floor = 0.05f * sf * sf
+            return FloatArray(n) { ((num[it] - base[it]) / (base[it] + floor)).coerceIn(-0.6f, 0.9f) }
+        }
+        val dr = tint(rr)
+        val dg = tint(gg)
+        val db = tint(bb)
         // brilho: nítido nas estrelas, mais liso no céu vazio
-        val lumSoft = boxBlur(fine, dw, dh, 2)
+        val lumSoft = boxBlur(boxBlur(lum, dw, dh, 2), dw, dh, 2)
         for (i in 0 until n) {
             val m = mask[i]
-            val l = m * (0.7f * lum[i] + 0.3f * fine[i]) + (1f - m) * (0.35f * fine[i] + 0.65f * lumSoft[i])
-            rr[i] = l + dr[i] * m * 1.3f; gg[i] = l + dg[i] * m * 1.3f; bb[i] = l + db[i] * m * 1.3f
+            val k = star[i] // só o miolo da estrela fica 100% nítido; halo e nebulosa ficam lisos
+            val l = k * (0.7f * lum[i] + 0.3f * fine[i]) + (1f - k) * (0.2f * fine[i] + 0.8f * lumSoft[i])
+            val up = m * min(max(0f, l - lumBg), 160f)
+            rr[i] = l + dr[i] * up; gg[i] = l + dg[i] * up; bb[i] = l + db[i] * up
         }
 
         // Fundo neutro: iguala a mediana dos 3 canais (tira o tom verde/roxo do céu)
@@ -514,7 +550,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
 
         // Realce estilo Siril: o fundo do céu vai pra um cinza escuro fixo.
         // O MESMO ajuste vale pros 3 canais, senão o ruído vira pontinho colorido.
-        val target = 0.04f + strength / 100f * 0.20f
+        val target = 0.02f + strength / 100f * 0.16f
         val lumAll = FloatArray(n) { (rr[it] + gg[it] + bb[it]) / 3f }
         val lv = Levels.of(lumAll, target)
         val px = IntArray(n)
@@ -531,7 +567,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
 
     /**
      * Mapa do hidrogênio: vermelho que sobra depois de descontar o verde, sem as estrelas e bem alisado.
-     * O ganho é fixo e só entra o que passa de 3x o ruído: se não tem nebulosa, não aparece nada.
+     * O ganho é fixo e só entra o que passa de 4x o ruído: se não tem nebulosa, não aparece nada.
      */
     private fun hydrogen(r: FloatArray, g: FloatArray, b: FloatArray, good: BooleanArray, dw: Int, dh: Int, scale: Int): FloatArray {
         val n = r.size
@@ -553,7 +589,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?) {
         val s = robustSigma(map, FloatArray(n), good)
         val knee = 25f * sPix
         return FloatArray(n) {
-            val h = max(0f, map[it] - base - 3f * s)
+            val h = max(0f, map[it] - base - 4f * s)
             if (good[it]) 6f * h / (1f + h / knee) else 0f
         }
     }
