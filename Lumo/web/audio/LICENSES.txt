@@ -1,0 +1,6 @@
+All audio is CC0 1.0 (public domain) - no attribution required.
+Sound effects: "Interface Sounds" by Kenney (www.kenney.nl)
+  mirror used: https://github.com/Calinou/kenney-interface-sounds
+menu.mp3 : "Calm Track" by pmiller - https://opengameart.org/content/calm-track
+fases.mp3: "Calm Piano 1 (Vaporware)" by cynicmusic - https://opengameart.org/content/calm-piano-1-vaporware
+  mirror used: https://github.com/zuujis-cc0/opengameart-music-63

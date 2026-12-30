@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Lumo - Light Puzzle</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%,#1b1f4a 0%,#0a0e1f 70%)}
+#g{position:absolute;left:50%;top:50%;border:0;transform-origin:0 0}
+</style>
+</head>
+<body>
+<iframe id="g" title="Lumo" allow="autoplay; clipboard-read; clipboard-write"></iframe>
+<script>
+/* O jogo é desenhado em pé; aqui ele é ampliado ou reduzido pra caber em qualquer tela. */
+(function () {
+  var g = document.getElementById('g');
+  function fit() {
+    var w = innerWidth, h = innerHeight; if (!w || !h) return;
+    var k = Math.min(w / 360, h / 640), vw = Math.round(Math.min(2400, w / k)), vh = Math.round(Math.min(860, h / k));
+    window.LUMO_ZOOM = k;
+    g.style.width = vw + 'px'; g.style.height = vh + 'px';
+    g.style.transform = 'translate(' + (-vw * k / 2) + 'px,' + (-vh * k / 2) + 'px) scale(' + k + ')';
+  }
+  fit(); addEventListener('resize', fit);
+  g.addEventListener('load', function () { try { g.contentWindow.focus(); } catch (e) { } });
+  g.src = 'game.html';
+})();
+</script>
+</body>
+</html>
