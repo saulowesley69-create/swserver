@@ -149,3 +149,24 @@ def seg(n,bg,lo,hi):
             px[x,y]=O if x in(0,W-1) or y in(0,H-1) else hi if y==1 or (x==1 and y<5) else lo if y==H-2 or x==W-2 else bg
     save(px,W,H,f'img/ui/vol_{n}.png')
 for k,v in {'azul': ('#35c8ff', '#1a7fae', '#a6f4ff'), 'ouro': ('#ffd84a', '#a8841a', '#fff3b0'), 'vazio': ('#1a2050', '#11163a', '#262f6a')}.items(): seg(k,*v)
+
+def presente():
+    W=H=24; px={}
+    def ret(x0,y0,x1,y1,c,lo,hi):
+        for x in range(x0,x1+1):
+            for y in range(y0,y1+1):
+                k=c
+                if x==x1-1 or y==y1-1: k=lo
+                if x==x0+1 or y==y0+1: k=hi
+                if x in(x0,x1) or y in(y0,y1): k=O
+                px[x,y]=k
+    caixa=[hx(h) for h in ('#35c8ff','#1b7fb0','#7cf0ff')]; fita=[hx(h) for h in ('#ffd23d','#c98a12','#fff09a')]
+    ret(3,11,20,22,*caixa); ret(1,7,22,11,*caixa)
+    ret(10,11,13,22,*fita); ret(10,7,13,11,*fita)
+    laco=['.OOO......OOO.','OhaaO....OaahO','OaOOaO..OaOOaO','OaOOaaOOaaOOaO','.OaaaaaaaaaaO.','..OOOaaaaOOO..']
+    cor={'O':O,'a':fita[0],'h':fita[2]}
+    for j,l in enumerate(laco):
+        for i,ch in enumerate(l):
+            if ch in cor: px[5+i,2+j]=cor[ch]
+    save(px,W,H,'img/ui/presente.png')
+presente()

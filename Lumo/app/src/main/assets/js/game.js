@@ -767,7 +767,7 @@
   const giftSave = async on => {
     const f = giftForm(); if (on && !f.title) { toast('Escreve um título'); return; }
     $('gePub').disabled = $('geOff').disabled = true; const r = await api('presentset', { ...f, on }); $('gePub').disabled = $('geOff').disabled = false;
-    if (!r || r.err) { toast(T('offline')); return; } popOn('pGiftEd', false); toast(on ? 'Presente no ar! 🎁' : 'Presente desligado');
+    if (!r || r.err) { toast(T('offline')); return; } popOn('pGiftEd', false); toast(on ? 'Presente no ar!' : 'Presente desligado');
   };
   $('gePub').onclick = () => { sfx.click(); giftSave(true); }; $('geOff').onclick = () => { sfx.click(); giftSave(false); }; $('geNo').onclick = () => { sfx.click(); popOn('pGiftEd', false); };
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
