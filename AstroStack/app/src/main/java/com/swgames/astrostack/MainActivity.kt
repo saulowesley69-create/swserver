@@ -1171,8 +1171,15 @@ class MainActivity : ComponentActivity(), Actions {
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("sem acesso à galeria")
             contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-            if (useRaw || useJpeg || galleryStack) saveTiff(st, name.replace(".jpg", ".tif"))
-            name
+            lastJpg = uri
+            // guarda também a versão com o gás vermelho, pra comparar sem ter que juntar tudo de novo
+            if (!state.redNebula) try {
+                st.render(1, state.strength, state.removeGradient, true)?.let { saveJpg(toBitmap(it), name.replace(".jpg", "_vermelho.jpg")) }
+            } catch (_: Throwable) { /* a principal já foi salva */ }
+            lastTif = null
+            val note = saveTiff(st, name.replace(".jpg", ".tif"))
+            onUi { state.hasFile = true }
+            name + note
         } catch (e: Exception) {
             setStatus("Não deu pra salvar: ${e.message}")
             ""
@@ -1180,16 +1187,41 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     /** A pilha sem realce, em 16 bits, pra editar no computador (Siril, GIMP...). */
-    private fun saveTiff(st: Stacker, name: String) {
-        try {
+    private fun saveTiff(st: Stacker, name: String): String {
+        return try {
             val v = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, name)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/tiff")
                 put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AstroStack")
             }
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: throw IllegalStateException("sem acesso")
             contentResolver.openOutputStream(uri)?.use { o -> val b = java.io.BufferedOutputStream(o, 1 shl 16); st.writeTiff(b); b.flush() }
-        } catch (_: Exception) { /* o JPG já foi salvo */ }
+                ?: throw IllegalStateException("não abriu o arquivo")
+            lastTif = uri
+            " (e o .tif)"
+        } catch (e: Throwable) { "\nO .tif não salvou: ${e.message ?: e.javaClass.simpleName}" }
+    }
+
+    private var lastJpg: android.net.Uri? = null
+    private var lastTif: android.net.Uri? = null
+
+    private fun saveJpg(bmp: Bitmap, name: String) {
+        val v = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/AstroStack")
+        }
+        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return
+        contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+    }
+
+    override fun share(tiff: Boolean) {
+        val u = if (tiff) lastTif else lastJpg
+        if (u == null) { android.widget.Toast.makeText(this, "Esse arquivo não foi salvo.", android.widget.Toast.LENGTH_SHORT).show(); return }
+        // o TIFF vai como arquivo comum, senão alguns apps convertem em foto e estragam
+        val i = android.content.Intent(android.content.Intent.ACTION_SEND).setType(if (tiff) "application/octet-stream" else "image/jpeg")
+            .putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { startActivity(android.content.Intent.createChooser(i, "Enviar")) } catch (_: Exception) {}
     }
 
     // =====================================================================
@@ -1249,6 +1281,7 @@ class MainActivity : ComponentActivity(), Actions {
                     val bmp = st.render(2, strength, grad, red)?.let { toBitmap(it) }
                     onUi { if (bmp != null) state.result = bmp }
                     val name = saveStack(st)
+                    onUi { state.hideUi = true }
                     setStatus("Pronto! ${st.stacked} de ${list.size} fotos empilhadas." +
                         (if (bad > 0) "\n$bad não alinharam." else "") +
                         (if (other > 0) "\n$other com tamanho diferente ou que não abriram." else "") +

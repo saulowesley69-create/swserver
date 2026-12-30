@@ -13,6 +13,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,6 +90,8 @@ class AppState {
     var raw by mutableStateOf(false)
     var removeGradient by mutableStateOf(true)
     var redNebula by mutableStateOf(false)
+    var hideUi by mutableStateOf(false)
+    var hasFile by mutableStateOf(false)
     var modeName by mutableStateOf("")
     var reports by mutableStateOf<List<CamReport>?>(null)
     var expTest by mutableStateOf("")
@@ -119,6 +125,7 @@ interface Actions {
     fun copyReport()
     fun fromGallery()
     fun findBest()
+    fun share(tiff: Boolean)
     fun unlockTime()
     fun phoneCamera()
 }
@@ -131,15 +138,24 @@ fun AstroApp(s: AppState, a: Actions, preview: (Context) -> View) {
 
             val bmp = s.result
             if (s.showResult && bmp != null) {
-                Image(
-                    bitmap = bmp.asImageBitmap(),
-                    contentDescription = "Resultado empilhado",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize().background(Color.Black),
-                )
+                PhotoView(bmp, s)
+            }
+            val clean = s.hideUi && s.showResult && bmp != null
+            if (clean) {
+                androidx.activity.compose.BackHandler { s.hideUi = false }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ToggleChip("Botões", true, Modifier.weight(1f)) { s.hideUi = false }
+                    if (s.hasFile) {
+                        ToggleChip("Enviar foto", false, Modifier.weight(1f)) { a.share(false) }
+                        ToggleChip("Enviar TIFF", false, Modifier.weight(1f)) { a.share(true) }
+                    }
+                }
             }
 
-            Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding()) {
+            if (!clean) Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding()) {
                 TopBar(s)
                 AnimatedVisibility(
                     visible = s.busy,
@@ -151,11 +167,39 @@ fun AstroApp(s: AppState, a: Actions, preview: (Context) -> View) {
                 }
             }
 
-            BottomPanel(s, a, Modifier.align(Alignment.BottomCenter))
+            if (!clean) BottomPanel(s, a, Modifier.align(Alignment.BottomCenter))
 
             s.reports?.let { InvestigateScreen(s, it, a) }
         }
     }
+}
+
+/** Foto pronta: um toque esconde ou mostra os botões, pinça dá zoom, dois toques voltam ao normal. */
+@Composable
+private fun PhotoView(bmp: Bitmap, s: AppState) {
+    var zoom by androidx.compose.runtime.remember { mutableStateOf(1f) }
+    var pan by androidx.compose.runtime.remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    Image(
+        bitmap = bmp.asImageBitmap(),
+        contentDescription = "Resultado empilhado",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxSize().background(Color.Black)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onDoubleTap = { zoom = 1f; pan = androidx.compose.ui.geometry.Offset.Zero },
+                    onTap = { s.hideUi = !s.hideUi },
+                )
+            }
+            .pointerInput(Unit) {
+                detectTransformGestures { _, move, z, _ ->
+                    zoom = (zoom * z).coerceIn(1f, 8f)
+                    val mx = size.width * (zoom - 1f) / 2f
+                    val my = size.height * (zoom - 1f) / 2f
+                    pan = androidx.compose.ui.geometry.Offset((pan.x + move.x).coerceIn(-mx, mx), (pan.y + move.y).coerceIn(-my, my))
+                }
+            }
+            .graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y),
+    )
 }
 
 @Composable

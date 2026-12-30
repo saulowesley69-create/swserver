@@ -563,17 +563,19 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
             val fill = if (vals.isEmpty()) 0f else vals[vals.size / 2]
             for (j in 0 until n) if (!good[j]) a[j] = fill
         }
+        val area0 = findSky(gg, dw, dh)
         if (removeGradient) {
-            subtractGradient(rr, dw, dh)
-            subtractGradient(gg, dw, dh)
-            subtractGradient(bb, dw, dh)
+            subtractGradient(rr, dw, dh, area0)
+            subtractGradient(gg, dw, dh, area0)
+            subtractGradient(bb, dw, dh, area0)
         }
         // Cada canal com o fundo na mesma altura ANTES de mexer na cor (senão o céu inteiro parece colorido)
         run {
             val a = median(rr, good); val b = median(gg, good); val c = median(bb, good); val m = (a + b + c) / 3f
             for (i in 0 until n) { rr[i] += m - a; gg[i] += m - b; bb[i] += m - c }
         }
-        val ha = if (redNebula) hydrogen(rr, gg, bb, good, dw, dh, scale) else null
+        val sky = BooleanArray(n) { area0.at((it % dw + 0.5f) / dw, (it / dw + 0.5f) / dh) }
+        val ha = if (redNebula) hydrogen(rr, gg, bb, good, sky, dw, dh, scale) else null
         // Só guarda cor onde existe sinal de verdade (estrela ou nebulosa). No céu vazio a "cor" é só ruído,
         // e borrar esse ruído virava aquelas manchas roxas e azuis.
         val lum = FloatArray(n) { (rr[it] + gg[it] + bb[it]) / 3f }
@@ -594,7 +596,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
         val area = ((2 * sr + 1) * (2 * sr + 1)).toFloat()
         val mask0 = FloatArray(n) {
             val nearStar = (starWide[it] * area / 6f).coerceIn(0f, 1f)
-            val nebula = ((wide[it] - far[it] - 4f * sw * local[it]) / (10f * sw * local[it])).coerceIn(0f, 1f)
+            val nebula = ((wide[it] - far[it] - 4f * sw * local[it]) / (10f * sw * local[it])).coerceIn(0f, 1f) * (if (sky[it]) 1f else 0f)
             max(star[it], max(nearStar, nebula))
         }
         val mask = boxBlur(boxBlur(mask0, dw, dh, max(1, 3 / scale)), dw, dh, max(1, 3 / scale))
@@ -653,11 +655,83 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
         return RenderedImage(dw, dh, px)
     }
 
+    /** Quadradinhos da foto que são céu. */
+    private class Sky(val gx: Int, val gy: Int, val ok: BooleanArray) {
+        fun at(u: Float, v: Float) = ok[(v * gy).toInt().coerceIn(0, gy - 1) * gx + (u * gx).toInt().coerceIn(0, gx - 1)]
+    }
+
+    /**
+     * Separa céu de telhado, muro e árvore. O céu muda de brilho devagarinho de um quadradinho pro outro;
+     * telhado dá um salto. Fica com a maior região sem saltos.
+     */
+    private fun findSky(a: FloatArray, dw: Int, dh: Int): Sky {
+        val gx = 28
+        val gy = max(8, (gx * dh.toFloat() / dw).roundToInt())
+        val v = FloatArray(gx * gy)
+        val spread = FloatArray(gx * gy)
+        for (cy in 0 until gy) for (cx in 0 until gx) {
+            val vals = ArrayList<Float>()
+            for (y in cy * dh / gy until (cy + 1) * dh / gy step 2) for (x in cx * dw / gx until (cx + 1) * dw / gx step 2) vals.add(a[y * dw + x])
+            if (vals.isEmpty()) continue
+            vals.sort()
+            v[cy * gx + cx] = vals[vals.size / 2]
+            spread[cy * gx + cx] = vals[vals.size * 8 / 10] - vals[vals.size * 2 / 10]
+        }
+        val calm = spread.sorted()[spread.size / 2] * 2.2f + 2f
+        val seen = IntArray(gx * gy) { -1 }
+        var best = -1
+        var bestN = 0
+        for (st in v.indices) {
+            if (seen[st] >= 0 || spread[st] > calm) continue
+            val q = ArrayList<Int>()
+            q.add(st); seen[st] = st
+            var k = 0
+            while (k < q.size) {
+                val c = q[k++]
+                val x = c % gx
+                val y = c / gx
+                for ((ax, ay) in arrayOf(intArrayOf(x - 1, y), intArrayOf(x + 1, y), intArrayOf(x, y - 1), intArrayOf(x, y + 1))) {
+                    if (ax < 0 || ay < 0 || ax >= gx || ay >= gy) continue
+                    val o = ay * gx + ax
+                    if (seen[o] < 0 && spread[o] <= calm && abs(v[o] - v[c]) < max(4f, 0.09f * max(v[o], v[c]))) { seen[o] = st; q.add(o) }
+                }
+            }
+            if (q.size > bestN) { bestN = q.size; best = st }
+        }
+        if (bestN < gx * gy / 6) return Sky(gx, gy, BooleanArray(gx * gy) { true })
+        val ok = BooleanArray(gx * gy) { seen[it] == best }
+        // buraquinho cercado de céu (estrela forte, nebulosa) também é céu; quadradinho encostado no telhado não
+        val fill = ok.copyOf()
+        val out = IntArray(gx * gy)
+        for (i in ok.indices) if (!ok[i] && out[i] == 0) {
+            val q = arrayListOf(i); out[i] = 1; var k = 0; var edge = false
+            while (k < q.size) {
+                val x = q[k] % gx; val y = q[k] / gx; k++
+                if (x == 0 || y == 0 || x == gx - 1 || y == gy - 1) edge = true
+                for (dy in -1..1) for (dx in -1..1) {
+                    val ax = x + dx; val ay = y + dy
+                    if (ax < 0 || ay < 0 || ax >= gx || ay >= gy) continue
+                    val o = ay * gx + ax
+                    if (!ok[o] && out[o] == 0) { out[o] = 1; q.add(o) }
+                }
+            }
+            if (!edge && q.size <= 12) for (c in q) fill[c] = true
+        }
+        return Sky(gx, gy, BooleanArray(gx * gy) { i ->
+            var all = fill[i]
+            for (dy in -1..1) for (dx in -1..1) {
+                val ax = i % gx + dx; val ay = i / gx + dy
+                if (ax in 0 until gx && ay in 0 until gy && !fill[ay * gx + ax]) all = false
+            }
+            all
+        })
+    }
+
     /**
      * Mapa do hidrogênio: vermelho que sobra depois de descontar o verde, sem as estrelas e bem alisado.
-     * O ganho é fixo e só entra o que passa de 4x o ruído: se não tem nebulosa, não aparece nada.
+     * O ganho é fixo e só entra o que passa de 3x a 5x o ruído: se não tem nebulosa, não aparece nada.
      */
-    private fun hydrogen(r: FloatArray, g: FloatArray, b: FloatArray, good: BooleanArray, dw: Int, dh: Int, scale: Int): FloatArray {
+    private fun hydrogen(r: FloatArray, g: FloatArray, b: FloatArray, good: BooleanArray, sky: BooleanArray, dw: Int, dh: Int, scale: Int): FloatArray {
         val n = r.size
         val fine = boxBlur(FloatArray(n) { (r[it] + g[it] + b[it]) / 3f }, dw, dh, 1)
         val rad = max(3, 12 / scale)
@@ -666,19 +740,39 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
         // onde tem estrela o peso é zero, e o buraco é preenchido com a vizinhança
         val star = FloatArray(n) { if (fine[it] - near[it] > 4f * sPix) 1f else 0f }
         val grow = boxBlur(star, dw, dh, max(1, 5 / scale))
-        val med = median(r, good) - 1.4f * median(g, good)
-        val wt = FloatArray(n) { if (grow[it] > 0.001f || !good[it]) 0f else 1f }
-        val ex = FloatArray(n) { (r[it] - 1.4f * g[it] - med) * wt[it] }
-        val sr = max(2, 5 / scale)
+        val ok = BooleanArray(n) { good[it] && sky[it] }
+        val med = median(r, ok) - 0.5f * median(g, ok)
+        val wt = FloatArray(n) { if (grow[it] > 0.001f || !ok[it]) 0f else 1f }
+        val ex = FloatArray(n) { (r[it] - 0.5f * g[it] - med) * wt[it] }
+        val sr = max(2, 8 / scale)
         val num = boxBlur(boxBlur(ex, dw, dh, sr), dw, dh, sr)
         val den = boxBlur(boxBlur(wt, dw, dh, sr), dw, dh, sr)
         val map = FloatArray(n) { if (den[it] > 0.05f) num[it] / den[it] else 0f }
-        val base = median(map, good)
-        val s = robustSigma(map, FloatArray(n), good)
+        // tira o avermelhado largo da luz de cidade: nebulosa é bem menor que isso
+        val lr = max(24, 130 / scale)
+        val okW = FloatArray(n) { if (den[it] > 0.35f && ok[it]) 1f else 0f }
+        fun wideOf(cap: Float): FloatArray {
+            val a = boxBlur(boxBlur(FloatArray(n) { min(map[it], cap) * okW[it] }, dw, dh, lr), dw, dh, lr)
+            val b = boxBlur(boxBlur(okW, dw, dh, lr), dw, dh, lr)
+            return FloatArray(n) { if (b[it] > 0.02f) a[it] / b[it] else 0f }
+        }
+        val cap = median(map, ok) + 2f * robustSigma(map, FloatArray(n), ok)
+        val glow = wideOf(cap)
+        for (i in 0 until n) map[i] = if (okW[i] > 0f) map[i] - glow[i] else 0f
+        val base = median(map, ok)
+        val s = robustSigma(map, FloatArray(n), ok)
+        // perto do horizonte a cor treme mais: lá a exigência sobe junto
+        val shake = boxBlur(FloatArray(n) { abs(ex[it]).coerceAtMost(8f * sPix) }, dw, dh, lr / 2)
+        val cover = boxBlur(wt, dw, dh, lr / 2)
+        for (i in 0 until n) shake[i] = shake[i] / max(cover[i], 0.02f)
+        val calm = max(median(shake, ok), 0.01f)
         val knee = 25f * sPix
         return FloatArray(n) {
-            val h = max(0f, map[it] - base - 4f * s)
-            if (good[it]) 6f * h / (1f + h / knee) else 0f
+            // entra aos poucos entre 3x e 5x o ruído, sem borda recortada
+            val z = (map[it] - base) / (s * (shake[it] / calm).coerceIn(1f, 6f))
+            val t = ((z - 3f) / 2f).coerceIn(0f, 1f)
+            val h = max(0f, map[it] - base) * t * t * (3f - 2f * t)
+            if (ok[it]) 5f * h / (1f + h / knee) else 0f
         }
     }
 
@@ -737,8 +831,8 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
     }
 
     /** Estima o fundo numa grade (percentil baixo, ignora estrelas) e subtrai. */
-    private fun subtractGradient(a: FloatArray, dw: Int, dh: Int) {
-        val gx = 8
+    private fun subtractGradient(a: FloatArray, dw: Int, dh: Int, sky: Sky) {
+        val gx = 16
         val gy = max(4, (gx * dh.toFloat() / dw).roundToInt())
         val cw = dw.toFloat() / gx
         val ch = dh.toFloat() / gy
@@ -764,10 +858,12 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
         }
         // Luz de cidade é uma rampa suave pela foto toda. Nuvem de Magalhães, nebulosa e telhado são um calombo
         // num pedaço só: ficam fora do ajuste e por isso continuam na imagem.
-        val np = 10
-        fun terms(u: Double, v: Double) = doubleArrayOf(1.0, u, v, u * u, u * v, v * v, u * u * u, u * u * v, u * v * v, v * v * v)
+        val np = 15
+        fun terms(u: Double, v: Double) = doubleArrayOf(1.0, u, v, u * u, u * v, v * v, u * u * u, u * u * v, u * v * v, v * v * v,
+            u * u * u * u, u * u * u * v, u * u * v * v, u * v * v * v, v * v * v * v)
         val rows = Array(gx * gy) { terms((it % gx + 0.5) / gx * 2 - 1, (it / gx + 0.5) / gy * 2 - 1) }
-        val wt = DoubleArray(gx * gy) { 1.0 }
+        val use = BooleanArray(gx * gy) { sky.at((it % gx + 0.5f) / gx, (it / gx + 0.5f) / gy) }
+        val wt = DoubleArray(gx * gy) { if (use[it]) 1.0 else 0.0 }
         var p = DoubleArray(np)
         for (pass in 0 until 12) {
             val m = Array(np) { DoubleArray(np + 1) }
@@ -787,14 +883,15 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
             }
             p = DoubleArray(np) { m[it][np] / m[it][it] }
             val res = DoubleArray(rows.size) { k -> grid[k] - rows[k].indices.sumOf { rows[k][it] * p[it] } }
-            val sg = max(1.48 * res.map { abs(it) }.sorted()[res.size / 2], 0.01)
-            for (k in wt.indices) wt[k] = if (res[k] > 0) 1.0 / (1.0 + (res[k] / (1.2 * sg)).let { it * it * it * it }) else 1.0 / (1.0 + (res[k] / (3 * sg)).let { it * it })
+            val sg = max(1.48 * res.indices.filter { use[it] }.map { abs(res[it]) }.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] }, 0.01)
+            for (k in wt.indices) wt[k] = if (!use[k]) 0.0 else if (res[k] > 0) 1.0 / (1.0 + (res[k] / (1.2 * sg)).let { it * it * it * it }) else 1.0 / (1.0 + (res[k] / (3 * sg)).let { it * it })
         }
         for (y in 0 until dh) {
             val v = (y + 0.5) / dh * 2 - 1
             for (x in 0 until dw) {
                 val u = (x + 0.5) / dw * 2 - 1
-                val f = p[0] + u * (p[1] + u * (p[3] + u * p[6])) + v * (p[2] + v * (p[5] + v * p[9])) + u * v * (p[4] + u * p[7] + v * p[8])
+                val f = p[0] + u * (p[1] + u * (p[3] + u * p[6])) + v * (p[2] + v * (p[5] + v * p[9])) + u * v * (p[4] + u * p[7] + v * p[8]) +
+                    u * u * (u * u * p[10] + u * v * p[11] + v * v * p[12]) + v * v * v * (u * p[13] + v * p[14])
                 a[y * dw + x] -= (f - p[0]).toFloat()
             }
         }
