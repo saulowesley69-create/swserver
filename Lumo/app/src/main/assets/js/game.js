@@ -731,13 +731,52 @@
     try { if (window.LumoNative && window.LumoNative.unlock) for (const k in save.ach) window.LumoNative.unlock(k); } catch (e) { }
   }
   async function flushWins() { const q = save.pendW || []; if (!q.length) return; save.pendW = []; persist(); for (const p of q) { const r = await api('win', { id: p.id, m: p.m }); if (r && r.err === 'net') { save.pendW.push(p); continue; } if (r && r.won && !r.own) { save.ow = save.ow || {}; if (!save.ow[p.id]) { const g = Math.max(2, commReward(p.meta) - (p.hn || 0) * 4); save.coins += g; toast(T('gain').replace('{n}', g)); } save.ow[p.id] = 1; if (p.meta.hardcore) save.hw[p.id] = 1; } } persist(); updCoins(); }
+  // ---------- tela de presente (texto e prêmio definidos pelo supervisor) ----------
+  Object.assign(TXT.pt, { gfGet: 'Pegar presente', gfSkin: 'Luz {s}', gfClose: 'Fechar' }); Object.assign(TXT.en, { gfGet: 'Claim gift', gfSkin: '{s} light', gfClose: 'Close' });
+  const popOn = (id, on) => $(id).classList.toggle('on', on);
+  const skinOk = id => !!SKINS.find(s => s.id === id && s.price && !s.custom);
+  function giftShow(g, preview) {
+    const en = save.lang === 'en';
+    $('gfT').textContent = (en && g.title_en) || g.title; $('gfM').textContent = (en && g.msg_en) || g.msg || '';
+    const r = []; if (g.coins > 0) r.push('+' + g.coins + ' ' + T('coins')); if (g.skin && skinOk(g.skin)) r.push(T('gfSkin').replace('{s}', T('s_' + g.skin))); $('gfR').textContent = r.join(' · ');
+    const b = $('gfOk'); b.disabled = false; b.textContent = T(preview ? 'gfClose' : 'gfGet');
+    b.onclick = async () => {
+      sfx.click(); if (preview) { popOn('pGift', false); return; }
+      b.disabled = true; const res = await api('presentclaim', { id: g.id });
+      if (res && res.err && res.err !== 'claimed' && res.err !== 'notfound') { b.disabled = false; toast(T('offline')); return; }
+      popOn('pGift', false); if (!res || res.err) return;
+      if (res.coins > 0) save.coins = (save.coins || 0) + res.coins;
+      if (res.skin && skinOk(res.skin) && !save.skins.includes(res.skin)) save.skins.push(res.skin);
+      persist(); updCoins(); try { sfx.win(); } catch (e) { }
+    };
+    popOn('pGift', true);
+  }
+  // só aparece na tela inicial, pra nunca atrapalhar uma fase
+  async function checkPresent() { const r = await api('present'); if (!r || !r.present) return; const open = () => { if (screen === 'title') giftShow(r.present); else setTimeout(open, 3000); }; open(); }
+  setTimeout(checkPresent, 3500);
+  const giftForm = () => ({ title: $('geT').value.trim(), msg: $('geM').value.trim(), title_en: $('geTe').value.trim(), msg_en: $('geMe').value.trim(), coins: Math.max(0, Math.min(5000, parseInt($('geC').value, 10) || 0)), skin: $('geS').value });
+  $('bGiftEd').onclick = async () => {
+    sfx.click(); $('geS').innerHTML = '<option value="">Sem luz de prêmio</option>' + SKINS.filter(s => skinOk(s.id)).map(s => '<option value="' + s.id + '">Luz ' + T('s_' + s.id) + '</option>').join('');
+    $('geI').textContent = T('loading'); popOn('pGiftEd', true);
+    const r = await api('presentget'), g = r && r.present;
+    if (!r || r.err) { $('geI').textContent = T('offline'); return; }
+    if (g) { $('geT').value = g.title; $('geM').value = g.msg || ''; $('geTe').value = g.title_en || ''; $('geMe').value = g.msg_en || ''; $('geC').value = g.coins || ''; $('geS').value = g.skin || ''; }
+    $('geI').textContent = g ? (g.active ? 'No ar' : 'Desligado') + ' · ' + r.claims + ' pessoa(s) pegaram. Publicar de novo dá o presente outra vez pra todo mundo.' : 'Nenhum presente ainda.';
+  };
+  $('geSee').onclick = () => { sfx.click(); const f = giftForm(); if (!f.title) { toast('Escreve um título'); return; } giftShow(f, true); };
+  const giftSave = async on => {
+    const f = giftForm(); if (on && !f.title) { toast('Escreve um título'); return; }
+    $('gePub').disabled = $('geOff').disabled = true; const r = await api('presentset', { ...f, on }); $('gePub').disabled = $('geOff').disabled = false;
+    if (!r || r.err) { toast(T('offline')); return; } popOn('pGiftEd', false); toast(on ? 'Presente no ar! 🎁' : 'Presente desligado');
+  };
+  $('gePub').onclick = () => { sfx.click(); giftSave(true); }; $('geOff').onclick = () => { sfx.click(); giftSave(false); }; $('geNo').onclick = () => { sfx.click(); popOn('pGiftEd', false); };
   async function claimGifts() { const g = await api('gifts'); if (g && g.coins > 0) { save.coins = (save.coins || 0) + g.coins; persist(); updCoins(); toast(T('giftGot').replace('{n}', g.coins)); try { sfx.win(); } catch (e) { } } }
   function profId() { const e = $('profId'); e.textContent = save.pub ? T('pid') + ': ' + save.pub : ''; e.onclick = () => { if (!save.pub) return; copyText(save.pub); toast(T('idCopied')); sfx.click(); }; }
   async function rotateId() {
     if (!save.pidNext) { save.pidNext = newPid(); persist(); } const de = save.pid, to = save.pidNext;
     const r = await api('rotate', { to }); if (!r || !r.ok || save.pid !== de) return false; save.pid = to; save.sec = 1; delete save.pidNext; delete save.pub; persist(); return true;
   }
-  async function achRemote() { if (!save.sec) await rotateId(); const r = await api('me'); if (r && r.pub && r.pub !== save.pub) { save.pub = r.pub; persist(); if (screen === 'prof') profId(); } claimGifts(); flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } coverSync(); if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); if (r.published >= 10) unlock('arquiteto'); } }
+  async function achRemote() { if (!save.sec) await rotateId(); const r = await api('me'); if (r && r.pub && r.pub !== save.pub) { save.pub = r.pub; persist(); if (screen === 'prof') profId(); } claimGifts(); $('bGiftEd').style.display = r && r.mod ? '' : 'none'; flushWins(); if (Object.keys(save.ach).length) api('ach', { keys: Object.keys(save.ach) }); if (r && !r.err) { if (!!r.mod !== !!save.isMod) { save.isMod = !!r.mod; persist(); } if (r.name && r.name !== save.pname) { save.pname = r.name; save.nameReg = 1; persist(); } coverSync(); if (r.realPublished > 0) unlock('criador'); if (r.hardWins >= 10) unlock('cacador'); if (r.maxPlays >= 100) unlock('famoso'); if (r.unbeatable) unlock('imbativel'); if (r.published >= 10) unlock('arquiteto'); } }
   setTimeout(async () => { achCheck(); await achRemote(); if (!save.nameReg) regName(save.pname, true); }, 2500);
   window.LumoAch = () => ACH_ALL.map(k => ({ k, name: T('a_' + k), got: !!save.ach[k] }));
 

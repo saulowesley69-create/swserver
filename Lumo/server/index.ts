@@ -124,6 +124,38 @@ Deno.serve(async (req) => {
       if (keys.length) { const { error } = await db.from("ach").upsert(keys.map((k: string) => ({ player_id: player, key: k })), { onConflict: "player_id,key", ignoreDuplicates: true }); if (error) throw error; }
       return out({ ok: true });
     }
+    // tela de presente: o supervisor escreve a mensagem e o prêmio dentro do app
+    if (a === "present") {
+      if (!okId(player)) return out({ present: null });
+      const { data: g, error } = await db.from("presents").select("id,title,msg,title_en,msg_en,coins,skin").eq("active", true).order("id", { ascending: false }).limit(1).maybeSingle(); if (error) throw error;
+      if (!g) return out({ present: null });
+      const { data: c } = await db.from("present_claims").select("present_id").eq("present_id", g.id).eq("player_id", player).maybeSingle();
+      return out({ present: c ? null : g });
+    }
+    if (a === "presentclaim") {
+      if (!okId(player)) return out({ err: "id" }, 400);
+      const { data: g } = await db.from("presents").select("id,coins,skin").eq("id", Number(b.id) || 0).eq("active", true).maybeSingle(); if (!g) return out({ err: "notfound" }, 404);
+      const { error } = await db.from("present_claims").insert({ present_id: g.id, player_id: player });
+      if (error) { if (error.code === "23505") return out({ err: "claimed" }, 409); throw error; }
+      return out({ coins: g.coins, skin: g.skin });
+    }
+    if (a === "presentget") {
+      if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);
+      const { data: g } = await db.from("presents").select("id,title,msg,title_en,msg_en,coins,skin,active").order("id", { ascending: false }).limit(1).maybeSingle();
+      let claims = 0; if (g) { const { count } = await db.from("present_claims").select("present_id", { count: "exact", head: true }).eq("present_id", g.id); claims = count || 0; }
+      return out({ present: g || null, claims });
+    }
+    if (a === "presentset") {
+      if (!(await isMod(player as string))) return out({ err: "forbidden" }, 403);
+      const txt = (v: unknown, n: number) => String(v || "").replace(/[<>]/g, "").trim().slice(0, n);
+      const off = async () => { const { error } = await db.from("presents").update({ active: false }).eq("active", true); if (error) throw error; };
+      if (!b.on) { await off(); return out({ ok: true }); }
+      const title = txt(b.title, 40), msg = txt(b.msg, 240); if (!title) return out({ err: "title" }, 400);
+      const coins = Math.max(0, Math.min(5000, Number(b.coins) | 0)), skin = /^[a-z]{3,12}$/.test(String(b.skin || "")) ? String(b.skin) : null;
+      await off();
+      const { error } = await db.from("presents").insert({ title, msg, title_en: txt(b.title_en, 40), msg_en: txt(b.msg_en, 240), coins, skin, active: true }); if (error) throw error;
+      return out({ ok: true });
+    }
     if (a === "gifts") {
       // moedas de presente mandadas pelo servidor (prêmios, compensações) — cada presente só pode ser pego uma vez
       const { data, error } = await db.rpc("lumo_claim", { p_player: player }); if (error) throw error;
