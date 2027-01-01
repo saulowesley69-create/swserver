@@ -54,6 +54,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.viewinterop.AndroidView
 
 // Vermelho = não ofusca a visão noturna (padrão dos apps de astronomia)
@@ -92,6 +98,7 @@ class AppState {
     var redNebula by mutableStateOf(false)
     var starless by mutableStateOf(false)
     var hideUi by mutableStateOf(false)
+    var sheet by mutableStateOf(false)
     var hasFile by mutableStateOf(false)
     var modeName by mutableStateOf("")
     var reports by mutableStateOf<List<CamReport>?>(null)
@@ -141,34 +148,25 @@ fun AstroApp(s: AppState, a: Actions, preview: (Context) -> View) {
             if (s.showResult && bmp != null) {
                 PhotoView(bmp, s)
             }
+            // Um toque na foto pronta esconde tudo; outro traz de volta
             val clean = s.hideUi && s.showResult && bmp != null
-            if (clean) {
-                androidx.activity.compose.BackHandler { s.hideUi = false }
-                Row(
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ToggleChip("Botões", true, Modifier.weight(1f)) { s.hideUi = false }
-                    if (s.hasFile) {
-                        ToggleChip("Enviar foto", false, Modifier.weight(1f)) { a.share(false) }
-                        ToggleChip("Enviar TIFF", false, Modifier.weight(1f)) { a.share(true) }
+            if (clean) androidx.activity.compose.BackHandler { s.hideUi = false }
+
+            if (!clean) {
+                Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding()) {
+                    TopBar(s)
+                    AnimatedVisibility(
+                        visible = s.busy,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        ProgressRing(s)
                     }
                 }
+                if (s.sheet) Sheet(s, a, Modifier.align(Alignment.BottomCenter))
+                else Dock(s, a, Modifier.align(Alignment.BottomCenter))
             }
-
-            if (!clean) Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).statusBarsPadding()) {
-                TopBar(s)
-                AnimatedVisibility(
-                    visible = s.busy,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    ProgressRing(s)
-                }
-            }
-
-            if (!clean) BottomPanel(s, a, Modifier.align(Alignment.BottomCenter))
 
             s.reports?.let { InvestigateScreen(s, it, a) }
         }
@@ -188,7 +186,7 @@ private fun PhotoView(bmp: Bitmap, s: AppState) {
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { zoom = 1f; pan = androidx.compose.ui.geometry.Offset.Zero },
-                    onTap = { s.hideUi = !s.hideUi },
+                    onTap = { if (s.sheet) s.sheet = false else s.hideUi = !s.hideUi },
                 )
             }
             .pointerInput(Unit) {
@@ -246,41 +244,12 @@ private fun InvestigateScreen(s: AppState, list: List<CamReport>, a: Actions) {
 @Composable
 private fun TopBar(s: AppState) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text("AstroStack", color = Red, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            if (s.modeName.isNotEmpty()) Text(s.modeName, color = RedSoft, fontSize = 11.sp)
-        }
+        if (s.stacked > 0) SmallButton("${s.stacked} fotos · ${s.stars} estrelas", false) {}
         Spacer(Modifier.weight(1f))
-        if (s.stacked > 0) {
-            StatChip("★ ${s.stars}")
-            Spacer(Modifier.width(6.dp))
-            StatChip("▣ ${s.stacked}")
-            Spacer(Modifier.width(6.dp))
-            Box(
-                Modifier.clip(RoundedCornerShape(50)).background(if (s.showResult) Red else ChipBg)
-                    .clickable { s.showResult = !s.showResult }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Text(
-                    if (s.showResult) "Resultado" else "Câmera",
-                    color = if (s.showResult) Color.Black else Red,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatChip(text: String) {
-    Box(
-        Modifier.clip(RoundedCornerShape(50)).background(ChipBg).padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Text(text, color = Red, fontSize = 13.sp)
+        if (s.stacked > 0) SmallButton(if (s.showResult) "Ver câmera" else "Ver foto", true) { s.showResult = !s.showResult }
     }
 }
 
@@ -316,146 +285,158 @@ private fun ProgressRing(s: AppState) {
     }
 }
 
+/** Rodapé baixo: uma linha de aviso e três botões. O resto fica dentro de "Ajustes". */
 @Composable
-private fun BottomPanel(s: AppState, a: Actions, modifier: Modifier) {
+private fun Dock(s: AppState, a: Actions, modifier: Modifier) {
     Column(
         modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(Panel)
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(s.status, color = Red, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.fillMaxWidth())
+        Text(s.status, color = RedSoft, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text("${s.expLabel()}  ·  ISO ${s.iso}  ·  ${s.frames} fotos", color = Red, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(12.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SettingPill("Exposição", s.expLabel(), !s.busy, Modifier.weight(1f)) {
-                s.expIdx = (s.expIdx + 1) % s.exposures.size
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                SmallButton("Ajustes", true) { s.sheet = true }
             }
-            SettingPill("ISO", "${s.iso}", !s.busy, Modifier.weight(1f)) {
-                s.isoIdx = (s.isoIdx + 1) % s.isos.size
-            }
-            SettingPill("Fotos", "${s.frames}x", !s.busy, Modifier.weight(1f)) {
-                s.framesIdx = (s.framesIdx + 1) % s.frameOptions.size
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Realce", color = RedSoft, fontSize = 13.sp, modifier = Modifier.width(56.dp))
-            Slider(
-                value = s.strength,
-                onValueChange = { s.strength = it },
-                onValueChangeFinished = { a.rerender() },
-                valueRange = 0f..100f,
-                colors = SliderDefaults.colors(
-                    thumbColor = Red,
-                    activeTrackColor = Red,
-                    inactiveTrackColor = RedDim,
-                ),
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ToggleChip("Tirar poluição", s.removeGradient, Modifier.weight(1f)) {
-                s.removeGradient = !s.removeGradient
-                a.rerender()
-            }
-            ToggleChip("Lembrar de mexer", s.dither, Modifier.weight(1f)) {
-                s.dither = !s.dither
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        ToggleChip("Realçar nuvens (separa as estrelas)", s.starless, Modifier.fillMaxWidth()) {
-            s.starless = !s.starless
-            a.rerender()
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ToggleChip("Nebulosa vermelha", s.redNebula, Modifier.weight(1f)) {
-                s.redNebula = !s.redNebula
-                a.rerender()
-            }
-            ToggleChip(if (s.rawOk) "RAW" else "sem RAW", s.raw, Modifier.weight(1f)) {
-                if (!s.busy) a.toggleRaw()
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        ToggleChip("Fotografar com a câmera do celular", true, Modifier.fillMaxWidth()) {
-            if (!s.busy) a.phoneCamera()
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            ToggleChip("Juntar da galeria", false, Modifier.weight(1f)) {
-                if (!s.busy) a.fromGallery()
-            }
-            ToggleChip("Investigar câmera", s.reports != null, Modifier.weight(1f)) {
-                if (!s.busy) a.investigate()
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            RoundAction(
-                icon = "◐",
-                label = if (s.darkInfo != null) "Darks ✓" else "Darks",
-                enabled = !s.busy,
-                onClick = { a.takeDarks() },
-            )
             Shutter(s.busy) { if (s.busy) a.stop() else a.start() }
-            RoundAction(icon = "↓", label = "Salvar", enabled = s.stacked > 0, onClick = { a.save() })
-        }
-        val di = s.darkInfo
-        if (di != null) {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(di, color = RedSoft, fontSize = 11.sp, textAlign = TextAlign.Center)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "✕ apagar",
-                    color = Red,
-                    fontSize = 11.sp,
-                    modifier = Modifier.clickable(enabled = !s.busy) { a.clearDarks() },
-                )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                SmallButton("Salvar", s.stacked > 0) { if (s.stacked > 0) a.save() }
             }
         }
     }
 }
 
+/** Todos os controles, separados por assunto. Ocupa no máximo 60% da tela, então dá pra ver a foto mudando. */
 @Composable
-private fun SettingPill(label: String, value: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Sheet(s: AppState, a: Actions, modifier: Modifier) {
+    androidx.activity.compose.BackHandler { s.sheet = false }
+    val maxH = (LocalConfiguration.current.screenHeightDp * 0.6f).dp
     Column(
-        modifier.clip(RoundedCornerShape(16.dp))
-            .background(ChipBg)
-            .border(1.dp, RedDim, RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier.fillMaxWidth().heightIn(max = maxH)
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .background(Panel)
+            .navigationBarsPadding()
+            .padding(horizontal = 18.dp, vertical = 12.dp),
     ) {
-        Text(label, color = RedSoft, fontSize = 11.sp)
-        Text(value, color = if (enabled) Red else RedSoft, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Ajustes", color = Red, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            SmallButton("Fechar", true) { s.sheet = false }
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Section("Captura")
+            Stepper("Exposição", s.expLabel(), !s.busy, { s.expIdx = (s.expIdx - 1).coerceAtLeast(0) }) {
+                s.expIdx = (s.expIdx + 1).coerceAtMost(s.exposures.size - 1)
+            }
+            Stepper("ISO", "${s.iso}", !s.busy, { s.isoIdx = (s.isoIdx - 1).coerceAtLeast(0) }) {
+                s.isoIdx = (s.isoIdx + 1).coerceAtMost(s.isos.size - 1)
+            }
+            Stepper("Fotos", "${s.frames}", !s.busy, { s.framesIdx = (s.framesIdx - 1).coerceAtLeast(0) }) {
+                s.framesIdx = (s.framesIdx + 1).coerceAtMost(s.frameOptions.size - 1)
+            }
+            Option(if (s.rawOk) "Fotografar em RAW" else "RAW (este modo não tem)", s.raw) { if (!s.busy) a.toggleRaw() }
+            Option("Lembrar de mexer o celular", s.dither) { s.dither = !s.dither }
+            Line(s.darkInfo ?: "Darks: fotos com a lente tampada, tiram ruído") {
+                SmallButton("Fazer", !s.busy) { if (!s.busy) a.takeDarks() }
+                if (s.darkInfo != null) {
+                    Spacer(Modifier.width(6.dp))
+                    SmallButton("Apagar", !s.busy) { if (!s.busy) a.clearDarks() }
+                }
+            }
+
+            Section("Foto")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Realce", color = Red, fontSize = 14.sp, modifier = Modifier.width(64.dp))
+                Slider(
+                    value = s.strength,
+                    onValueChange = { s.strength = it },
+                    onValueChangeFinished = { a.rerender() },
+                    valueRange = 0f..100f,
+                    colors = SliderDefaults.colors(thumbColor = Red, activeTrackColor = Red, inactiveTrackColor = RedDim),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Option("Tirar poluição luminosa", s.removeGradient) { s.removeGradient = !s.removeGradient; a.rerender() }
+            Option("Realçar nuvens", s.starless) { s.starless = !s.starless; a.rerender() }
+            Option("Nebulosa vermelha", s.redNebula) { s.redNebula = !s.redNebula; a.rerender() }
+            if (s.hasFile) {
+                Line("Enviar a foto salva") {
+                    SmallButton("JPG", true) { a.share(false) }
+                    Spacer(Modifier.width(6.dp))
+                    SmallButton("TIFF", true) { a.share(true) }
+                }
+            }
+
+            Section("Mais")
+            Line("Usar a câmera do celular") { SmallButton("Abrir", !s.busy) { if (!s.busy) { s.sheet = false; a.phoneCamera() } } }
+            Line("Empilhar fotos da galeria") { SmallButton("Escolher", !s.busy) { if (!s.busy) { s.sheet = false; a.fromGallery() } } }
+            Line("Investigar câmera") { SmallButton("Abrir", !s.busy) { if (!s.busy) { s.sheet = false; a.investigate() } } }
+            if (s.modeName.isNotEmpty()) Text(s.modeName, color = RedSoft, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(title.uppercase(), color = RedSoft, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+}
+
+@Composable
+private fun Line(label: String, end: @Composable RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Red, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f).padding(end = 10.dp))
+        end()
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: String, enabled: Boolean, less: () -> Unit, more: () -> Unit) {
+    Line(label) {
+        SmallButton("  −  ", enabled) { if (enabled) less() }
+        Text(value, color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(72.dp))
+        SmallButton("  +  ", enabled) { if (enabled) more() }
+    }
+}
+
+@Composable
+private fun Option(label: String, on: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Red, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = on,
+            onCheckedChange = { onClick() },
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.Black, checkedTrackColor = Red,
+                uncheckedThumbColor = RedSoft, uncheckedTrackColor = ChipBg, uncheckedBorderColor = RedDim,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun SmallButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(50)).background(ChipBg).clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = if (enabled) Red else RedSoft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 private fun ToggleChip(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.clip(RoundedCornerShape(50))
-            .background(if (on) RedDim else ChipBg)
-            .border(1.dp, if (on) Red else RedDim, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
+        modifier.clip(RoundedCornerShape(50)).background(if (on) RedDim else ChipBg)
+            .clickable(onClick = onClick).padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text((if (on) "● " else "○ ") + label, color = Red, fontSize = 13.sp)
+        Text(label, color = Red, fontSize = 13.sp)
     }
 }
 
@@ -470,26 +451,5 @@ private fun Shutter(running: Boolean, onClick: () -> Unit) {
         } else {
             Box(Modifier.size(62.dp).clip(CircleShape).background(Red))
         }
-    }
-}
-
-@Composable
-private fun RoundAction(
-    icon: String,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(54.dp).clip(CircleShape).background(ChipBg)
-                .border(1.dp, if (enabled) Red else RedDim, CircleShape)
-                .clickable(enabled = enabled) { onClick() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(icon, color = if (enabled) Red else RedDim, fontSize = 22.sp)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(label, color = if (enabled) RedSoft else RedDim, fontSize = 11.sp)
     }
 }

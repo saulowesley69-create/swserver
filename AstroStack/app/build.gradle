@@ -11,8 +11,8 @@ android {
         applicationId 'com.swgames.astrostack'
         minSdk 29
         targetSdk 34
-        versionCode 18
-        versionName '0.18'
+        versionCode 19
+        versionName '0.19'
     }
 
     // Chave fixa: assim cada APK novo instala por cima do antigo, sem desinstalar.

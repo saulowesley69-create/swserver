@@ -267,7 +267,7 @@ class MainActivity : ComponentActivity(), Actions {
         setStatus(
             "Pronto. Exposição máxima do seu celular: ${"%.0f".format(maxSec)} s" +
                 (if (!manualOk) "\nAviso: seu celular pode ignorar o modo manual." else "") +
-                (if (temRaw) "\nEsse celular tem RAW! Toque no botão RAW pra usar." else "\nNovo: em Investigar câmera, toque em Achar o melhor modo.") +
+                (if (temRaw) "\nEsse celular tem RAW! Ligue o RAW em Ajustes." else "\nNovo: em Ajustes > Investigar câmera, toque em Achar o melhor modo.") +
                 "\nApoie o celular firme e aponte pro céu."
         )
 
