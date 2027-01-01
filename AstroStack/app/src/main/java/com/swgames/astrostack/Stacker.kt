@@ -521,7 +521,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
      * @param removeGradient tira o brilho da poluição luminosa
      * @param redNebula realça o vermelho do hidrogênio (H-alfa) fraco e espalhado
      */
-    fun render(scale: Int, strength: Float, removeGradient: Boolean, redNebula: Boolean = false): RenderedImage? {
+    fun render(scale: Int, strength: Float, removeGradient: Boolean, redNebula: Boolean = false, boostNebula: Boolean = false): RenderedImage? {
         if (stacked == 0) return null
         val dw = w / scale
         val dh = h / scale
@@ -575,6 +575,7 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
             for (i in 0 until n) { rr[i] += m - a; gg[i] += m - b; bb[i] += m - c }
         }
         val sky = BooleanArray(n) { area0.at((it % dw + 0.5f) / dw, (it / dw + 0.5f) / dh) }
+        val neb = if (boostNebula) starless(rr, gg, bb, sky, good, dw, dh, scale) else null
         val ha = if (redNebula) hydrogen(rr, gg, bb, good, sky, dw, dh, scale) else null
         // Só guarda cor onde existe sinal de verdade (estrela ou nebulosa). No céu vazio a "cor" é só ruído,
         // e borrar esse ruído virava aquelas manchas roxas e azuis.
@@ -676,7 +677,88 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
             }
             px[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
         }
+        if (neb != null) liftNebula(px, neb, sky, lv, dw, dh)
         return RenderedImage(dw, dh, px)
+    }
+
+    /** Imagem sem estrelas numa grade pequena: só o sinal das nuvens, em luz linear. */
+    private class Starless(val cell: Int, val gw: Int, val gh: Int, val rgb: Array<FloatArray>, val sig: Float)
+
+    /**
+     * O valor do MEIO de cada quadradinho ignora as estrelas (são poucos pixels) e já baixa o ruído.
+     * Uma mediana 3x3 na grade tira o que sobrar de estrela grande. Depois sai o brilho largo da cidade.
+     */
+    private fun starless(r: FloatArray, g: FloatArray, b: FloatArray, sky: BooleanArray, good: BooleanArray, dw: Int, dh: Int, scale: Int): Starless {
+        val cell = max(2, 8 / scale)
+        val gw = (dw + cell - 1) / cell
+        val gh = (dh + cell - 1) / cell
+        val gn = gw * gh
+        val buf = FloatArray(cell * cell)
+        val wideR = max(8, gw / 4)
+        val rgb = Array(3) { c ->
+            val src = if (c == 0) r else if (c == 1) g else b
+            val grid = FloatArray(gn) { Float.NaN }
+            for (gy in 0 until gh) for (gx in 0 until gw) {
+                var k = 0
+                for (y in gy * cell until min(dh, (gy + 1) * cell)) for (x in gx * cell until min(dw, (gx + 1) * cell)) {
+                    val i = y * dw + x
+                    if (sky[i] && good[i]) buf[k++] = src[i]
+                }
+                if (k >= cell) { buf.sort(0, k); grid[gy * gw + gx] = buf[k / 2] }
+            }
+            val known = grid.filter { !it.isNaN() }.sorted()
+            val mid = if (known.isEmpty()) 0f else known[known.size / 2]
+            for (i in 0 until gn) if (grid[i].isNaN()) grid[i] = mid
+            val near = FloatArray(9)
+            val med = FloatArray(gn) {
+                var k = 0
+                for (dy in -1..1) for (dx in -1..1) near[k++] = grid[(it / gw + dy).coerceIn(0, gh - 1) * gw + (it % gw + dx).coerceIn(0, gw - 1)]
+                near.sort(); near[4]
+            }
+            val soft = boxBlur(boxBlur(med, gw, gh, 1), gw, gh, 1)
+            val wide = boxBlur(boxBlur(soft, gw, gh, wideR), gw, gh, wideR)
+            FloatArray(gn) { soft[it] - wide[it] }
+        }
+        val dev = FloatArray(gn) { abs((rgb[0][it] + rgb[1][it] + rgb[2][it]) / 3f) }
+        dev.sort()
+        return Starless(cell, gw, gh, rgb, max(1.4826f * dev[gn / 2], 0.15f))
+    }
+
+    /**
+     * Estica forte só a camada sem estrelas e soma na foto no modo "tela" (1-(1-A)(1-B)),
+     * então estrela não incha nem estoura.
+     */
+    private fun liftNebula(px: IntArray, n: Starless, sky: BooleanArray, lv: Levels, dw: Int, dh: Int) {
+        val gn = n.gw * n.gh
+        val bg = lv.black + 2.8f * 2f
+        val add = Array(3) { FloatArray(gn) }
+        for (i in 0 until gn) {
+            val l = (n.rgb[0][i] + n.rgb[1][i] + n.rgb[2][i]) / 3f
+            // só entra o que passa do ruído, aos poucos
+            val gate = ((l - 1.5f * n.sig) / (2f * n.sig)).coerceIn(0f, 1f)
+            if (gate <= 0f) continue
+            val lift = min(90f, 1.2f * (lv.apply(bg + l) - lv.apply(bg)).toFloat()) * gate
+            // cor da nuvem pela proporção verdadeira entre os canais
+            for (c in 0..2) add[c][i] = lift * (n.rgb[c][i] / l).coerceIn(0.25f, 2f)
+        }
+        fun sample(a: FloatArray, x: Int, y: Int): Float {
+            val fx = ((x + 0.5f) / n.cell - 0.5f).coerceIn(0f, n.gw - 1f)
+            val fy = ((y + 0.5f) / n.cell - 0.5f).coerceIn(0f, n.gh - 1f)
+            val x0 = fx.toInt(); val y0 = fy.toInt(); val x1 = min(x0 + 1, n.gw - 1); val y1 = min(y0 + 1, n.gh - 1)
+            val tx = fx - x0; val ty = fy - y0
+            return (a[y0 * n.gw + x0] * (1 - tx) + a[y0 * n.gw + x1] * tx) * (1 - ty) + (a[y1 * n.gw + x0] * (1 - tx) + a[y1 * n.gw + x1] * tx) * ty
+        }
+        for (y in 0 until dh) for (x in 0 until dw) {
+            val i = y * dw + x
+            if (!sky[i] || px[i] == 0xFF000000.toInt()) continue
+            var out = 0xFF000000.toInt()
+            for (c in 0..2) {
+                val shift = 16 - 8 * c
+                val v = px[i] shr shift and 255
+                out = out or ((255 - (255 - v) * (255 - sample(add[c], x, y)) / 255f).roundToInt().coerceIn(0, 255) shl shift)
+            }
+            px[i] = out
+        }
     }
 
     /** Quadradinhos da foto que são céu. */

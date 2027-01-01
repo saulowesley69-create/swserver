@@ -857,7 +857,7 @@ class MainActivity : ComponentActivity(), Actions {
         val red = state.redNebula
         worker.execute {
             val st = stacker ?: return@execute
-            val out = st.render(2, strength, grad, red) ?: return@execute
+            val out = st.render(2, strength, grad, red, state.starless) ?: return@execute
             val bmp = toBitmap(out)
             onUi { state.result = bmp }
         }
@@ -1057,7 +1057,7 @@ class MainActivity : ComponentActivity(), Actions {
             Stacker(frame.w, frame.h, if (d != null && d.exposureNs == shotExpNs && d.iso == shotIso) d else null).also { stacker = it }
         }
         val ok = st.add(frame)
-        val bmp = if (draw) st.render(2, state.strength, state.removeGradient, state.redNebula)?.let { toBitmap(it) } else null
+        val bmp = if (draw) st.render(2, state.strength, state.removeGradient, state.redNebula, state.starless)?.let { toBitmap(it) } else null
         onUi {
             if (bmp != null) { state.result = bmp; if (k == 1) state.showResult = true }
             state.done = k
@@ -1094,7 +1094,7 @@ class MainActivity : ComponentActivity(), Actions {
                         Stacker(frame.w, frame.h, use, gallery = useJpeg && !useRaw).also { stacker = it }
                     }
                     val ok = st.add(frame)
-                    val bmp = st.render(2, strength, grad, red)?.let { toBitmap(it) }
+                    val bmp = st.render(2, strength, grad, red, state.starless)?.let { toBitmap(it) }
                     val stacked = st.stacked
                     val stars = st.lastStarCount
                     val rej = st.lastRejectedPct
@@ -1158,8 +1158,8 @@ class MainActivity : ComponentActivity(), Actions {
     }
 
     private fun saveStack(st: Stacker): String {
-        val out = try { st.render(1, state.strength, state.removeGradient, state.redNebula) }
-            catch (_: OutOfMemoryError) { st.render(2, state.strength, state.removeGradient, state.redNebula) } ?: return ""
+        val out = try { st.render(1, state.strength, state.removeGradient, state.redNebula, state.starless) }
+            catch (_: OutOfMemoryError) { st.render(2, state.strength, state.removeGradient, state.redNebula, state.starless) } ?: return ""
         val bmp = toBitmap(out)
         val name = "AstroStack_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) + ".jpg"
         return try {
@@ -1174,7 +1174,7 @@ class MainActivity : ComponentActivity(), Actions {
             lastJpg = uri
             // guarda também a versão com o gás vermelho, pra comparar sem ter que juntar tudo de novo
             if (!state.redNebula) try {
-                st.render(1, state.strength, state.removeGradient, true)?.let { saveJpg(toBitmap(it), name.replace(".jpg", "_vermelho.jpg")) }
+                st.render(1, state.strength, state.removeGradient, true, state.starless)?.let { saveJpg(toBitmap(it), name.replace(".jpg", "_vermelho.jpg")) }
             } catch (_: Throwable) { /* a principal já foi salva */ }
             lastTif = null
             val note = saveTiff(st, name.replace(".jpg", ".tif"))
@@ -1266,7 +1266,7 @@ class MainActivity : ComponentActivity(), Actions {
                     val st = stacker ?: Stacker(f.w, f.h, null, gallery = true).also { stacker = it }
                     if (f.w != st.w || f.h != st.h) other++
                     else if (!st.add(f)) bad++
-                    val bmp = if (k % 3 == 0) st.render(2, strength, grad, red)?.let { toBitmap(it) } else null
+                    val bmp = if (k % 3 == 0) st.render(2, strength, grad, red, state.starless)?.let { toBitmap(it) } else null
                     onUi {
                         if (bmp != null) { state.result = bmp; state.showResult = true }
                         state.done = k + 1
@@ -1278,7 +1278,7 @@ class MainActivity : ComponentActivity(), Actions {
                 if (st == null || st.stacked < 2) {
                     setStatus("Não consegui alinhar essas fotos. Precisam ser do mesmo pedaço do céu, com o mesmo zoom.")
                 } else {
-                    val bmp = st.render(2, strength, grad, red)?.let { toBitmap(it) }
+                    val bmp = st.render(2, strength, grad, red, state.starless)?.let { toBitmap(it) }
                     onUi { if (bmp != null) state.result = bmp }
                     val name = saveStack(st)
                     onUi { state.hideUi = true }

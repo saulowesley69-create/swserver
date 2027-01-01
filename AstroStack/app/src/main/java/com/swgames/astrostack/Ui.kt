@@ -90,6 +90,7 @@ class AppState {
     var raw by mutableStateOf(false)
     var removeGradient by mutableStateOf(true)
     var redNebula by mutableStateOf(false)
+    var starless by mutableStateOf(false)
     var hideUi by mutableStateOf(false)
     var hasFile by mutableStateOf(false)
     var modeName by mutableStateOf("")
@@ -364,6 +365,11 @@ private fun BottomPanel(s: AppState, a: Actions, modifier: Modifier) {
             ToggleChip("Lembrar de mexer", s.dither, Modifier.weight(1f)) {
                 s.dither = !s.dither
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        ToggleChip("Realçar nuvens (separa as estrelas)", s.starless, Modifier.fillMaxWidth()) {
+            s.starless = !s.starless
+            a.rerender()
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {

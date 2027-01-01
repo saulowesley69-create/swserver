@@ -88,4 +88,22 @@ class SomaTeste {
         val red = p shr 16 and 255; val blue = p and 255
         assertTrue("laranja virou $red x $blue", red > blue * 1.5f)
     }
+
+    /** Separar as estrelas tem que clarear e avermelhar uma nuvem fraca sem mexer no céu vazio. */
+    @Test fun separarEstrelasRealcaNuvem() {
+        val w = 480; val h = 800; val rnd = Random(2)
+        val k = Stacker(w, h, null)
+        repeat(10) {
+            val c = Array(3) { j -> FloatArray(w * h) { i ->
+                val x = i % w; val y = i / w
+                val n = floatArrayOf(6f, 2f, 3f)[j] * exp(-((x - 250f) * (x - 250f) + (y - 400f) * (y - 400f)) / (2 * 35f * 35f))
+                (20 + 35f * (y / 800f) + n + rnd.nextGaussian() * 4).toFloat() } }
+            k.add(Frame(w, h, c[0], c[1], c[2], FloatArray(w * h) { (c[0][it] + c[1][it] + c[2][it]) / 3f }))
+        }
+        val a = k.render(1, 40f, true, false)!!; val b = k.render(1, 40f, true, false, true)!!
+        fun mean(p: IntArray, cx: Int, sh: Int): Float { var s = 0f; for (y in 390..410) for (x in cx - 10..cx + 10) s += p[y * w + x] shr sh and 255; return s / 441 }
+        assertTrue("nuvem não clareou", mean(b.pixels, 250, 16) > mean(a.pixels, 250, 16) + 12)
+        assertTrue("nuvem sem cor", mean(b.pixels, 250, 16) > mean(b.pixels, 250, 8) + 10)
+        assertEquals(mean(a.pixels, 80, 16), mean(b.pixels, 80, 16), 3f)
+    }
 }
