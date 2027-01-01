@@ -93,11 +93,18 @@ class SomaTeste {
     @Test fun separarEstrelasRealcaNuvem() {
         val w = 480; val h = 800; val rnd = Random(2)
         val k = Stacker(w, h, null)
+        // sem estrelas o empilhador não tem como alinhar; ficam longe das áreas medidas
+        val pos = Random(7)
+        val estrelas = List(60) { floatArrayOf(20f + pos.nextInt(w - 40), 20f + pos.nextInt(300)) }
+        val luz = FloatArray(w * h)
+        for ((sx, sy) in estrelas) for (y in -4..4) for (x in -4..4) {
+            luz[(sy.toInt() + y) * w + sx.toInt() + x] += 180f * exp(-(x * x + y * y) / 4f)
+        }
         repeat(10) {
             val c = Array(3) { j -> FloatArray(w * h) { i ->
                 val x = i % w; val y = i / w
                 val n = floatArrayOf(6f, 2f, 3f)[j] * exp(-((x - 250f) * (x - 250f) + (y - 400f) * (y - 400f)) / (2 * 35f * 35f))
-                (20 + 35f * (y / 800f) + n + rnd.nextGaussian() * 4).toFloat() } }
+                (20 + 35f * (y / 800f) + n + luz[i] + rnd.nextGaussian() * 4).toFloat() } }
             k.add(Frame(w, h, c[0], c[1], c[2], FloatArray(w * h) { (c[0][it] + c[1][it] + c[2][it]) / 3f }))
         }
         val a = k.render(1, 40f, true, false)!!; val b = k.render(1, 40f, true, false, true)!!
