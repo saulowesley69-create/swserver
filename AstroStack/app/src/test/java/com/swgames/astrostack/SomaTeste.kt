@@ -68,4 +68,24 @@ class SomaTeste {
         assertTrue("apagou a nuvem", cloud > sides.max() + 15)
         assertTrue("sobrou luz de cidade $sides", sides.max() - sides.min() < 30)
     }
+
+    /** O realce não pode deixar as estrelas brancas. */
+    @Test fun estrelaGuardaACor() {
+        val w = 200; val h = 200; val rnd = Random(1)
+        val k = Stacker(w, h, null)
+        val tint = floatArrayOf(1.25f, .95f, .6f)
+        val st = List(25) { intArrayOf(30 + (it % 5) * 34, 30 + (it / 5) * 34) }
+        repeat(12) {
+            val c = Array(3) { FloatArray(w * h) { (25 + rnd.nextGaussian() * 4).toFloat() } }
+            for (q in st) for (y in q[1] - 5..q[1] + 5) for (x in q[0] - 5..q[0] + 5) {
+                val e = 150f * exp(-((x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1])) / 3f)
+                for (j in 0..2) c[j][y * w + x] = (c[j][y * w + x] + e * tint[j]).coerceIn(0f, 255f)
+            }
+            k.add(Frame(w, h, c[0], c[1], c[2], FloatArray(w * h) { (c[0][it] + c[1][it] + c[2][it]) / 3f }))
+        }
+        val im = k.render(1, 40f, false)!!
+        val p = im.pixels[st[12][1] * w + st[12][0]]
+        val red = p shr 16 and 255; val blue = p and 255
+        assertTrue("laranja virou $red x $blue", red > blue * 1.5f)
+    }
 }

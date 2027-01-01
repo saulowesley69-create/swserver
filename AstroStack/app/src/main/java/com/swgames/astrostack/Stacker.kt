@@ -600,6 +600,8 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
             max(star[it], max(nearStar, nebula))
         }
         val mask = boxBlur(boxBlur(mask0, dw, dh, max(1, 3 / scale)), dw, dh, max(1, 3 / scale))
+        // onde tem estrela (miolo e halo): ali o realce tem que guardar a cor
+        val starColor = FloatArray(n) { max(star[it], (starWide[it] * area / 6f).coerceIn(0f, 1f)) }
         // A cor vem da PROPORÇÃO entre os canais numa vizinhança, só do que está acima do céu.
         // Assim cada estrela tem uma cor só, e ela some junto com o brilho em vez de virar pontinho.
         val lumBg = median(lum, good)
@@ -647,9 +649,31 @@ class Stacker(val w: Int, val h: Int, private val dark: MasterDark?, private val
         for (i in 0 until n) {
             if (!good[i]) { px[i] = 0xFF000000.toInt(); continue }
             val h = if (ha != null) ha[i] else 0f
-            val r = lv.apply(rr[i] + h)
-            val g = lv.apply(gg[i] + 0.08f * h)
-            val b = lv.apply(bb[i] + 0.25f * h)
+            val cr0 = rr[i] + h
+            val cg0 = gg[i] + 0.08f * h
+            val cb0 = bb[i] + 0.25f * h
+            var r = lv.apply(cr0)
+            var g = lv.apply(cg0)
+            var b = lv.apply(cb0)
+            // Realçar cada cor separada deixa toda estrela branca. Nas estrelas o realce é feito no brilho
+            // e a proporção entre as cores é mantida.
+            val q = starColor[i]
+            if (q > 0f) {
+                val l = (cr0 + cg0 + cb0) / 3f
+                val above = l - lv.black
+                if (above > 1f) {
+                    val y = lv.apply(l).toFloat()
+                    val k = y / above
+                    var nr = max(0f, (cr0 - lv.black) * k)
+                    var ng = max(0f, (cg0 - lv.black) * k)
+                    var nb = max(0f, (cb0 - lv.black) * k)
+                    val top = max(nr, max(ng, nb))
+                    if (top > 255f) { val f = 255f / top; nr *= f; ng *= f; nb *= f }
+                    r = (r + (nr - r) * q).roundToInt()
+                    g = (g + (ng - g) * q).roundToInt()
+                    b = (b + (nb - b) * q).roundToInt()
+                }
+            }
             px[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
         }
         return RenderedImage(dw, dh, px)
